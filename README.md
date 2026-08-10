@@ -15,12 +15,15 @@ Rekrutenschule als Stingersoldat** (RS-Start 15.02.2027).
 
 ## Features
 
-- **Dashboard**: RS-Countdown, Readiness-Ampel (Training Readiness,
-  Body Battery, HRV, Schlaf, Ruhepuls) mit Handlungssatz,
-  CTL/ATL/TSB-Fitness-Kurve (90 Tage), ACWR-Warnung, Mini-Body-Map,
-  Wochenvergleich, Korrelations-Insights (z. B. Schlaf → Laufökonomie) —
-  nur |r| ≥ 0.3, n ≥ 15, klar als Korrelation gelabelt.
-- **Aktivitäten**: Liste mit Filter + Infinite Scroll + Polyline-Minikarten;
+- **Dashboard**: RS-Countdown, **Pace bei gleichem Puls** als
+  Fortschrittsindikator, **Konsistenz-Tracker** (12 Wochen gegen das
+  Zeitbudget, Streak), Readiness-Ampel (Training Readiness, Body Battery,
+  HRV, Schlaf, Ruhepuls) mit Handlungssatz, CTL/ATL/TSB-Fitness-Kurve
+  (90 Tage), ACWR-Warnung, Mini-Body-Map, Wochenvergleich,
+  Korrelations-Insights (z. B. Schlaf → Laufökonomie) — nur |r| ≥ 0.3,
+  n ≥ 15, klar als Korrelation gelabelt.
+- **Aktivitäten**: Liste mit Filter + Infinite Scroll + Polyline-Minikarten
+  und **Intensitäts-Ampel** pro Lauf (Anteil der Zeit über Zone 2);
   Detailseite mit **3D-Flyover** (MapLibre + Terrarium-Terrain, Kamera folgt
   der Strecke, 1×/4×/10×, Scrubber, Live-km/Pace/HR/Höhe), Route eingefärbt
   nach HR oder Pace, Höhenprofil mit Karten-Hover-Sync, Splits, HR-Zonen,
@@ -31,11 +34,12 @@ Rekrutenschule als Stingersoldat** (RS-Start 15.02.2027).
   Live-Distanz/Hm/**Dauer auf Basis der eigenen GAP-Pace**, Höhenprofil,
   2D/3D-Toggle, Heatmap aller Aktivitäten, Speichern + **Push auf die Uhr**
   (`course-service`) + GPX-Export als Fallback.
-- **Plan**: Wochenplan-Infrastruktur mit **Workout-Push auf die Uhr** über
-  `workout-service/workout` + `schedule` (landet beim nächsten Uhren-Sync
-  automatisch auf der Uhr) und Workout-Generator „Heute frei Schnauze" mit
-  TSB-Vorschau. Der Wochenplan selbst ist bewusst noch leer — die
-  Trainingsvorgaben für die RS-Vorbereitung werden separat ergänzt.
+- **Plan**: adaptiver Wochenplan (regelbasierter Generator, siehe unten),
+  **Workout-Push auf die Uhr** über `workout-service/workout` + `schedule`
+  (landet beim nächsten Uhren-Sync automatisch auf der Uhr), Workout-Generator
+  „Heute frei Schnauze" mit TSB-Vorschau und ein **Werte-Tab** für die
+  manuellen Messwerte, die Garmin nicht erfasst (Plank, Liegestütze,
+  Rumpf-Globaltest, Gewicht, Befinden) inkl. Verlauf.
 - **Körper**: SVG-Body-Map (16 Muskelgruppen, vorne/hinten) mit
   Rest-Erschöpfung aus Kraft- **und** Laufeinheiten (exponentieller Abbau,
   muskelspezifisches τ), Bottom-Sheet mit Beiträgen + Sparkline,
@@ -70,7 +74,7 @@ Next.js 15 (App Router, TypeScript) · Tailwind v4 + shadcn/ui + lucide ·
 Recharts · MapLibre GL (OpenFreeMap Liberty + AWS Terrarium Terrain, kein
 API-Key) · BRouter Web-API · Supabase Postgres + Drizzle ORM ·
 Python-Serverless-Functions (garminconnect/garth, pg8000) · jose-Cookie-Auth ·
-Vitest (Engine-Tests).
+Vitest (124 Tests für Engine, Plan und Countdown).
 
 **Alles Free Tier:** Vercel Hobby, Supabase Free, OpenFreeMap, AWS Terrain
 Tiles, BRouter — keinerlei bezahlte Keys.
@@ -162,21 +166,78 @@ Gesundheitsdaten). Verlangt Garmin MFA, erscheint eine Meldung — Code unter
 ```bash
 pnpm dev            # Next.js (Python-Bridge läuft lokal NICHT mit)
 vercel dev          # inkl. Python-Functions (empfohlen zum Bridge-Testen)
-pnpm test           # Vitest (Engine, Countdown, Plan)
+pnpm test           # Vitest (Engine, Plan, Pace-bei-Puls, Countdown)
 node scripts/gen-icons.mjs   # PWA-Icons neu generieren
 ```
 
 Ohne `DATABASE_URL` rendert die App mit leeren Zuständen; ohne Bridge
 zeigen Sync/Garmin-Status einen sauberen Fehlerbanner statt zu crashen.
 
+## Trainingsplan
+
+**Ausgangslage.** Rekrutierungs-Sporttest vom 31.03.2026: 53 Punkte
+(„Genügend"). Explosivkraft und Koordination sind solide (je 14 Punkte),
+Rumpfkraft-Ausdauer (Globaltest 46 s) und Cardio (Pendellauf 5:25) sind die
+beiden Baustellen — beides zählt im Dienst am meisten. Zeitbudget 5–6 h pro
+Woche. Es steht **keine benotete Prüfung** an; der Test dient als
+Referenzpunkt, nicht als Zielskala. Entsprechend gibt es in der App keinen
+Notenrechner, kein Kalorientracking und keine BMI-Hinweise.
+
+**Wochenstruktur** (Tage in `/settings` konfigurierbar):
+
+| Tag | Einheit |
+|---|---|
+| Gym-Tag 1 (Standard Mo) | Brust, Trizeps, Beine, Schultern + 10–15 Min Rumpf als Finisher |
+| Rumpf-Tag (Standard Mi) | Schwerpunkt Rumpf zuhause, ohne Geräte |
+| Gym-Tag 2 (Standard Do) | Rücken, Bizeps, hintere Kette |
+| 2 Laufeinheiten | verteilt der Generator automatisch auf die freien Tage, lange Einheit bevorzugt aufs Wochenende |
+
+**Phasen** — aus den Restwochen abgeleitet, nicht aus dem Kalender, damit
+sich alles mitverschiebt, wenn das Einrückungsdatum geändert wird:
+
+1. **Basis** (> 19 Wochen): Run-Walk mit Gehpausen, Puls konsequent in Z2.
+   Leitsatz: langsamer laufen, als es sich richtig anfühlt.
+2. **Aufbau** (10–19 Wochen): Läufe laufen durch und werden länger,
+   Rumpf-Haltezeiten und Liegestütze steigen.
+3. **Militärspezifisch** (3–9 Wochen): Rucksackmärsche mit steigender Last
+   (8 → 15 kg), Rumpf zusätzlich in Testform auf Zeit.
+4. **Einrücken** (≤ 2 Wochen): Umfang zurückfahren, erholt einrücken.
+
+**Adaptionsregeln** (`lib/engine/plan.ts`, deterministisch und unit-getestet):
+Umfangssteigerung höchstens +10 % gegenüber der tatsächlich absolvierten
+Vorwoche, jede 4. Woche Entlastung (−30 %), ACWR > 1.3 deckelt auf das
+Vorwochenniveau, TSB < −20 streicht die mittlere Laufeinheit und kürzt die
+lange, Quadrizeps oder Waden ≥ 60 % erschöpft macht die lange Einheit
+gelenkschonend (Velo/Crosstrainer/Schwimmen), tiefe Readiness erzeugt einen
+Hinweis. Fällt eine Woche komplett aus, sinkt das Ziel nicht ins Bodenlose,
+sondern nur auf 60 % der Phasenvorgabe.
+
+**Läufe sind Richtwerte, kein Korsett.** Die Einheiten gehen mit HF-Deckel
+auf die Uhr (das ist das eigentliche Werkzeug gegen zu hartes Laufen), die
+Bewertung kommt danach aus den Garmin-Daten — nicht aus dem Abhaken des Plans.
+
 ## Getroffene Annahmen
 
-- **RS-Start:** Standard 15.02.2027, editierbar unter Einstellungen; der
-  Dashboard-Countdown hängt daran.
-- **Trainingsplan:** bewusst leer — der Wochenplan-Generator ist als Gerüst
-  vorhanden (Inputs: Restwochen, TSB/ACWR, Muskelzustand, Readiness, Paces,
-  HR-Zonen) und liefert aktuell eine leere Woche mit Hinweis. Die konkreten
-  RS-Trainingsvorgaben werden separat ergänzt.
+- **RS-Start:** 15.02.2027, editierbar unter Einstellungen; Countdown und
+  Phasenlogik hängen daran.
+- **Referenzpuls** für „Pace bei gleichem Puls" ist die Mitte von Zone 2
+  (Karvonen). Er verschiebt sich, sobald Ruhepuls oder HFmax angepasst
+  werden; bereits berechnete Werte werden beim nächsten Sync neu ermittelt.
+- **HFmax 195** ist geschätzt, solange kein Max-Puls-Test vorliegt. Der
+  Ruhepuls von 115 aus der Rekrutierung ist ein Stresswert unter Anspannung
+  und fliesst bewusst **nicht** in die Zonen ein — der Sync überschreibt den
+  Startwert mit dem 7-Tage-Median aus Garmin.
+- **Trainingsstart-Anker** für den Entlastungsrhythmus ist Mo, 10.08.2026.
+- **Intensitäts-Ampel:** bis 25 % der Zeit über Z2 gilt als locker, bis 50 %
+  als grenzwertig. Grosszügig gewählt, weil Wellen im Gelände normal sind.
+
+### Noch offen
+
+Diese Angaben fehlen; die App arbeitet solange mit den Startwerten oben:
+Alter, gemessener Maximalpuls, aktuelle Werte für Liegestütze und Plank,
+Klimmzugstange zuhause, Beruf/Alltagsbelastung, bekannte Beschwerden,
+Abwesenheiten bis Februar 2027, endgültige Gym-Tage und ob es in der RS
+einen Fitnesstest mit konkreten Zielwerten gibt.
 - **Health-Backfill:** 365 Tage (in `api/_lib/sync_logic.py` änderbar).
 - **Course-Push:** Das JSON-Schema von `POST /course-service/course` ist
   inoffiziell; sollte Garmin es ändern, dient der GPX-Export als Fallback

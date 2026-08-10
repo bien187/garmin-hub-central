@@ -1,6 +1,8 @@
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
 import { ladeProfil, speichereProfil } from "@/lib/profile";
+import { hrZonen, referenzPuls } from "@/lib/profil-typen";
+import { anteilUeberZone, paceBeiHf } from "@/lib/engine/hr-pace";
 import { trimpFuerEinheit } from "@/lib/engine/trimp";
 import { berechneFitnessSerie } from "@/lib/engine/fitness";
 import { effizienzIndex } from "@/lib/engine/efficiency";
@@ -269,8 +271,62 @@ export async function recomputeAll(): Promise<void> {
   /* ---- Lauf-Modell: Best Efforts der letzten 6 Wochen ---- */
   await berechneLaufModell(alleAktivitaeten);
 
+  /* ---- Pace bei Referenzpuls + Intensitäts-Anteil pro Lauf ---- */
+  await berechneAktivitaetsMetriken(
+    alleAktivitaeten.filter((a) => istLauf(a.typ)).map((a) => a.id),
+    referenzPuls(profil),
+    hrZonen(profil).z2.bis
+  );
+
   /* ---- Geplante Einheiten mit Aktivitäten matchen ---- */
   await matcheGeplanteEinheiten();
+}
+
+/**
+ * Materialisiert pro Lauf die Median-Pace beim Referenzpuls und den Anteil
+ * der Zeit über Zone 2. Läuft in Batches, damit die Streams nicht alle
+ * gleichzeitig im Speicher liegen.
+ */
+async function berechneAktivitaetsMetriken(
+  laufIds: number[],
+  refHf: number,
+  z2Obergrenze: number
+): Promise<void> {
+  if (laufIds.length === 0) return;
+  const db = getDb();
+
+  for (let i = 0; i < laufIds.length; i += 100) {
+    const batch = laufIds.slice(i, i + 100);
+    const streams = await db
+      .select({
+        activityId: tables.activityStreams.activityId,
+        zeitS: tables.activityStreams.zeitS,
+        distanzM: tables.activityStreams.distanzM,
+        hr: tables.activityStreams.hr,
+      })
+      .from(tables.activityStreams)
+      .where(inArray(tables.activityStreams.activityId, batch));
+    if (streams.length === 0) continue;
+
+    const rows = streams.map((s) => ({
+      activityId: s.activityId,
+      paceBeiRefHf: paceBeiHf({ zeitS: s.zeitS, distanzM: s.distanzM, hr: s.hr }, refHf),
+      refHf,
+      anteilUeberZ2: anteilUeberZone({ zeitS: s.zeitS, hr: s.hr }, z2Obergrenze),
+    }));
+
+    await db
+      .insert(tables.activityMetrics)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: tables.activityMetrics.activityId,
+        set: {
+          paceBeiRefHf: sql`excluded.pace_bei_ref_hf`,
+          refHf: sql`excluded.ref_hf`,
+          anteilUeberZ2: sql`excluded.anteil_ueber_z2`,
+        },
+      });
+  }
 }
 
 async function berechneLaufModell(
@@ -409,10 +465,16 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       )
     );
 
-  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf"];
+  const laufPlanTypen = [
+    "lauf_z2",
+    "run_walk",
+    "langer_lauf",
+    "intervalle",
+    "marsch",
+  ];
 
   for (const p of offene) {
-    if (p.typ === "ruhe") continue;
+    if (p.typ === "ruhe" || p.typ === "alternativ") continue;
     const kandidaten = aktivitaeten.filter((a) => {
       if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
       const brauchtLauf = laufPlanTypen.includes(p.typ);

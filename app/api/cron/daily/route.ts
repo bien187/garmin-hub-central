@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bridgeFetch } from "@/lib/garmin/bridge";
 import { recomputeAll } from "@/lib/server/compute";
+import { generiereUndSpeichereWoche } from "@/lib/server/plan-service";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -40,8 +41,12 @@ export async function GET(req: NextRequest) {
     stats.fehler = stats.fehler ?? (e instanceof Error ? e.message : String(e));
   });
 
-  // Wöchentliche Auto-Generierung ist pausiert, solange kein Trainingsplan
-  // hinterlegt ist — reaktivieren, sobald die RS-Vorgaben im Generator sind.
+  // Der Cron läuft täglich 05:00 UTC. Sonntags wird bereits die Folgewoche
+  // geplant, montags die angebrochene Woche.
+  const heute = new Date();
+  if (heute.getDay() === 0 || heute.getDay() === 1) {
+    await generiereUndSpeichereWoche().catch(() => {});
+  }
 
   return NextResponse.json({ ok: true, ...stats });
 }

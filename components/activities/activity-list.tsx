@@ -9,6 +9,7 @@ import { useActivityDelete } from "./use-activity-delete";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmSheet } from "@/components/ui/sheet-confirm";
 import { formatDauer, formatPace, heuteIso, isoDatum, montagVon } from "@/lib/format";
+import { intensitaetsStufe } from "@/lib/engine/hr-pace";
 import { cn } from "@/lib/utils";
 
 interface ListenAktivitaet {
@@ -22,6 +23,35 @@ interface ListenAktivitaet {
   avgHr: number | null;
   avgPace: number | null;
   polyline: string | null;
+  anteilUeberZ2: number | null;
+}
+
+/**
+ * Intensitäts-Ampel: War der Lauf wirklich locker? Nur als Punkt neben dem
+ * Titel — Information, kein Vorwurf.
+ */
+function IntensitaetsPunkt({ anteil }: { anteil: number }) {
+  const stufe = intensitaetsStufe(anteil);
+  const prozent = Math.round(anteil * 100);
+  const farbe =
+    stufe === "locker"
+      ? "bg-status-green"
+      : stufe === "grenzwertig"
+        ? "bg-status-yellow"
+        : "bg-status-orange";
+  const text =
+    stufe === "locker"
+      ? `Locker gelaufen — ${prozent} % der Zeit über Zone 2`
+      : stufe === "grenzwertig"
+        ? `${prozent} % der Zeit über Zone 2 — an der Grenze`
+        : `${prozent} % der Zeit über Zone 2 — für einen lockeren Lauf zu hart`;
+  return (
+    <span
+      className={cn("inline-block size-1.5 shrink-0 rounded-full", farbe)}
+      title={text}
+      aria-label={text}
+    />
+  );
 }
 
 const FILTER = [
@@ -362,8 +392,13 @@ export function ActivityList() {
                       className="size-11"
                     />
                     <div className="col-start-2 row-start-1 min-w-0 self-end">
-                      <div className="truncate text-[14.5px] font-medium">
-                        {a.name ?? a.typ}
+                      <div className="flex items-center gap-1.5">
+                        {!kraft && a.anteilUeberZ2 != null && (
+                          <IntensitaetsPunkt anteil={a.anteilUeberZ2} />
+                        )}
+                        <span className="truncate text-[14.5px] font-medium">
+                          {a.name ?? a.typ}
+                        </span>
                       </div>
                     </div>
                     <div className="col-start-3 row-start-1 self-end text-right">

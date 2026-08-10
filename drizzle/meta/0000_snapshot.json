@@ -1,5 +1,5 @@
 {
-  "id": "496f1ef3-8508-4fa0-9b9f-e22e64b96584",
+  "id": "a22ee87b-1bf3-4064-a7fd-df046dba69b0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -149,6 +149,43 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.activity_metrics": {
+      "name": "activity_metrics",
+      "schema": "",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pace_bei_ref_hf": {
+          "name": "pace_bei_ref_hf",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_hf": {
+          "name": "ref_hf",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anteil_ueber_z2": {
+          "name": "anteil_ueber_z2",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.activity_streams": {
       "name": "activity_streams",
       "schema": "",
@@ -231,6 +268,49 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.benchmarks": {
+      "name": "benchmarks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "datum": {
+          "name": "datum",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wert": {
+          "name": "wert",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notiz": {
+          "name": "notiz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -592,6 +672,13 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
+        },
+        "dauer_min": {
+          "name": "dauer_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "garmin_workout_id": {
           "name": "garmin_workout_id",

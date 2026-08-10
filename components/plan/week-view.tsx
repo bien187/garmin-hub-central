@@ -30,6 +30,7 @@ interface PlanEinheit {
   garminWorkoutId: number | null;
   syncToGarmin: boolean;
   erwarteterTrimp: number | null;
+  dauerMin: number;
 }
 
 /** Kann diese Einheit überhaupt als Garmin-Workout übertragen werden? */
@@ -39,21 +40,30 @@ function istPushbar(e: PlanEinheit): boolean {
 
 interface PlanDaten {
   montag: string;
+  phase: { nr: number; name: string; fokus: string };
   einheiten: PlanEinheit[];
   hinweise: string[];
+  geplanteMin: number;
+  budgetMin: number;
 }
 
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 const TYP_FARBEN: Record<string, string> = {
   intervalle: "border-l-status-red",
-  huegel_intervalle: "border-l-status-red",
+  marsch: "border-l-status-orange",
   langer_lauf: "border-l-chart-2",
   lauf_z2: "border-l-status-green",
-  kraft: "border-l-primary",
-  rumpf: "border-l-status-yellow",
+  run_walk: "border-l-status-green",
+  alternativ: "border-l-chart-2",
+  kraft_gym: "border-l-primary",
+  kraft_core: "border-l-status-yellow",
   ruhe: "border-l-muted",
 };
+
+function stunden(min: number): string {
+  return `${Math.round(min / 6) / 10} h`;
+}
 
 export function WeekView() {
   const toast = useToast();
@@ -196,11 +206,27 @@ export function WeekView() {
           <div className="stat-display text-[17px]">
             {formatDatum(woche)} – {formatDatum(addTage(woche, 6))}
           </div>
+          {daten && (
+            <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-primary">
+              Phase {daten.phase.nr}: {daten.phase.name}
+            </div>
+          )}
         </div>
         <Button variant="ghost" size="sm" onClick={() => setWoche(addTage(woche, 7))}>
           <ChevronRight className="size-4" />
         </Button>
       </div>
+
+      {/* Phasenfokus + Zeitbudget der Woche */}
+      {daten && (
+        <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+          <p className="text-sm">{daten.phase.fokus}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Geplant {stunden(daten.geplanteMin)} von {stunden(daten.budgetMin)}{" "}
+            Wochenbudget
+          </p>
+        </div>
+      )}
 
       {/* Hinweise der Adaptionslogik (bleiben inline, §11.3) */}
       {daten && daten.hinweise.length > 0 && (

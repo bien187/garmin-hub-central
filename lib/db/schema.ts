@@ -58,6 +58,20 @@ export const activityStreams = pgTable("activity_streams", {
   distanzM: jsonb("distanz_m").$type<(number | null)[]>(),
 });
 
+/**
+ * Aus den Streams abgeleitete Kennzahlen pro Aktivität. Eigene Tabelle,
+ * damit der Garmin-Upsert sie nie überschreibt.
+ */
+export const activityMetrics = pgTable("activity_metrics", {
+  activityId: bigint("activity_id", { mode: "number" }).primaryKey(),
+  /** Median-Pace (s/km) bei Referenzpuls — Fortschrittsindikator */
+  paceBeiRefHf: doublePrecision("pace_bei_ref_hf"),
+  /** Referenzpuls, mit dem gerechnet wurde (Profil kann sich ändern) */
+  refHf: integer("ref_hf"),
+  /** Anteil der Laufzeit über der Z2-Obergrenze, 0–1 */
+  anteilUeberZ2: doublePrecision("anteil_ueber_z2"),
+});
+
 /** Krafttrainings-Sätze (aus get_activity_exercise_sets) */
 export const strengthSets = pgTable("strength_sets", {
   id: text("id").primaryKey(), // `${activityId}-${index}`
@@ -116,11 +130,13 @@ export const muscleState = pgTable(
 export const plannedWorkouts = pgTable("planned_workouts", {
   id: text("id").primaryKey(), // uuid
   datum: date("datum").notNull(),
-  typ: text("typ").notNull(), // lauf_z2, intervalle, huegel_intervalle, langer_lauf, kraft, rumpf, ruhe
+  typ: text("typ").notNull(), // lauf_z2, run_walk, langer_lauf, intervalle, marsch, alternativ, kraft_gym, kraft_core, ruhe
   titel: text("titel").notNull(),
   beschreibung: text("beschreibung"),
   struktur: jsonb("struktur"), // WorkoutStruktur (lib/garmin/workout-json.ts)
   erwarteterTrimp: doublePrecision("erwarteter_trimp"),
+  /** geplante Dauer in Minuten — Basis für die Wochenbudget-Anzeige */
+  dauerMin: integer("dauer_min").notNull().default(0),
   garminWorkoutId: bigint("garmin_workout_id", { mode: "number" }),
   garminScheduleId: bigint("garmin_schedule_id", { mode: "number" }),
   // Explizites Flag statt Namens-Matching: false = nicht an Garmin senden
@@ -140,6 +156,19 @@ export const courses = pgTable("courses", {
   hmAb: doublePrecision("hm_ab").notNull().default(0),
   garminCourseId: bigint("garmin_course_id", { mode: "number" }),
   erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Manuell erfasste Messwerte, die Garmin nicht liefert.
+ * typ: liegestuetze (Wdh) | plank (s) | rumpf_global (s, Globaltest-Form) |
+ *      gewicht (kg) | befinden (1–5)
+ */
+export const benchmarks = pgTable("benchmarks", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(),
+  wert: doublePrecision("wert").notNull(),
+  notiz: text("notiz"),
 });
 
 /** Verschlüsselte garth-Token */

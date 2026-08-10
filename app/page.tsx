@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountdownHero } from "@/components/dashboard/countdown-hero";
 import { ReadinessCard } from "@/components/dashboard/readiness-card";
 import { FitnessChart } from "@/components/dashboard/fitness-chart";
+import { PaceHfChart } from "@/components/dashboard/pace-hf-chart";
+import { KonsistenzCard } from "@/components/dashboard/konsistenz-card";
 import { SyncButton } from "@/components/dashboard/sync-button";
 import { InsightCards } from "@/components/dashboard/insight-cards";
 import { BodyMap } from "@/components/body/body-map";
@@ -61,6 +63,38 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <ReadinessCard daten={d.heuteHealth} />
+          </CardContent>
+        </Card>
+
+        {/* Fortschritt: Pace bei Referenzpuls — der Kernindikator */}
+        <Card className="lg:col-span-2">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Fortschritt · Pace bei gleichem Puls
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PaceHfChart
+              daten={d.paceSerie}
+              referenzPuls={d.referenzPuls}
+              trendSKm={d.paceTrendSKm}
+            />
+          </CardContent>
+        </Card>
+
+        {/* Konsistenz + Wochenbudget */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Konsistenz · 12 Wochen
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <KonsistenzCard
+              wochen={d.konsistenz}
+              budgetMin={d.profil.wochenBudgetMin}
+              streakWochen={d.streakWochen}
+            />
           </CardContent>
         </Card>
 

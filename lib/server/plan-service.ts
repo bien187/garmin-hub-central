@@ -15,7 +15,7 @@ import { ladeLaufModell } from "./lauf-modell";
  * Pro Einheit in der UI überschreibbar.
  */
 export function standardSyncToGarmin(typ: string): boolean {
-  return !["kraft", "rumpf", "ruhe"].includes(typ);
+  return !["kraft_gym", "kraft_core", "ruhe", "alternativ"].includes(typ);
 }
 import { istLauf } from "./compute";
 
@@ -95,40 +95,41 @@ export async function generiereUndSpeichereWoche(
     readiness: healthRows[0]?.readiness ?? null,
     paces,
     zonen: { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 },
+    gymTage: profil.gymTage,
+    coreTag: profil.coreTag,
+    wochenBudgetMin: profil.wochenBudgetMin,
   });
 
   /* Persistieren: bestehende, noch nicht absolvierte Einheiten der Woche
-     ersetzen — nur wenn der Generator tatsächlich Einheiten liefert (eine
-     leere Generierung soll manuell geplante Workouts nicht löschen). */
-  if (plan.einheiten.length > 0) {
-    const wochenende = addTage(montag, 6);
-    const bestehende = await db
-      .select()
-      .from(tables.plannedWorkouts)
-      .where(
-        and(
-          gte(tables.plannedWorkouts.datum, montag),
-          lte(tables.plannedWorkouts.datum, wochenende)
-        )
-      );
-    for (const b of bestehende) {
-      if (b.status === "geplant") {
-        await db.delete(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, b.id));
-      }
+     ersetzen. Absolvierte und gepushte Einheiten bleiben unangetastet. */
+  const wochenende = addTage(montag, 6);
+  const bestehende = await db
+    .select()
+    .from(tables.plannedWorkouts)
+    .where(
+      and(
+        gte(tables.plannedWorkouts.datum, montag),
+        lte(tables.plannedWorkouts.datum, wochenende)
+      )
+    );
+  for (const b of bestehende) {
+    if (b.status === "geplant") {
+      await db.delete(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, b.id));
     }
-    for (const e of plan.einheiten) {
-      await db.insert(tables.plannedWorkouts).values({
-        id: randomUUID(),
-        datum: e.datum,
-        typ: e.typ,
-        titel: e.titel,
-        beschreibung: e.beschreibung,
-        struktur: e.struktur ?? null,
-        erwarteterTrimp: e.erwarteterTrimp ?? null,
-        syncToGarmin: standardSyncToGarmin(e.typ),
-        status: "geplant",
-      });
-    }
+  }
+  for (const e of plan.einheiten) {
+    await db.insert(tables.plannedWorkouts).values({
+      id: randomUUID(),
+      datum: e.datum,
+      typ: e.typ,
+      titel: e.titel,
+      beschreibung: e.beschreibung,
+      struktur: e.struktur ?? null,
+      erwarteterTrimp: e.erwarteterTrimp ?? null,
+      dauerMin: e.dauerMin,
+      syncToGarmin: standardSyncToGarmin(e.typ),
+      status: "geplant",
+    });
   }
 
   /* Hinweise der Woche ablegen */

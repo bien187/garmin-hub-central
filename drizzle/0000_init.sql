@@ -23,6 +23,13 @@ CREATE TABLE "activities" (
 	"manual_muscle_template" text
 );
 --> statement-breakpoint
+CREATE TABLE "activity_metrics" (
+	"activity_id" bigint PRIMARY KEY NOT NULL,
+	"pace_bei_ref_hf" double precision,
+	"ref_hf" integer,
+	"anteil_ueber_z2" double precision
+);
+--> statement-breakpoint
 CREATE TABLE "activity_streams" (
 	"activity_id" bigint PRIMARY KEY NOT NULL,
 	"zeit_s" jsonb,
@@ -38,6 +45,14 @@ CREATE TABLE "activity_streams" (
 CREATE TABLE "app_settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "benchmarks" (
+	"id" text PRIMARY KEY NOT NULL,
+	"datum" date NOT NULL,
+	"typ" text NOT NULL,
+	"wert" double precision NOT NULL,
+	"notiz" text
 );
 --> statement-breakpoint
 CREATE TABLE "computed_daily" (
@@ -101,6 +116,7 @@ CREATE TABLE "planned_workouts" (
 	"beschreibung" text,
 	"struktur" jsonb,
 	"erwarteter_trimp" double precision,
+	"dauer_min" integer DEFAULT 0 NOT NULL,
 	"garmin_workout_id" bigint,
 	"garmin_schedule_id" bigint,
 	"sync_to_garmin" boolean DEFAULT true NOT NULL,

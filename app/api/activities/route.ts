@@ -34,8 +34,13 @@ export async function GET(req: NextRequest) {
       avgHr: tables.activities.avgHr,
       avgPace: tables.activities.avgPace,
       polyline: tables.activities.polyline,
+      anteilUeberZ2: tables.activityMetrics.anteilUeberZ2,
     })
     .from(tables.activities)
+    .leftJoin(
+      tables.activityMetrics,
+      eq(tables.activityMetrics.activityId, tables.activities.id)
+    )
     .where(and(...bedingungen))
     .orderBy(desc(tables.activities.startZeit))
     .limit(20);
