@@ -39,6 +39,7 @@ import { decodePolyline } from "@/lib/geo/polyline";
 import { geojsonZuGpx } from "@/lib/geo/gpx";
 import { formatDauer, formatKm, formatPace } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { fehlerText } from "@/lib/fehler";
 
 type Koord = [number, number, number?]; // lng, lat, ele
 
@@ -468,7 +469,7 @@ export function RouteBuilder() {
     setMeldung("Sende an Garmin…");
     const res = await fetch(`/api/courses/${id}/push`, { method: "POST" });
     const data = await res.json();
-    setMeldung(res.ok ? data.hinweis : (data.error ?? "Push fehlgeschlagen"));
+    setMeldung(res.ok ? data.hinweis : fehlerText(data, "Push fehlgeschlagen"));
     if (res.ok) {
       fetch("/api/courses")
         .then((r) => r.json())

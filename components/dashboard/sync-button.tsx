@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { fehlerText } from "@/lib/fehler";
 
 type SyncPhase = "idle" | "activities" | "health" | "finalize" | "fehler";
 
@@ -42,7 +43,7 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
             throw new Error(
               data.code === "mfa_required"
                 ? "Garmin verlangt einen MFA-Code — unter Einstellungen eingeben."
-                : (data.error ?? "Sync fehlgeschlagen")
+                : fehlerText(data, "Sync fehlgeschlagen")
             );
           }
           hasMore = Boolean(data.hasMore);

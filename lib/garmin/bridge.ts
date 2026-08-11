@@ -17,8 +17,36 @@ export class BridgeError extends Error {
 
 function bridgeBaseUrl(): string {
   if (process.env.BRIDGE_URL) return process.env.BRIDGE_URL;
+  // VERCEL_URL ist die deployment-spezifische Adresse und liegt hinter
+  // Vercels Deployment Protection — ein interner Aufruf dorthin bekommt eine
+  // SSO-Wand statt der Bridge. Die Produktionsdomain ist davon ausgenommen;
+  // geschützt wird die Bridge ohnehin durch x-internal-key.
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return "http://localhost:3000";
+}
+
+/**
+ * Fehlertext aus einer Bridge-Antwort. Vercel selbst antwortet im Fehlerfall
+ * mit `{ error: { message, code } }`, die Python-Bridge mit `{ error: "…" }` —
+ * ohne diese Unterscheidung landet ein "[object Object]" in der Oberfläche.
+ */
+export function bridgeFehlerText(
+  data: Record<string, unknown>,
+  status: number
+): string {
+  if (data.protection) {
+    return "Vercel Deployment Protection blockiert den internen Aufruf der Garmin-Bridge.";
+  }
+  const e = data.error;
+  if (typeof e === "string" && e.trim() !== "") return e;
+  if (e && typeof e === "object") {
+    const m = (e as { message?: unknown }).message;
+    if (typeof m === "string" && m.trim() !== "") return m;
+  }
+  return `Bridge-Fehler ${status}`;
 }
 
 export async function bridgeFetch<T = Record<string, unknown>>(
@@ -35,6 +63,11 @@ export async function bridgeFetch<T = Record<string, unknown>>(
       method: init?.method ?? "GET",
       headers: {
         "x-internal-key": key,
+        // Vorhanden, sobald „Protection Bypass for Automation" aktiviert ist —
+        // dann funktioniert der Aufruf auch auf geschützten Preview-Deployments.
+        ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+          ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+          : {}),
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
       },
       body: init?.body ? JSON.stringify(init.body) : undefined,
@@ -44,8 +77,8 @@ export async function bridgeFetch<T = Record<string, unknown>>(
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
       throw new BridgeError(
-        (data.error as string) ?? `Bridge-Fehler ${res.status}`,
-        (data.code as string) ?? null,
+        bridgeFehlerText(data, res.status),
+        typeof data.code === "string" ? data.code : null,
         res.status
       );
     }

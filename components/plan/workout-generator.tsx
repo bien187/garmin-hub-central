@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatKm } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { fehlerText } from "@/lib/fehler";
 
 interface AdhocErgebnis {
   planId: string | null;
@@ -53,7 +54,7 @@ export function WorkoutGenerator() {
     setMeldung("Sende an Garmin…");
     const res = await fetch(`/api/plan/${ergebnis.planId}/push`, { method: "POST" });
     const data = await res.json();
-    setMeldung(res.ok ? data.hinweis : (data.error ?? "Push fehlgeschlagen"));
+    setMeldung(res.ok ? data.hinweis : fehlerText(data, "Push fehlgeschlagen"));
   }
 
   return (

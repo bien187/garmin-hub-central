@@ -18,6 +18,7 @@ import { SheetShell } from "@/components/ui/sheet-confirm";
 import { useToast } from "@/components/ui/toast";
 import { addTage, formatDatum, heuteIso, montagVon } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { fehlerText } from "@/lib/fehler";
 
 interface PlanEinheit {
   id: string;
@@ -112,7 +113,7 @@ export function WeekView() {
     toast({
       message: res.ok
         ? (data.hinweis ?? "An Garmin gesendet.")
-        : (data.error ?? "Push fehlgeschlagen"),
+        : fehlerText(data, "Push fehlgeschlagen"),
       variant: res.ok ? "default" : "error",
     });
     lade();
