@@ -57,6 +57,8 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
         body: JSON.stringify({ typ: "finalize" }),
       });
       setPhase("idle");
+      // Verlauf und Schlafkachel hören auf dieses Event und laden frisch.
+      window.dispatchEvent(new Event("ghq:sync"));
       router.refresh();
     } catch (e) {
       setFehler(e instanceof Error ? e.message : "Unbekannter Fehler");

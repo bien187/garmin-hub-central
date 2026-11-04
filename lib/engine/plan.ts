@@ -67,11 +67,14 @@ export interface PlanEinheit {
     | "rumpf"
     | "gtg"
     | "probe_ep"
+    | "ep_pruefung"
     | "ruhe";
   titel: string;
   beschreibung: string;
   struktur?: WorkoutStruktur;
   erwarteterTrimp?: number;
+  /** Kurze Begründung, wenn der Plan automatisch (z.B. Taper) angepasst wurde */
+  anpassungsGrund?: string;
 }
 
 export interface Wochenplan {
@@ -96,7 +99,9 @@ export function z2Lauf(min: number, zonen: HrZonenInput, name: string): WorkoutS
         art: "intervall",
         dauerTyp: "zeit",
         dauerWert: Math.max(0, min - 15) * 60,
-        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis },
+        // alarm:false — der Bereich steht im Schritt-Text, die Uhr
+        // vibriert aber nicht bei jedem Ausreisser nach oben
+        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis, alarm: false },
         notiz: "Strikt Z2 — Ego zu Hause lassen",
       },
       { art: "auslaufen", dauerTyp: "zeit", dauerWert: 300 },
@@ -173,7 +178,7 @@ function langerLauf(min: number, zonen: HrZonenInput): WorkoutStruktur {
         art: "intervall",
         dauerTyp: "zeit",
         dauerWert: min * 60,
-        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis },
+        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis, alarm: false },
         notiz: "Gleichmässig Z2, Entkopplung < 5 % anpeilen",
       },
     ],

@@ -19,6 +19,15 @@ export interface HrZiel {
   typ: "hr";
   vonBpm: number;
   bisBpm: number;
+  /**
+   * false = Bereich nur als Text auf die Uhr, ohne Garmin-Zielzone.
+   *
+   * Eine echte Zielzone lässt die Uhr bei jedem Verlassen des Bereichs
+   * vibrieren. Bei lockeren Dauerläufen ist das Dauerfeuer — dort reicht
+   * die Angabe im Schritt-Text, den Rest steuert man selbst. Für harte
+   * Intervalle bleibt die Zielzone sinnvoll und damit aktiv.
+   */
+  alarm?: boolean;
 }
 
 export interface WorkoutSchritt {

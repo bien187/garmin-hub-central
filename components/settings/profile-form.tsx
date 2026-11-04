@@ -16,8 +16,15 @@ interface ProfilForm {
   lastZuschlagSproKmPro10kg: number;
 }
 
+interface PaceForm {
+  refHr: number | null;
+  toleranzBpm: number;
+  quelle: "auto" | "manuell";
+}
+
 export function ProfileForm() {
   const [form, setForm] = useState<ProfilForm | null>(null);
+  const [pace, setPace] = useState<PaceForm | null>(null);
   const [zonenServer, setZonenServer] = useState<ZonenSatz | null>(null);
   const [zonenStand, setZonenStand] = useState<string | null>(null);
   const [gespeichert, setGespeichert] = useState(false);
@@ -27,6 +34,7 @@ export function ProfileForm() {
   const laden = useCallback(async () => {
     const d = await fetch("/api/settings").then((r) => r.json());
     setForm(d.profil);
+    setPace(d.pace ?? { refHr: null, toleranzBpm: 3, quelle: "auto" });
     setZonenServer(d.zonen ?? null);
     setZonenStand(d.zonenAktualisiert ?? null);
   }, []);
@@ -58,19 +66,26 @@ export function ProfileForm() {
   }
 
   async function speichern() {
-    if (!form) return;
+    if (!form || !pace) return;
     const res = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        ...form,
+        paceRefHr: pace.quelle === "manuell" ? pace.refHr : null,
+        paceToleranzBpm: pace.toleranzBpm,
+        paceQuelle: pace.quelle,
+      }),
     });
     if (res.ok) {
+      const d = await res.json();
+      if (d.pace) setPace(d.pace);
       setGespeichert(true);
       setTimeout(() => setGespeichert(false), 2000);
     }
   }
 
-  if (!form) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+  if (!form || !pace) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
 
   /* Garmin-Zonen sind gesetzt; ohne sie zeigt die Vorschau live, was die
      Karvonen-Rechnung aus den eingetippten Werten macht. */
@@ -112,14 +127,74 @@ export function ProfileForm() {
             onChange={(v) => setForm({ ...form, lastZuschlagSproKmPro10kg: v })}
           />
         </div>
-        <div>
-          <label className="text-xs text-muted-foreground">EP-Datum (Tag 1)</label>
-          <Input
-            type="date"
-            value={form.epDatum}
-            onChange={(e) => setForm({ ...form, epDatum: e.target.value })}
-            className="mt-1 w-44"
-          />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="text-xs text-muted-foreground">EP-Termin</label>
+            <div className="mt-1 flex min-h-9 items-center rounded-lg bg-muted px-3 text-sm">
+              {new Date(form.epDatum + "T12:00:00").toLocaleDateString("de-CH", {
+                weekday: "short",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </div>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
+              Fixiert — der Plan richtet Taper und Regeneration daran aus.
+            </p>
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground">
+              Pace-Referenzpuls
+            </label>
+            <label className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={pace.quelle === "auto"}
+                onChange={(e) =>
+                  setPace({
+                    ...pace,
+                    quelle: e.target.checked ? "auto" : "manuell",
+                    refHr: e.target.checked ? null : (pace.refHr ?? 145),
+                  })
+                }
+              />
+              automatisch aus den Läufen ableiten
+            </label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              disabled={pace.quelle === "auto"}
+              value={pace.refHr ?? ""}
+              placeholder="z.B. 145"
+              onChange={(e) =>
+                setPace({
+                  ...pace,
+                  quelle: "manuell",
+                  refHr: e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+              className="mt-1"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground">
+              HF-Band ± bpm
+            </label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={12}
+              value={pace.toleranzBpm}
+              onChange={(e) =>
+                setPace({ ...pace, toleranzBpm: Number(e.target.value) })
+              }
+              className="mt-1"
+            />
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
+              Je enger das Band, desto weniger Läufe zählen — Standard 3 bpm.
+            </p>
+          </div>
         </div>
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

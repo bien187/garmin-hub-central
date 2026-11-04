@@ -14,8 +14,10 @@ import { formatDatum } from "@/lib/format";
 export interface PaceWochePunkt {
   /** Montag der Woche (ISO) */
   woche: string;
-  /** Median-Pace bei Referenzpuls in s/km */
-  paceSKm: number;
+  /** Median-Pace bei Referenzpuls in s/km — null = keine gültige Woche */
+  paceSKm: number | null;
+  /** Gleitender Schnitt der letzten gültigen Wochen */
+  mittel?: number | null;
 }
 
 /** Pace ohne Einheit — die steht an der Achse bzw. im Titel */
@@ -28,11 +30,17 @@ function paceKurz(sProKm: number): string {
 export function PaceHrChart({
   wochen,
   refHr,
+  toleranzBpm,
 }: {
   wochen: PaceWochePunkt[];
   refHr: number | null;
+  toleranzBpm?: number;
 }) {
-  if (wochen.length < 2) {
+  const gueltig = wochen
+    .filter((w) => w.paceSKm != null)
+    .map((w) => ({ ...w, paceSKm: w.paceSKm as number }));
+
+  if (gueltig.length < 2) {
     return (
       <div className="flex h-44 items-center justify-center px-4 text-center text-sm text-muted-foreground">
         Noch zu wenig Daten. Es braucht Läufe mit mindestens fünf Minuten
@@ -42,13 +50,13 @@ export function PaceHrChart({
     );
   }
 
-  const werte = wochen.map((w) => w.paceSKm);
+  const werte = gueltig.map((w) => w.paceSKm);
   const min = Math.min(...werte);
   const max = Math.max(...werte);
   const luft = Math.max(12, (max - min) * 0.3);
 
-  const ersteWoche = wochen[0];
-  const letzteWoche = wochen[wochen.length - 1];
+  const ersteWoche = gueltig[0];
+  const letzteWoche = gueltig[gueltig.length - 1];
   // Negativ = weniger Sekunden pro Kilometer = schneller
   const diff = letzteWoche.paceSKm - ersteWoche.paceSKm;
 
@@ -63,6 +71,11 @@ export function PaceHrChart({
           >
             {diff < 0 ? "−" : "+"}
             {paceKurz(Math.abs(diff))} seit {formatDatum(ersteWoche.woche)}
+          </span>
+        )}
+        {toleranzBpm != null && (
+          <span className="text-[10px] text-dim-foreground">
+            ±{toleranzBpm} bpm
           </span>
         )}
       </div>
@@ -95,7 +108,10 @@ export function PaceHrChart({
                 fontSize: 12,
               }}
               labelFormatter={(l) => `Woche ab ${formatDatum(String(l))}`}
-              formatter={(value) => [`${paceKurz(Number(value))} /km`, "Median-Pace"]}
+              formatter={(value, name) => [
+                `${paceKurz(Number(value))} /km`,
+                name === "mittel" ? "4-Wochen-Schnitt" : "Wochen-Median",
+              ]}
             />
             <Line
               type="monotone"
@@ -104,9 +120,32 @@ export function PaceHrChart({
               strokeWidth={2}
               dot={{ r: 3, fill: "var(--primary)", strokeWidth: 0 }}
               activeDot={{ r: 5 }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="mittel"
+              stroke="var(--chart-3)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              dot={false}
+              connectNulls={false}
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-dim-foreground">
+        <span>
+          <span className="mr-1 inline-block h-0.5 w-3 bg-primary align-middle" />
+          Wochen-Median
+        </span>
+        <span>
+          <span className="mr-1 inline-block h-0.5 w-3 border-t border-dashed border-chart-3 align-middle" />
+          4-Wochen-Schnitt
+        </span>
+        <span>Lücken = keine gültige Messung (nicht 0)</span>
       </div>
     </div>
   );

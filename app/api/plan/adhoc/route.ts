@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
         art: "intervall",
         dauerTyp: wunsch.distanzM ? "distanz" : "zeit",
         dauerWert: wunsch.distanzM ?? Math.max(0, dauerMin - 15) * 60,
-        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis },
+        // Bereich als Text statt Zielzone — keine Vibration bei jedem
+        // Ausreisser (harte Einheiten behalten ihre Zielzone)
+        ziel: { typ: "hr", vonBpm: zonen.z2.von, bisBpm: zonen.z2.bis, alarm: false },
         notiz: "Strikt Z2",
       },
       { art: "auslaufen", dauerTyp: "zeit", dauerWert: 300 }

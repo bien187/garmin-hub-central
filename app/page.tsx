@@ -3,16 +3,15 @@ import { ArrowRight, CalendarRange, TrendingUp, TrendingDown } from "lucide-reac
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountdownHero } from "@/components/dashboard/countdown-hero";
 import { ReadinessCard } from "@/components/dashboard/readiness-card";
-import { FitnessChart } from "@/components/dashboard/fitness-chart";
 import { EpWidget } from "@/components/dashboard/ep-widget";
 import { SyncButton } from "@/components/dashboard/sync-button";
 import { InsightCards } from "@/components/dashboard/insight-cards";
-import { PaceHrChart } from "@/components/dashboard/pace-hr-chart";
+import { VerlaufSection } from "@/components/dashboard/verlauf-section";
+import { SleepCard } from "@/components/dashboard/sleep-card";
 import { BodyMap } from "@/components/body/body-map";
 import { ladeDashboard } from "@/lib/server/dashboard-service";
 import { aktuellePhase, epCountdown } from "@/lib/ep/phasen";
 import { formatDatumLang, formatDauer, formatKm, heuteIso } from "@/lib/format";
-import { tsbZone } from "@/lib/engine/fitness";
 
 export const dynamic = "force-dynamic";
 
@@ -21,16 +20,6 @@ export default async function DashboardPage() {
   const heute = heuteIso();
   const countdown = epCountdown(heute, d.profil.epDatum);
   const phase = aktuellePhase(heute, d.profil.epDatum);
-
-  const tsbInfo =
-    d.tsbHeute == null
-      ? null
-      : ({
-          frisch: { text: "frisch", farbe: "text-status-green" },
-          produktiv: { text: "produktiv", farbe: "text-primary" },
-          neutral: { text: "ermüdet", farbe: "text-status-yellow" },
-          warnung: { text: "Warnung", farbe: "text-status-red" },
-        }[tsbZone(d.tsbHeute)] ?? null);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
@@ -81,60 +70,11 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Fitness-Kurve */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between pb-2">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Fitness · 90 Tage
-            </CardTitle>
-            {d.tsbHeute != null && (
-              <div className="flex items-baseline gap-1.5 text-right">
-                <span className="stat-display text-xl">{d.tsbHeute > 0 ? "+" : ""}{d.tsbHeute}</span>
-                <span
-                  className={`text-[10px] font-medium uppercase tracking-[0.06em] ${tsbInfo?.farbe ?? "text-dim-foreground"}`}
-                >
-                  TSB · {tsbInfo?.text}
-                </span>
-              </div>
-            )}
-          </CardHeader>
-          <CardContent>
-            <FitnessChart daten={d.fitness} />
-            {d.acwrHeute != null && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                ACWR {d.acwrHeute.toFixed(2)}{" "}
-                {d.acwrHeute > 1.5
-                  ? "— rote Zone, Verletzungsrisiko!"
-                  : d.acwrHeute > 1.3
-                    ? "— erhöht, Umfang beobachten"
-                    : "— im Sweet Spot (0.8–1.3)"}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        {/* Schlafanalyse der letzten Nacht */}
+        <SleepCard />
 
-        {/* Fortschritt: Pace bei gleichem Puls */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Fortschritt · Pace bei gleichem Puls
-            </CardTitle>
-            <p className="text-[10px] text-dim-foreground">
-              Median-Pace bei {d.paceFortschritt.refHr ?? "–"} bpm · je Woche ·
-              höhenkorrigiert
-            </p>
-          </CardHeader>
-          <CardContent>
-            <PaceHrChart
-              wochen={d.paceFortschritt.wochen}
-              refHr={d.paceFortschritt.refHr}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Linie steigt = bei gleichem Puls schneller unterwegs. Das ist der
-              verlässlichste Beleg dafür, dass die Grundlage wächst.
-            </p>
-          </CardContent>
-        </Card>
+        {/* Verlauf: Fitness + Pace über den kompletten Zeitraum */}
+        <VerlaufSection acwrHeute={d.acwrHeute} />
 
         {/* Mini-Body-Map */}
         <Card>

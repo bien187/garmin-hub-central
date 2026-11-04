@@ -15,6 +15,18 @@ export async function PATCH(
   if (nichtAuth) return nichtAuth;
 
   const { id } = await ctx.params;
+  const db = getDb();
+  const [vorhanden] = await db
+    .select({ typ: tables.plannedWorkouts.typ })
+    .from(tables.plannedWorkouts)
+    .where(eq(tables.plannedWorkouts.id, id));
+  if (vorhanden?.typ === "ep_pruefung") {
+    return NextResponse.json(
+      { error: "Die EP ist ein fixer Termin und kann nicht verändert werden." },
+      { status: 409 }
+    );
+  }
+
   const body = await req.json().catch(() => ({}));
   const patch: { status?: string; syncToGarmin?: boolean } = {};
 
@@ -31,7 +43,6 @@ export async function PATCH(
     return NextResponse.json({ error: "Nichts zu ändern" }, { status: 400 });
   }
 
-  const db = getDb();
   await db
     .update(tables.plannedWorkouts)
     .set(patch)
@@ -48,6 +59,16 @@ export async function DELETE(
 
   const { id } = await ctx.params;
   const db = getDb();
+  const [vorhanden] = await db
+    .select({ typ: tables.plannedWorkouts.typ })
+    .from(tables.plannedWorkouts)
+    .where(eq(tables.plannedWorkouts.id, id));
+  if (vorhanden?.typ === "ep_pruefung") {
+    return NextResponse.json(
+      { error: "Die EP ist ein fixer Termin und kann nicht gelöscht werden." },
+      { status: 409 }
+    );
+  }
   await db.delete(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, id));
   return NextResponse.json({ ok: true });
 }

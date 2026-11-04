@@ -283,9 +283,180 @@ def sync_activities(con, garmin) -> dict:
 # ------------------------------------------------------------------ Health
 
 
+def _ms_zu_iso(v):
+    """Epoch-Millisekunden oder ISO-String → ISO-8601 in UTC.
+
+    Garmin liefert je nach Endpoint/Epoch mal Zahlen (ms), mal Strings wie
+    ``2026-11-03T22:14:00.0`` ohne Zeitzone. Letztere sind GMT — fehlende
+    Zeitzone wird deshalb als UTC interpretiert.
+    """
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        ms = float(v)
+    elif isinstance(v, str):
+        s = v.strip()
+        if not s:
+            return None
+        if s.lstrip("-").isdigit():
+            ms = float(s)
+        else:
+            txt = s.replace("Z", "+00:00")
+            try:
+                d = dt.datetime.fromisoformat(txt)
+            except ValueError:
+                return None
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=dt.timezone.utc)
+            return d.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+    else:
+        return None
+    # Sekunden statt Millisekunden tolerieren (ältere Garmin-Versionen).
+    if abs(ms) < 1e11:
+        ms *= 1000
+    try:
+        d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return d.isoformat().replace("+00:00", "Z")
+
+
+def _sek(v):
+    """Dauer in Sekunden; 0 ist ein gültiger Wert, fehlende Werte bleiben None."""
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if f >= 0 else None
+
+
+def _schlaf_segmente(sd):
+    """Schlafphasen aus ``sleepLevels`` in chronologische Segmente übersetzen.
+
+    Garmins ``activityLevel``: 0 = tief, 1 = leicht, 2 = REM, 3 = wach.
+    Unbekannte Werte werden ausgelassen statt geraten.
+    """
+    zuordnung = {0: "tief", 1: "leicht", 2: "rem", 3: "wach"}
+    segmente = []
+    for level in sd.get("sleepLevels") or []:
+        if not isinstance(level, dict):
+            continue
+        phase = zuordnung.get(level.get("activityLevel"))
+        von = _ms_zu_iso(
+            level.get("startGMT")
+            or level.get("start")
+            or level.get("startTimestampGMT")
+        )
+        bis = _ms_zu_iso(
+            level.get("endGMT")
+            or level.get("end")
+            or level.get("endTimestampGMT")
+        )
+        if phase and von and bis and bis > von:
+            segmente.append({"von": von, "bis": bis, "phase": phase})
+    segmente.sort(key=lambda s: s["von"])
+    return segmente
+
+
+def _schlaf_hr(sd):
+    """Nächtlicher HF-Verlauf, tolerant gegenüber den bekannten Feldnamen."""
+    kandidaten = (
+        sd.get("sleepHeartRate"),
+        sd.get("sleepHeartRateData"),
+        sd.get("heartRateData"),
+        sd.get("sleepHeartRateDTOList"),
+    )
+    punkte = []
+    for liste in kandidaten:
+        if not isinstance(liste, list):
+            continue
+        for p in liste:
+            if not isinstance(p, dict):
+                continue
+            hr = p.get("value") or p.get("heartRate") or p.get("hr")
+            t = _ms_zu_iso(
+                p.get("startGMT")
+                or p.get("start")
+                or p.get("timestamp")
+                or p.get("time")
+                or p.get("startTimestampGMT")
+            )
+            if hr is None or t is None:
+                continue
+            try:
+                hr = int(round(float(hr)))
+            except (TypeError, ValueError):
+                continue
+            if 20 < hr < 250:
+                punkte.append({"t": t, "hr": hr})
+        if punkte:
+            break
+    punkte.sort(key=lambda p: p["t"])
+    # Doppelte Zeitstempel entfernen (manche Konten liefern mehrere Listen).
+    eindeutig = {}
+    for p in punkte:
+        eindeutig[p["t"]] = p
+    return list(eindeutig.values())
+
+
+def _schlaf_spo2(sd, schlaf):
+    """Durchschnittliche SpO2 in %, nur aus echten Garmin-Feldern."""
+    kandidaten = (
+        schlaf.get("averageSpO2Value"),
+        schlaf.get("averageSPO2"),
+        (sd.get("wellnessSpO2SleepSummaryDTO") or {}).get("averageSPO2"),
+        (sd.get("wellnessSpO2SleepSummaryDTO") or {}).get("averageSpO2Value"),
+        (sd.get("spO2SleepSummaryDTO") or {}).get("averageSPO2"),
+    )
+    for v in kandidaten:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if 50 < f <= 100:
+            return round(f, 1)
+    return None
+
+
+def _schlaf_atemfrequenz(sd, schlaf):
+    """Atemfrequenz in Atemzügen/Minute, nur aus echten Garmin-Feldern."""
+    kandidaten = (
+        schlaf.get("averageRespirationValue"),
+        schlaf.get("avgSleepRespiration"),
+        schlaf.get("averageRespiration"),
+        (sd.get("wellnessRespirationSleepSummaryDTO") or {}).get(
+            "averageRespirationValue"
+        ),
+    )
+    for v in kandidaten:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if 4 <= f <= 40:
+            return round(f, 1)
+    # Fallback: Mittel der tatsächlich gelieferten Epoch-Werte.
+    werte = []
+    for p in sd.get("wellnessEpochRespirationDataDTOList") or []:
+        if isinstance(p, dict):
+            v = p.get("respirationValue") or p.get("value")
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                continue
+            if 4 <= f <= 40:
+                werte.append(f)
+    if werte:
+        return round(sum(werte) / len(werte), 1)
+    return None
+
+
 def _health_tag(con, garmin, datum: str):
     stats = {}
     schlaf = {}
+    sd = {}
     hrv_summary = {}
     readiness_score = None
     try:
@@ -297,6 +468,7 @@ def _health_tag(con, garmin, datum: str):
         sd = garmin.get_sleep_data(datum) or {}
         schlaf = sd.get("dailySleepDTO") or {}
     except Exception:
+        sd = {}
         schlaf = {}
     _pause()
     try:
@@ -320,13 +492,31 @@ def _health_tag(con, garmin, datum: str):
     if isinstance(scores.get("overall"), dict):
         score = scores["overall"].get("value")
 
+    schlaf_start = _ms_zu_iso(
+        schlaf.get("sleepStartTimestampGMT") or schlaf.get("sleepStartTimestampLocal")
+    )
+    schlaf_ende = _ms_zu_iso(
+        schlaf.get("sleepEndTimestampGMT") or schlaf.get("sleepEndTimestampLocal")
+    )
+    schlaf_dauer = _sek(schlaf.get("sleepTimeSeconds"))
+    if schlaf_dauer is None:
+        schlaf_dauer = _sek(stats.get("sleepingSeconds"))
+    segmente = _schlaf_segmente(sd)
+    hr_verlauf = _schlaf_hr(sd)
+    spo2 = _schlaf_spo2(sd, schlaf)
+    atemfrequenz = _schlaf_atemfrequenz(sd, schlaf)
+
     con.run(
         """
         INSERT INTO daily_health (datum, ruhepuls, hrv_letzte_nacht, hrv_status,
-            schlaf_dauer_s, schlaf_score, tiefschlaf_s, rem_s, stress_avg,
+            schlaf_dauer_s, schlaf_score, tiefschlaf_s, rem_s,
+            leichtschlaf_s, wach_s, schlaf_start, schlaf_ende, schlaf_phasen,
+            schlaf_hr, spo2, atemfrequenz, stress_avg,
             body_battery_min, body_battery_max, schritte, training_readiness, raw)
         VALUES (:datum, :rhr, :hrv, :hrv_status, :schlaf_s, :schlaf_score,
-            :tief, :rem, :stress, :bb_min, :bb_max, :schritte, :readiness, :raw)
+            :tief, :rem, :leicht, :wach, :schlaf_start, :schlaf_ende, :phasen,
+            :schlaf_hr, :spo2, :atem, :stress, :bb_min, :bb_max, :schritte,
+            :readiness, :raw)
         ON CONFLICT (datum) DO UPDATE SET
             ruhepuls = excluded.ruhepuls,
             hrv_letzte_nacht = excluded.hrv_letzte_nacht,
@@ -335,6 +525,14 @@ def _health_tag(con, garmin, datum: str):
             schlaf_score = excluded.schlaf_score,
             tiefschlaf_s = excluded.tiefschlaf_s,
             rem_s = excluded.rem_s,
+            leichtschlaf_s = excluded.leichtschlaf_s,
+            wach_s = excluded.wach_s,
+            schlaf_start = excluded.schlaf_start,
+            schlaf_ende = excluded.schlaf_ende,
+            schlaf_phasen = excluded.schlaf_phasen,
+            schlaf_hr = excluded.schlaf_hr,
+            spo2 = excluded.spo2,
+            atemfrequenz = excluded.atemfrequenz,
             stress_avg = excluded.stress_avg,
             body_battery_min = excluded.body_battery_min,
             body_battery_max = excluded.body_battery_max,
@@ -346,16 +544,24 @@ def _health_tag(con, garmin, datum: str):
         rhr=stats.get("restingHeartRate"),
         hrv=hrv_summary.get("lastNightAvg"),
         hrv_status=hrv_summary.get("status"),
-        schlaf_s=schlaf.get("sleepTimeSeconds") or stats.get("sleepingSeconds"),
+        schlaf_s=schlaf_dauer,
         schlaf_score=score,
-        tief=schlaf.get("deepSleepSeconds"),
-        rem=schlaf.get("remSleepSeconds"),
+        tief=_sek(schlaf.get("deepSleepSeconds")),
+        rem=_sek(schlaf.get("remSleepSeconds")),
+        leicht=_sek(schlaf.get("lightSleepSeconds")),
+        wach=_sek(schlaf.get("awakeSleepSeconds")),
+        schlaf_start=schlaf_start,
+        schlaf_ende=schlaf_ende,
+        phasen=json.dumps(segmente) if segmente else None,
+        schlaf_hr=json.dumps(hr_verlauf) if hr_verlauf else None,
+        spo2=spo2,
+        atem=atemfrequenz,
         stress=stats.get("averageStressLevel"),
         bb_min=stats.get("bodyBatteryLowestValue"),
         bb_max=stats.get("bodyBatteryHighestValue"),
         schritte=stats.get("totalSteps"),
         readiness=readiness_score,
-        raw=json.dumps({"stats": stats}),
+        raw=json.dumps({"stats": stats, "schlaf": schlaf}),
     )
 
 

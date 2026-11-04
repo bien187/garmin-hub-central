@@ -5,6 +5,7 @@ import { aktiveZonen, zonenAusGarmin, zonenMitte } from "@/lib/hr-zonen";
 import { ladeGarminZonen } from "./zonen-service";
 import {
   fasseZusammen,
+  gewichteterMedian,
   medianPaceBeiHr,
   type PaceBeiHrErgebnis,
 } from "@/lib/engine/pace-bei-hr";
@@ -23,6 +24,10 @@ import {
   restErschoepfung,
 } from "@/lib/engine/muscle";
 import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
+import {
+  ladePaceKonfiguration,
+  speicherePaceKonfiguration,
+} from "./pace-config";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
 const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment"];
@@ -162,18 +167,27 @@ export async function recomputeAll(): Promise<void> {
   }
 
   /* ---- Pace bei Referenzpuls (Fortschrittskurve) ----
-     Referenz ist die Mitte von Zone 2 — der Bereich, in dem die aerobe
-     Grundlage tatsächlich gebaut wird. Ändert sich die Referenz (z.B.
-     weil erstmals Garmin-Zonen da sind), wird die Historie einmalig neu
-     gerechnet, sonst nur das laufende Fenster. */
-  const refHr = zonenMitte(aktiveZonen(profil, garminZonen, "running").z2);
-  const refHrAlt = await ladeRefHr();
+     Referenz ist standardmässig aus den eigenen Läufen abgeleitet und
+     bleibt über die Einstellungen manuell übersteuerbar. Die Historie wird
+     bei jeder Neuberechnung über den kompletten Zeitraum gerechnet — so
+     gibt es keine veralteten Cache-Werte und keine hartcodierte Grenze. */
+  const z2 = aktiveZonen(profil, garminZonen, "running").z2;
+  const paceKonfig = await ladePaceKonfiguration();
+  const autoRefHr = ermittleRefHrAusDaten(alleAktivitaeten, zonenMitte(z2));
+  const refHr =
+    paceKonfig.quelle === "manuell" && paceKonfig.refHr != null
+      ? paceKonfig.refHr
+      : autoRefHr;
+  await speicherePaceKonfiguration({
+    refHr,
+    toleranzBpm: paceKonfig.toleranzBpm,
+    quelle: paceKonfig.quelle,
+  });
   const paceProTag = await berechnePaceBeiRefHr(
     alleAktivitaeten,
     refHr,
-    refHrAlt === refHr ? 120 : 400
+    paceKonfig.toleranzBpm
   );
-  await speichereRefHr(refHr);
 
   /* ---- Lückenlose Tagesserie + Fitness ---- */
   const daten = [...proTag.keys()].sort();
@@ -222,10 +236,8 @@ export async function recomputeAll(): Promise<void> {
           laufKm: sql`excluded.lauf_km`,
           hm: sql`excluded.hm`,
           effizienzIndex: sql`excluded.effizienz_index`,
-          // COALESCE: ausserhalb des Analysefensters liefert der Lauf
-          // NULL — bereits berechnete Tage sollen davon nicht verlieren.
-          paceRefHrSKm: sql`coalesce(excluded.pace_ref_hr_s_km, ${tables.computedDaily.paceRefHrSKm})`,
-          paceRefHrSekunden: sql`coalesce(excluded.pace_ref_hr_sekunden, ${tables.computedDaily.paceRefHrSekunden})`,
+          paceRefHrSKm: sql`excluded.pace_ref_hr_s_km`,
+          paceRefHrSekunden: sql`excluded.pace_ref_hr_sekunden`,
         },
       });
   }
@@ -312,27 +324,36 @@ export async function recomputeAll(): Promise<void> {
   await matcheGeplanteEinheiten();
 }
 
-const REF_HR_KEY = "pace_ref_hr";
-
-async function ladeRefHr(): Promise<number | null> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(tables.appSettings)
-    .where(eq(tables.appSettings.key, REF_HR_KEY));
-  const wert = rows[0]?.value as { refHr?: number } | undefined;
-  return typeof wert?.refHr === "number" ? wert.refHr : null;
-}
-
-async function speichereRefHr(refHr: number): Promise<void> {
-  const db = getDb();
-  await db
-    .insert(tables.appSettings)
-    .values({ key: REF_HR_KEY, value: { refHr } })
-    .onConflictDoUpdate({
-      target: tables.appSettings.key,
-      set: { value: { refHr } },
-    });
+/**
+ * Referenzpuls aus den eigenen Daten ableiten: zeitgewichteter Median der
+ * Durchschnitts-HF von Läufen der letzten 180 Tage. Der Wert wird am
+ * Zone-2-Bereich gespiegelt, damit „gleicher Puls" auch vergleichbar bleibt.
+ */
+function ermittleRefHrAusDaten(
+  alleAktivitaeten: {
+    typ: string;
+    startZeit: Date;
+    dauerS: number;
+    avgHr: number | null;
+  }[],
+  fallback: number
+): number {
+  const grenze = addTage(heuteIso(), -180);
+  const kandidaten = alleAktivitaeten.filter(
+    (a) =>
+      istLauf(a.typ) &&
+      a.dauerS >= 20 * 60 &&
+      a.avgHr != null &&
+      a.avgHr >= 100 &&
+      a.avgHr <= 190 &&
+      isoDatum(new Date(a.startZeit)) >= grenze
+  );
+  if (kandidaten.length < 5) return fallback;
+  const median = gewichteterMedian(
+    kandidaten.map((a) => ({ wert: a.avgHr as number, gewicht: a.dauerS }))
+  );
+  if (median == null) return fallback;
+  return Math.round(Math.min(fallback + 8, Math.max(fallback - 12, median)));
 }
 
 /**
@@ -348,15 +369,11 @@ async function berechnePaceBeiRefHr(
     distanzM: number | null;
   }[],
   refHr: number,
-  fensterTage: number
+  toleranzBpm: number
 ): Promise<Map<string, PaceBeiHrErgebnis>> {
   const db = getDb();
-  const grenze = addTage(heuteIso(), -fensterTage);
   const laeufe = alleAktivitaeten.filter(
-    (a) =>
-      istLauf(a.typ) &&
-      (a.distanzM ?? 0) >= 1500 &&
-      isoDatum(new Date(a.startZeit)) >= grenze
+    (a) => istLauf(a.typ) && (a.distanzM ?? 0) >= 1500
   );
 
   const proTag = new Map<string, PaceBeiHrErgebnis[]>();
@@ -377,7 +394,7 @@ async function berechnePaceBeiRefHr(
       if (!akt) continue;
       const ergebnis = medianPaceBeiHr(
         { zeitS: s.zeitS, distanzM: s.distanzM, hr: s.hr, ele: s.ele },
-        { refHr }
+        { refHr, toleranzBpm }
       );
       if (!ergebnis) continue;
       const datum = isoDatum(new Date(akt.startZeit));

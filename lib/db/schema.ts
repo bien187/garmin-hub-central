@@ -80,6 +80,20 @@ export const dailyHealth = pgTable("daily_health", {
   schlafScore: doublePrecision("schlaf_score"),
   tiefschlafS: doublePrecision("tiefschlaf_s"),
   remS: doublePrecision("rem_s"),
+  // Erweiterte Schlafanalyse (Garmin liefert je nach Konto/Version nicht
+  // alle Felder — dann bleiben sie NULL statt erfunden zu werden).
+  leichtschlafS: doublePrecision("leichtschlaf_s"),
+  wachS: doublePrecision("wach_s"),
+  schlafStart: timestamp("schlaf_start", { withTimezone: true }),
+  schlafEnde: timestamp("schlaf_ende", { withTimezone: true }),
+  /** Chronologische Segmente: [{ von, bis, phase: "tief"|"leicht"|"rem"|"wach" }] */
+  schlafPhasen: jsonb("schlaf_phasen").$type<
+    { von: string; bis: string; phase: "tief" | "leicht" | "rem" | "wach" }[]
+  >(),
+  /** Nächtlicher HF-Verlauf: [{ t, hr }] */
+  schlafHr: jsonb("schlaf_hr").$type<{ t: string; hr: number }[]>(),
+  spo2: doublePrecision("spo2"),
+  atemfrequenz: doublePrecision("atemfrequenz"),
   stressAvg: doublePrecision("stress_avg"),
   bodyBatteryMin: doublePrecision("body_battery_min"),
   bodyBatteryMax: doublePrecision("body_battery_max"),
@@ -133,6 +147,8 @@ export const plannedWorkouts = pgTable("planned_workouts", {
   syncToGarmin: boolean("sync_to_garmin").notNull().default(true),
   status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst
   matchedActivityId: bigint("matched_activity_id", { mode: "number" }),
+  /** Kurze Begründung bei automatischer Anpassung (Taper/Ermüdung) */
+  anpassungsGrund: text("anpassungs_grund"),
 });
 
 /** Gespeicherte Routen (Routen-Builder) */

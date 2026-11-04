@@ -1,5 +1,7 @@
 /** Pure Profil-Typen/Helfer — client-sicher (kein DB-Import) */
 
+import { EP_PRUEFUNG } from "./ep/termine";
+
 export interface Profil {
   name: string;
   gewichtKg: number;
@@ -21,7 +23,7 @@ export const PROFIL_DEFAULTS: Profil = {
   groesseCm: 185,
   ruhepuls: 46,
   hfMax: 197,
-  epDatum: "2026-11-14", // Mitte November 2026 (editierbar in /settings)
+  epDatum: EP_PRUEFUNG.datum, // fixer Prüfungstermin (siehe lib/ep/termine.ts)
   lastZuschlagSproKmPro10kg: 8.5, // ~7–10 s/km pro 10 kg, Startwert
   stiefelMalusSproKm: 10,
 };

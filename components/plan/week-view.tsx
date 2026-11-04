@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { SheetShell } from "@/components/ui/sheet-confirm";
 import { useToast } from "@/components/ui/toast";
 import { Metronome } from "./metronome";
+import { EpCheckliste } from "./ep-checkliste";
 import { addTage, formatDatum, heuteIso, montagVon } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ interface PlanEinheit {
   garminWorkoutId: number | null;
   syncToGarmin: boolean;
   erwarteterTrimp: number | null;
+  anpassungsGrund?: string | null;
 }
 
 /** Kann diese Einheit überhaupt als Garmin-Workout übertragen werden? */
@@ -52,6 +54,7 @@ interface PlanAnpassung {
 interface PlanDaten {
   montag: string;
   phase: { nr: number; name: string; fokus: string[] };
+  epDatum?: string;
   einheiten: PlanEinheit[];
   hinweise: string[];
   anpassungen?: PlanAnpassung[];
@@ -71,6 +74,7 @@ const TYP_FARBEN: Record<string, string> = {
   rumpf: "border-l-status-yellow",
   gtg: "border-l-muted-foreground",
   ruhe: "border-l-muted",
+  ep_pruefung: "border-l-status-red",
 };
 
 export function WeekView() {
@@ -352,14 +356,19 @@ export function WeekView() {
                   <div className="space-y-1.5">
                     {einheiten.map((e) => {
                       const istOffen = offen === e.id;
+                      const istEp = e.typ === "ep_pruefung";
                       const kannPushen =
-                        e.struktur != null && e.typ !== "ruhe" && e.typ !== "gtg";
+                        !istEp &&
+                        e.struktur != null &&
+                        e.typ !== "ruhe" &&
+                        e.typ !== "gtg";
                       return (
                         <div
                           key={e.id}
                           className={cn(
                             "rounded-xl border border-border border-l-4 bg-card",
                             TYP_FARBEN[e.typ] ?? "border-l-muted",
+                            istEp && "border-status-red/60 bg-status-red/5",
                             e.status === "absolviert" && "opacity-60"
                           )}
                         >
@@ -367,7 +376,9 @@ export function WeekView() {
                             className="flex w-full items-center gap-2.5 p-3 text-left"
                             onClick={() => setOffen(istOffen ? null : e.id)}
                           >
-                            {e.status === "absolviert" ? (
+                            {istEp ? (
+                              <Flag className="size-4 shrink-0 text-status-red" />
+                            ) : e.status === "absolviert" ? (
                               <Check className="size-4 shrink-0 text-status-green" />
                             ) : e.status === "verpasst" ? (
                               <X className="size-4 shrink-0 text-status-red" />
@@ -379,12 +390,18 @@ export function WeekView() {
                             <span
                               className={cn(
                                 "flex-1 text-sm font-medium",
-                                e.status === "absolviert" && "line-through"
+                                e.status === "absolviert" && "line-through",
+                                istEp && "text-status-red"
                               )}
                             >
                               {e.titel}
                             </span>
-                            {e.erwarteterTrimp != null && (
+                            {istEp && (
+                              <span className="rounded bg-status-red/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-status-red">
+                                fix
+                              </span>
+                            )}
+                            {e.erwarteterTrimp != null && !istEp && (
                               <span className="stat-mono text-[10px] text-muted-foreground">
                                 ~{e.erwarteterTrimp} TRIMP
                               </span>
@@ -400,6 +417,13 @@ export function WeekView() {
                            <div className="min-h-0 overflow-hidden">
                             <div className="space-y-2.5 border-t border-border/60 p-3 text-sm">
                               <p className="text-muted-foreground">{e.beschreibung}</p>
+                              {e.anpassungsGrund && !istEp && (
+                                <p className="flex items-start gap-1.5 rounded-lg bg-status-orange/10 px-2.5 py-2 text-[11px] text-status-orange">
+                                  <Info className="mt-0.5 size-3.5 shrink-0" />
+                                  <span>{e.anpassungsGrund}</span>
+                                </p>
+                              )}
+                              {istEp && <EpCheckliste datum={e.datum} />}
                               {/* Garmin-Sync-Flag pro Einheit + Status */}
                               {kannPushen && (
                                 <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2">
@@ -426,41 +450,43 @@ export function WeekView() {
                                   />
                                 </div>
                               )}
-                              {e.struktur?.metronom && <Metronome />}
-                              <div className="flex flex-wrap gap-1.5">
-                                {kannPushen && e.garminWorkoutId == null && (
-                                  <Button size="sm" variant="secondary" onClick={() => pushe(e.id)}>
-                                    <Watch className="size-4" />
-                                    Auf die Uhr laden
-                                  </Button>
-                                )}
-                                {kannPushen && e.garminWorkoutId != null && (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => entfernenVonUhr(e.id)}
-                                  >
-                                    <X className="size-4" /> Von der Uhr entfernen
-                                  </Button>
-                                )}
-                                {e.status !== "absolviert" ? (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setzeStatus(e.id, "absolviert")}
-                                  >
-                                    <Check className="size-4" /> Erledigt
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setzeStatus(e.id, "geplant")}
-                                  >
-                                    Zurücksetzen
-                                  </Button>
-                                )}
-                              </div>
+                              {!istEp && e.struktur?.metronom && <Metronome />}
+                              {!istEp && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {kannPushen && e.garminWorkoutId == null && (
+                                    <Button size="sm" variant="secondary" onClick={() => pushe(e.id)}>
+                                      <Watch className="size-4" />
+                                      Auf die Uhr laden
+                                    </Button>
+                                  )}
+                                  {kannPushen && e.garminWorkoutId != null && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => entfernenVonUhr(e.id)}
+                                    >
+                                      <X className="size-4" /> Von der Uhr entfernen
+                                    </Button>
+                                  )}
+                                  {e.status !== "absolviert" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => setzeStatus(e.id, "absolviert")}
+                                    >
+                                      <Check className="size-4" /> Erledigt
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => setzeStatus(e.id, "geplant")}
+                                    >
+                                      Zurücksetzen
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                            </div>
                           </div>

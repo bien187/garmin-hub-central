@@ -4,7 +4,14 @@ import { getDb, tables } from "@/lib/db";
 import { ladeProfil } from "@/lib/profile";
 import { ladeZonen } from "./zonen-service";
 import { aktuellePhase, restwochen } from "@/lib/ep/phasen";
-import { generiereWochenplan, Wochenplan, z2Lauf } from "@/lib/engine/plan";
+import {
+  generiereWochenplan,
+  Wochenplan,
+  z2Lauf,
+  type PlanEinheit,
+} from "@/lib/engine/plan";
+import { wendeTaperAn, type TaperEinheit } from "@/lib/engine/taper";
+import { EP_PRUEFUNG } from "@/lib/ep/termine";
 import { trainingsPaces } from "@/lib/engine/paces";
 import { MuskelId } from "@/lib/engine/muscle";
 import { trimpFuerEinheit } from "@/lib/engine/trimp";
@@ -133,7 +140,6 @@ export async function generiereUndSpeichereWoche(
     letztesLastKg,
   });
 
-  /* Persistieren: bestehende, noch nicht absolvierte Einheiten der Woche ersetzen */
   const wochenende = addTage(montag, 6);
   const bestehende = await db
     .select()
@@ -144,16 +150,51 @@ export async function generiereUndSpeichereWoche(
         lte(tables.plannedWorkouts.datum, wochenende)
       )
     );
+  const bestehendeEp = bestehende.find((b) => b.typ === EP_PRUEFUNG.typ);
+
+  /* Taper rückwärts vom fixen EP-Termin. Die bestehende EP-Einheit wird
+     mitgegeben, damit ihre ID erhalten bleibt und sie nicht doppelt
+     angelegt wird. */
+  const basis: TaperEinheit[] = [
+    ...plan.einheiten.filter((e) => e.typ !== EP_PRUEFUNG.typ),
+    ...bestehendeEpAlsTaperEinheit(bestehende),
+  ];
+  const taper = wendeTaperAn(basis, EP_PRUEFUNG.datum, zonen);
+  const angepassterPlan: Wochenplan = {
+    ...plan,
+    einheiten: taper.einheiten,
+    hinweise: [...plan.hinweise, ...taper.hinweise],
+  };
+
+  /* Persistieren: bestehende, noch nicht absolvierte Einheiten der Woche
+     ersetzen. Die EP ist fixiert und wird nie gelöscht. */
   for (const b of bestehende) {
-    if (b.status === "geplant") {
+    if (b.status === "geplant" && b.typ !== EP_PRUEFUNG.typ) {
       await db.delete(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, b.id));
     }
   }
-  for (const e of plan.einheiten) {
+  for (const e of angepassterPlan.einheiten) {
+    if (e.typ === EP_PRUEFUNG.typ && bestehendeEp) {
+      await db
+        .update(tables.plannedWorkouts)
+        .set({
+          datum: e.datum,
+          phase: angepassterPlan.phaseNr,
+          typ: e.typ,
+          titel: e.titel,
+          beschreibung: e.beschreibung,
+          struktur: null,
+          erwarteterTrimp: e.erwarteterTrimp ?? 0,
+          syncToGarmin: false,
+          anpassungsGrund: e.anpassungsGrund ?? null,
+        })
+        .where(eq(tables.plannedWorkouts.id, bestehendeEp.id));
+      continue;
+    }
     await db.insert(tables.plannedWorkouts).values({
       id: randomUUID(),
       datum: e.datum,
-      phase: plan.phaseNr,
+      phase: angepassterPlan.phaseNr,
       typ: e.typ,
       titel: e.titel,
       beschreibung: e.beschreibung,
@@ -161,16 +202,17 @@ export async function generiereUndSpeichereWoche(
       erwarteterTrimp: e.erwarteterTrimp ?? null,
       syncToGarmin: standardSyncToGarmin(e.typ),
       status: "geplant",
+      anpassungsGrund: e.anpassungsGrund ?? null,
     });
   }
 
   /* Hinweise der Woche ablegen */
   await db
     .insert(tables.appSettings)
-    .values({ key: `plan_hinweise_${montag}`, value: plan.hinweise })
+    .values({ key: `plan_hinweise_${montag}`, value: angepassterPlan.hinweise })
     .onConflictDoUpdate({
       target: tables.appSettings.key,
-      set: { value: plan.hinweise },
+      set: { value: angepassterPlan.hinweise },
     });
 
   /* Frisch generierte Woche: alte Anpassungs-Protokolle gelten nicht mehr,
@@ -179,7 +221,21 @@ export async function generiereUndSpeichereWoche(
     .delete(tables.appSettings)
     .where(eq(tables.appSettings.key, anpassungsKey(montag)));
 
-  return plan;
+  return angepassterPlan;
+}
+
+function bestehendeEpAlsTaperEinheit(
+  bestehende: (typeof tables.plannedWorkouts.$inferSelect)[]
+): TaperEinheit[] {
+  return bestehende
+    .filter((b) => b.typ === EP_PRUEFUNG.typ)
+    .map((b) => ({
+      id: b.id,
+      datum: b.datum,
+      typ: EP_PRUEFUNG.typ,
+      titel: b.titel,
+      beschreibung: b.beschreibung ?? "",
+    }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -227,21 +283,119 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
   const heute = heuteIso();
   const montag = montagVon(heute);
   const sonntag = addTage(montag, 6);
+  const ladeWoche = () =>
+    db
+      .select()
+      .from(tables.plannedWorkouts)
+      .where(
+        and(
+          gte(tables.plannedWorkouts.datum, montag),
+          lte(tables.plannedWorkouts.datum, sonntag)
+        )
+      );
 
-  const einheiten = await db
-    .select()
-    .from(tables.plannedWorkouts)
-    .where(
-      and(
-        gte(tables.plannedWorkouts.datum, montag),
-        lte(tables.plannedWorkouts.datum, sonntag)
-      )
-    );
+  let einheiten = await ladeWoche();
   if (einheiten.length === 0) return [];
 
   const profil = await ladeProfil();
+  const zonen = await ladeZonen("running");
+  const protokoll = await ladeAnpassungen(montag);
+  const neueEintraege: ProtokollEintrag[] = [];
+  const protokolliert = new Set(protokoll.map((p) => p.einheitId));
 
-  /* Aktivitäten der letzten 10 Tage inkl. TRIMP und Zuordnung zum Plan */
+  /* ---- 1. Taper zuerst: Er ist die harte Vorgabe, alle weiteren
+     Ermüdungs-Anpassungen dürfen nur noch zusätzlich abschwächen. ---- */
+  const zukunft = einheiten.filter(
+    (e) =>
+      e.datum >= heute &&
+      (e.status === "geplant" || e.status === "gepusht")
+  );
+  if (zukunft.length > 0) {
+    const taperBasis: TaperEinheit[] = zukunft.map((e) => ({
+      id: e.id,
+      datum: e.datum,
+      typ: e.typ as PlanEinheit["typ"],
+      titel: e.titel,
+      beschreibung: e.beschreibung ?? "",
+      struktur: (e.struktur as PlanEinheit["struktur"]) ?? undefined,
+      erwarteterTrimp: e.erwarteterTrimp ?? undefined,
+      anpassungsGrund: e.anpassungsGrund ?? undefined,
+    }));
+    const taper = wendeTaperAn(taperBasis, EP_PRUEFUNG.datum, zonen);
+    const original = new Map(einheiten.map((e) => [e.id, e]));
+
+    for (const e of taper.einheiten) {
+      const alt = e.id ? original.get(e.id) : undefined;
+      const geaendert =
+        !alt ||
+        alt.typ !== e.typ ||
+        alt.titel !== e.titel ||
+        alt.beschreibung !== e.beschreibung ||
+        alt.erwarteterTrimp !== (e.erwarteterTrimp ?? null) ||
+        alt.anpassungsGrund !== (e.anpassungsGrund ?? null);
+
+      if (!geaendert) continue;
+
+      if (alt) {
+        await db
+          .update(tables.plannedWorkouts)
+          .set({
+            typ: e.typ,
+            titel: e.titel,
+            beschreibung: e.beschreibung,
+            struktur: e.struktur ?? null,
+            erwarteterTrimp: e.erwarteterTrimp ?? null,
+            syncToGarmin: e.typ !== "ruhe" && standardSyncToGarmin(e.typ),
+            anpassungsGrund: e.anpassungsGrund ?? null,
+          })
+          .where(eq(tables.plannedWorkouts.id, alt.id));
+
+        if (!protokolliert.has(alt.id) && alt.status !== "absolviert") {
+          neueEintraege.push({
+            einheitId: alt.id,
+            datum: e.datum,
+            alterTitel: alt.titel,
+            neuerTitel: e.titel,
+            grund: e.anpassungsGrund ?? taper.hinweise[0] ?? "Taper",
+            bereitsGepusht: alt.status === "gepusht",
+            zeitpunkt: new Date().toISOString(),
+          });
+          protokolliert.add(alt.id);
+        }
+      } else {
+        const id = randomUUID();
+        const phase = aktuellePhase(heute, EP_PRUEFUNG.datum);
+        await db.insert(tables.plannedWorkouts).values({
+          id,
+          datum: e.datum,
+          phase: phase.nr,
+          typ: e.typ,
+          titel: e.titel,
+          beschreibung: e.beschreibung,
+          struktur: e.struktur ?? null,
+          erwarteterTrimp: e.erwarteterTrimp ?? null,
+          syncToGarmin: e.typ !== "ruhe" && standardSyncToGarmin(e.typ),
+          status: "geplant",
+          anpassungsGrund: e.anpassungsGrund ?? null,
+        });
+        neueEintraege.push({
+          einheitId: id,
+          datum: e.datum,
+          alterTitel: "—",
+          neuerTitel: e.titel,
+          grund: e.anpassungsGrund ?? taper.hinweise[0] ?? "Taper",
+          bereitsGepusht: false,
+          zeitpunkt: new Date().toISOString(),
+        });
+      }
+    }
+  }
+
+  /* Nach Taper-Änderungen frisch lesen, damit die Ermüdungslogik den
+     tatsächlichen (nicht den ursprünglichen) Plan bewertet. */
+  einheiten = await ladeWoche();
+
+  /* ---- 2. Aktivitäten der letzten 10 Tage inkl. TRIMP und Zuordnung ---- */
   const seit = new Date(addTage(heute, -10) + "T00:00:00");
   const acts = await db
     .select({
@@ -286,8 +440,6 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
   const muskeln: Partial<Record<MuskelId, number>> = {};
   for (const r of muskelRows) muskeln[r.muskelId as MuskelId] = r.restbelastungProzent;
 
-  const protokoll = await ladeAnpassungen(montag);
-
   const anpassungen = berechneAnpassungen({
     heute,
     einheiten: einheiten.map((e) => ({
@@ -302,13 +454,8 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
     tsb: letzterTag?.tsb ?? null,
     acwr: letzterTag?.acwr ?? null,
     muskeln,
-    bereitsAngepasst: protokoll.map((p) => p.einheitId),
+    bereitsAngepasst: [...protokolliert],
   });
-
-  if (anpassungen.length === 0) return protokoll;
-
-  const zonen = await ladeZonen("running");
-  const neueEintraege: ProtokollEintrag[] = [];
 
   for (const a of anpassungen) {
     const minuten = parseInt(a.neuerTitel.match(/(\d{2,3})\s*Min/i)?.[1] ?? "40", 10);
@@ -325,6 +472,7 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
         struktur,
         erwarteterTrimp: a.neuerTyp === "ruhe" ? 0 : Math.round(minuten * 1.1),
         syncToGarmin: a.neuerTyp !== "ruhe",
+        anpassungsGrund: a.grund,
       })
       .where(eq(tables.plannedWorkouts.id, a.einheitId));
 
@@ -337,7 +485,10 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
       bereitsGepusht: a.bereitsGepusht,
       zeitpunkt: new Date().toISOString(),
     });
+    protokolliert.add(a.einheitId);
   }
+
+  if (neueEintraege.length === 0) return protokoll;
 
   const gesamt = [...protokoll, ...neueEintraege].slice(-6);
   await db

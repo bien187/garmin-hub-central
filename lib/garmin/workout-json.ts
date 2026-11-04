@@ -37,11 +37,21 @@ function schrittZuGarmin(s: WorkoutSchritt, zaehler: { n: number }): GarminStep 
     };
   }
 
+  // Ohne Zielzone wandert der HF-Bereich in den Schritt-Text, damit er auf
+  // der Uhr trotzdem ablesbar ist
+  const ohneAlarm = s.ziel?.typ === "hr" && s.ziel.alarm === false;
+  const beschreibung = [
+    s.notiz,
+    ohneAlarm && s.ziel?.typ === "hr" ? `HF ${s.ziel.vonBpm}–${s.ziel.bisBpm}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const step: GarminStep = {
     type: "ExecutableStepDTO",
     stepOrder: order,
     stepType: STEP_TYPE[s.art] ?? STEP_TYPE.intervall,
-    description: s.notiz ?? null,
+    description: beschreibung || null,
   };
 
   if (s.dauerTyp === "zeit" && s.dauerWert) {
@@ -59,7 +69,7 @@ function schrittZuGarmin(s: WorkoutSchritt, zaehler: { n: number }): GarminStep 
     step.targetType = { workoutTargetTypeId: 6, workoutTargetTypeKey: "pace.zone" };
     step.targetValueOne = 1000 / s.ziel.vonSproKm;
     step.targetValueTwo = 1000 / s.ziel.bisSproKm;
-  } else if (s.ziel?.typ === "hr") {
+  } else if (s.ziel?.typ === "hr" && !ohneAlarm) {
     step.targetType = {
       workoutTargetTypeId: 4,
       workoutTargetTypeKey: "heart.rate.zone",
