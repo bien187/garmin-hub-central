@@ -18,6 +18,7 @@ import {
   restErschoepfung,
 } from "@/lib/engine/muscle";
 import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
+import { bereiteSchlafAuf } from "./sleep-service";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
 const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment"];
@@ -37,6 +38,7 @@ function istLastlaufAktivitaet(name: string | null): boolean {
 
 /**
  * Materialisiert alle abgeleiteten Daten nach einem Sync:
+ *  - Schlaf-Aufbereitung offener Nächte (Epochen + Zeitreihen)
  *  - computed_daily (TRIMP, CTL/ATL/TSB, ACWR, km, Hm, EF)
  *  - muscle_state (letzte 60 Tage)
  *  - Lauf-Modell (5-km-Prognose aus Best Efforts) + Lastlauf-Kalibrierung
@@ -46,6 +48,9 @@ function istLastlaufAktivitaet(name: string | null): boolean {
 export async function recomputeAll(): Promise<void> {
   const db = getDb();
   const profil = await ladeProfil();
+
+  /* ---- Schlaf: noch nicht aufbereitete Nächte (begrenzt wegen 60 s) ---- */
+  await bereiteSchlafAuf(undefined, 30).catch(() => {});
 
   const alleAktivitaeten = await db
     .select({

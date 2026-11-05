@@ -102,6 +102,67 @@ export const dailyHealth = pgTable("daily_health", {
   raw: jsonb("raw"),
 });
 
+/**
+ * Schlafnächte (eine Zeile pro Aufwachdatum). Die Python-Bridge schreibt die
+ * Garmin-Direktwerte + die kompakte Rohantwort (`raw` = get_sleep_data);
+ * Epochen, Zeitreihen und die abgeleiteten Spalten (effizienz_proz,
+ * einschlafzeit_s, anzahl_wachphasen) füllt die TypeScript-Aufbereitung
+ * (lib/server/sleep-service.ts). Fehlende Werte sind NULL, nie 0.
+ */
+export const sleepNights = pgTable("sleep_nights", {
+  datum: date("datum").primaryKey(), // Aufwachdatum
+  schlafStart: timestamp("schlaf_start", { withTimezone: true }),
+  schlafEnde: timestamp("schlaf_ende", { withTimezone: true }),
+  garminScore: doublePrecision("garmin_score"), // sleepScores.overall.value
+  schlafDauerS: doublePrecision("schlaf_dauer_s"), // sleepTimeSeconds (ohne Wach)
+  tiefS: doublePrecision("tief_s"),
+  leichtS: doublePrecision("leicht_s"),
+  remS: doublePrecision("rem_s"),
+  wachS: doublePrecision("wach_s"),
+  anzahlWachphasen: integer("anzahl_wachphasen"),
+  einschlafzeitS: doublePrecision("einschlafzeit_s"),
+  effizienzProz: doublePrecision("effizienz_proz"),
+  raw: jsonb("raw"),
+  hrvBaseline: jsonb("hrv_baseline"), // get_hrv_data().hrvSummary
+  zuletztSynchronisiert: timestamp("zuletzt_synchronisiert", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  aufbereitetAm: timestamp("aufbereitet_am", { withTimezone: true }),
+});
+
+/**
+ * Schlafphasen-Segmente einer Nacht. art: phase (Level 0 Tief, 1 Leicht,
+ * 2 REM) | wach (Level 3) | bewegung (unruhiger Moment, Level 1–3).
+ */
+export const sleepEpochen = pgTable(
+  "sleep_epochen",
+  {
+    datum: date("datum").notNull(),
+    art: text("art").notNull(),
+    start: timestamp("start", { withTimezone: true }).notNull(),
+    dauerS: doublePrecision("dauer_s").notNull(),
+    level: integer("level").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.datum, t.art, t.start] })]
+);
+
+/**
+ * Nächtliche Messreihen (hr, spo2, atemfrequenz, hrv, stress, body_battery,
+ * bewegung) als Minutenmittel: punkte = [[sekunden_seit_schlaf_start, wert], …].
+ */
+export const sleepZeitreihen = pgTable(
+  "sleep_zeitreihen",
+  {
+    datum: date("datum").notNull(),
+    metrik: text("metrik").notNull(),
+    punkte: jsonb("punkte").$type<[number, number][]>().notNull(),
+    rohAnzahl: integer("roh_anzahl").notNull(),
+    rohAufloesungS: doublePrecision("roh_aufloesung_s"),
+    quelle: text("quelle").notNull().default("get_sleep_data"),
+  },
+  (t) => [primaryKey({ columns: [t.datum, t.metrik] })]
+);
+
 /** Von der Engine materialisierte Tageswerte */
 export const computedDaily = pgTable("computed_daily", {
   datum: date("datum").primaryKey(),

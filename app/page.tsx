@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowRight, CalendarRange, TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountdownHero } from "@/components/dashboard/countdown-hero";
@@ -8,6 +9,7 @@ import { PaceHfChart } from "@/components/dashboard/pace-hf-chart";
 import { KonsistenzCard } from "@/components/dashboard/konsistenz-card";
 import { SyncButton } from "@/components/dashboard/sync-button";
 import { InsightCards } from "@/components/dashboard/insight-cards";
+import { SchlafKachel, SchlafKachelSkeleton } from "@/components/dashboard/schlaf-kachel";
 import { BodyMap } from "@/components/body/body-map";
 import { ladeDashboard } from "@/lib/server/dashboard-service";
 import { rsCountdown } from "@/lib/countdown";
@@ -53,7 +55,7 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3 lg:grid-flow-dense">
         {/* Readiness */}
         <Card>
           <CardHeader className="pb-2">
@@ -65,6 +67,11 @@ export default async function DashboardPage() {
             <ReadinessCard daten={d.heuteHealth} />
           </CardContent>
         </Card>
+
+        {/* Schlaf letzte Nacht — eigene Suspense-Grenze, blockiert das Dashboard nicht */}
+        <Suspense fallback={<SchlafKachelSkeleton />}>
+          <SchlafKachel heute={heute} />
+        </Suspense>
 
         {/* Fortschritt: Pace bei Referenzpuls — der Kernindikator */}
         <Card className="lg:col-span-2">

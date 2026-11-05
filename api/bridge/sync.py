@@ -1,6 +1,7 @@
 """POST /api/bridge/sync — ein Sync-Chunk (Aktivitäten oder Health).
 
-Body: {"typ": "activities" | "health"}
+Body: {"typ": "activities" | "health" | "schlaf"}
+"schlaf" = ein Chunk Schlaf-Backfill (bis 365 Tage rückwärts, mit fortschritt).
 Antwort: {"ok": true, "typ": ..., "verarbeitet": n, "hasMore": bool}
 """
 import datetime as dt
@@ -22,9 +23,16 @@ class handler(BridgeHandler):
             typ = body.get("typ", "activities")
             con = dbmod.connect()
             try:
+                if typ == "schlaf":
+                    # Backfill schon durch → sofort antworten, ohne Garmin-Login
+                    fertig = sync_logic.schlaf_backfill_fertig(con)
+                    if fertig:
+                        return {"ok": True, "typ": typ, **fertig}
                 garmin = get_client(con)
                 if typ == "health":
                     result = sync_logic.sync_health(con, garmin)
+                elif typ == "schlaf":
+                    result = sync_logic.sync_sleep(con, garmin)
                 else:
                     result = sync_logic.sync_activities(con, garmin)
                 dbmod.append_sync_log(

@@ -22,6 +22,12 @@ Rekrutenschule als Stingersoldat** (RS-Start 15.02.2027).
   (90 Tage), ACWR-Warnung, Mini-Body-Map, Wochenvergleich,
   Korrelations-Insights (z. B. Schlaf → Laufökonomie) — nur |r| ≥ 0.3,
   n ≥ 15, klar als Korrelation gelabelt.
+- **Schlaf**: Garmin Sleep Score (übernommen, nie berechnet) als Ring mit
+  Garmins Qualitätsstufe, Hypnogramm, Phasenanteile mit Richtwerten,
+  nächtliche Herzfrequenz, SpO2, Atemfrequenz, HRV (gegen Garmin-Baseline),
+  Stress, Body Battery und Bewegung auf gemeinsamer Zeitachse, 7-/30-Tage-
+  Vergleich, 30-Nächte-Verlauf und regelbasierte Analyse. Bis 365 Nächte
+  Historie per Chunk-Backfill. Details: [docs/SCHLAF.md](docs/SCHLAF.md).
 - **Aktivitäten**: Liste mit Filter + Infinite Scroll + Polyline-Minikarten
   und **Intensitäts-Ampel** pro Lauf (Anteil der Zeit über Zone 2);
   Detailseite mit **3D-Flyover** (MapLibre + Terrarium-Terrain, Kamera folgt

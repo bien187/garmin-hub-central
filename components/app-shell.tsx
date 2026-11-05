@@ -8,6 +8,7 @@ import {
   CalendarRange,
   LayoutDashboard,
   Map as MapIcon,
+  Moon,
   PersonStanding,
   Settings,
   Mountain,
@@ -129,6 +130,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {label}
             </Link>
           ))}
+          {/* Schlaf: auf Mobile über die Dashboard-Kachel erreichbar (Tab-Bar hat 5 feste Plätze) */}
+          <Link
+            href="/schlaf"
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              isActive(pathname, "/schlaf")
+                ? "bg-sidebar-accent text-primary"
+                : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+            )}
+          >
+            <Moon className="size-5" />
+            Schlaf
+          </Link>
         </nav>
         <div className="px-3 pb-4">
           <Link
