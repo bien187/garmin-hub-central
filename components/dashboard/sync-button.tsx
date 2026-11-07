@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -54,7 +56,7 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
             const meldung =
               data.code === "mfa_required"
                 ? "Garmin verlangt einen MFA-Code — unter Einstellungen eingeben."
-                : (data.error ?? "Sync fehlgeschlagen");
+                : fehlerText(data, "Sync fehlgeschlagen");
             // Schlaf-Backfill blockiert die Berechnung nicht; Rest beim nächsten Sync
             if (typ === "schlaf" && data.code !== "mfa_required") {
               schlafFehler = `Schlaf-Historie: ${meldung}`;

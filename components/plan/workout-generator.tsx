@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useState } from "react";
 import { Sparkles, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,7 +74,7 @@ export function WorkoutGenerator() {
     setMeldung("Sende an Garmin…");
     const res = await fetch(`/api/plan/${ergebnis.planId}/push`, { method: "POST" });
     const data = await res.json();
-    setMeldung(res.ok ? data.hinweis : (data.error ?? "Push fehlgeschlagen"));
+    setMeldung(res.ok ? data.hinweis : fehlerText(data, "Push fehlgeschlagen"));
   }
 
   return (

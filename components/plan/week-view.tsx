@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useState } from "react";
 import {
   Check,
@@ -167,7 +169,7 @@ export function WeekView() {
       const fenster = { ...(daten.zeitfenster ?? Object.fromEntries(daten.nichtVerfuegbar.map((d) => [d, 0]))), [datum]: minuten };
       const res = await fetch('/api/plan/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wochenstart:woche, zeitfenster:fenster})});
       const result = await res.json();
-      if (!res.ok) throw new Error(result.error ?? 'Speichern fehlgeschlagen.');
+      if (!res.ok) throw new Error(fehlerText(result, 'Speichern fehlgeschlagen.'));
       await lade();
       toast({message:'Zeitfenster gespeichert und Woche neu verteilt.'});
     } catch (e) {
@@ -184,7 +186,7 @@ export function WeekView() {
         body: JSON.stringify({ wochenstart: woche }),
       });
       const result = await res.json();
-      if (!res.ok) throw new Error(result.error ?? 'Generierung fehlgeschlagen.');
+      if (!res.ok) throw new Error(fehlerText(result, 'Generierung fehlgeschlagen.'));
       setGeneriert(true);
       await lade();
     } catch (e) {
@@ -198,7 +200,7 @@ export function WeekView() {
     toast({
       message: res.ok
         ? (data.hinweis ?? "An Garmin gesendet.")
-        : (data.error ?? "Push fehlgeschlagen"),
+        : fehlerText(data, "Push fehlgeschlagen"),
       variant: res.ok ? "default" : "error",
     });
     lade();

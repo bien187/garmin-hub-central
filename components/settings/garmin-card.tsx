@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, KeyRound, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,7 +27,7 @@ export function GarminCard() {
     fetch("/api/garmin/status")
       .then(async (r) => {
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error ?? "Status nicht abrufbar");
+        if (!r.ok) throw new Error(fehlerText(d, "Status nicht abrufbar"));
         setStatus(d);
         setFehler(null);
       })
@@ -49,7 +51,7 @@ export function GarminCard() {
       setMfaCode("");
       lade();
     } else {
-      setMfaMeldung(data.error ?? "MFA-Login fehlgeschlagen");
+      setMfaMeldung(fehlerText(data, "MFA-Login fehlgeschlagen"));
     }
   }
 

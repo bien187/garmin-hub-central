@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,7 +52,7 @@ export function ProfileForm() {
       });
       const d = await res.json();
       if (!res.ok || d.verarbeitet === 0) {
-        throw new Error(d.error ?? "Garmin hat keine Zonen geliefert.");
+        throw new Error(fehlerText(d, "Garmin hat keine Zonen geliefert."));
       }
       await laden();
     } catch (e) {

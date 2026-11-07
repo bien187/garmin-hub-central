@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DemoDeaktiviert, useAppPfad, useIstDemo } from "@/components/basis-pfad";
@@ -92,7 +94,7 @@ export function ActivityDetail({ id }: { id: string }) {
 
   const ladeDetail = useCallback(async () => {
     const r = await fetch(`/api/activities/${id}`);
-    if (!r.ok) throw new Error((await r.json()).error ?? "Fehler");
+    if (!r.ok) throw new Error(fehlerText(await r.json(), "Fehler"));
     return (await r.json()) as DetailDaten;
   }, [id]);
 
@@ -134,7 +136,7 @@ export function ActivityDetail({ id }: { id: string }) {
         });
         return;
       }
-      if (!res.ok || !d.ok) throw new Error(d.error ?? "Fehler");
+      if (!res.ok || !d.ok) throw new Error(fehlerText(d, "Fehler"));
       setDaten(await ladeDetail());
       toast({ message: "Aktivität aktualisiert." });
     } catch {
