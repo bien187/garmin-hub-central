@@ -2,8 +2,10 @@
  * Legt die Tabellen in der eigenen Datenbank an (Neon über Vercel Storage
  * oder Supabase) — ohne SQL-Editor.
  *
- *   vercel env pull .env.local   # holt DATABASE_URL(_UNPOOLED) von Vercel
- *   pnpm db:migrate
+ * Läuft automatisch bei jedem Vercel-Deployment vor dem Build
+ * (`buildCommand` in vercel.json) — dort stehen die Neon-Zugangsdaten zur
+ * Verfügung. Lokal: DATABASE_URL in .env.local setzen, dann `pnpm db:migrate`.
+ * (`vercel env pull` liefert „Sensitive"-Variablen wie die Neon-URLs leer.)
  *
  * Mehrfach ausführbar: 0000 wird übersprungen, wenn die Tabellen schon
  * existieren; 0001 und 0002 sind idempotent. Gibt keine Zugangsdaten aus.
@@ -27,7 +29,10 @@ if (existsSync(envDatei)) {
 
 const roh = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!roh) {
-  console.error("Keine DATABASE_URL gefunden. Zuerst `vercel env pull .env.local` ausführen.");
+  console.error(
+    "Keine DATABASE_URL gefunden (oder leer). Hinweis: `vercel env pull` liefert Sensitive-Variablen leer — " +
+      "die Migration läuft deshalb automatisch beim Vercel-Deployment. Lokal die URL selbst in .env.local eintragen."
+  );
   process.exit(1);
 }
 const u = new URL(roh);

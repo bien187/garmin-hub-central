@@ -41,13 +41,11 @@ Vercel-Umgebungsvariablen.
    - Vercel setzt damit automatisch `DATABASE_URL` (Pooler, für Next.js) und
      `DATABASE_URL_UNPOOLED` (direkt, nutzt die Python-Bridge) — nicht
      selbst eintragen.
-   - Tabellen anlegen vom Terminal aus (kein SQL-Editor nötig):
-
-     ```sh
-     vercel link                  # bestehendes Projekt garmin-hub-jere wählen
-     vercel env pull .env.local   # holt DATABASE_URL(_UNPOOLED)
-     pnpm db:migrate              # legt die 16 Tabellen an, mehrfach ausführbar
-     ```
+   - Tabellen: legt **jedes Deployment automatisch an** (`buildCommand` in
+     `vercel.json` führt `pnpm db:migrate` vor dem Build aus; idempotent).
+     Im Build-Log steht „Fertig: 16 Tabellen in der Datenbank.“
+     Hinweis: `vercel env pull` liefert die Neon-URLs leer (Sensitive), lokal
+     funktioniert `pnpm db:migrate` nur mit selbst eingetragener URL.
 
    - Free Plan: 0.5 GB Speicher — reicht für eine Person (Aktivitäten,
      Streams, Schlaf). Die Compute pausiert bei Inaktivität; der erste Aufruf
