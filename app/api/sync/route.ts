@@ -64,6 +64,12 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ...result, schlafAufbereitet });
   } catch (e) {
+    // Garmin war langsam: die Bridge arbeitet weiter und speichert ihren
+    // Fortschritt, nur dieser Aufruf hat nicht mehr auf die Antwort gewartet.
+    // Kein Fehler — der Sync-Knopf wartet kurz und macht weiter.
+    if (e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError")) {
+      return NextResponse.json({ ok: true, verarbeitet: 0, hasMore: true, langsam: true });
+    }
     if (e instanceof BridgeError) {
       return NextResponse.json(
         { error: e.message, code: e.code },

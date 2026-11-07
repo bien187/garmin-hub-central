@@ -17,6 +17,10 @@ HEALTH_CHUNK_TAGE = 7
 HEALTH_BACKFILL_TAGE = 365
 PAUSE_S = 0.35
 ZEIT_BUDGET_S = 40
+# Nach so vielen Sekunden keine NEUE Aktivität mehr anfangen: eine einzelne
+# langsame Garmin-Antwort (3 × 10 s Read-Timeout mit Retries) muss noch in
+# das 55-s-Fenster des Next-Aufrufs passen (Jere-Edition, Sync-Abbruch 07.11.2026).
+AKTIVITAET_START_BIS_S = 20
 
 
 def _pause():
@@ -243,6 +247,8 @@ def sync_activities(con, garmin) -> dict:
         acts = garmin.get_activities(offset, ACTIVITY_CHUNK)
         _pause()
         for a in acts:
+            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+                break
             _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1
             if time.monotonic() - start_ts > ZEIT_BUDGET_S:
@@ -258,17 +264,32 @@ def sync_activities(con, garmin) -> dict:
         acts = garmin.get_activities(offset, ACTIVITY_CHUNK)
         _pause()
         neu = 0
+        abgebrochen = False
         for a in acts:
+            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+                abgebrochen = True
+                break
             existiert = con.run(
                 "SELECT 1 FROM activities WHERE id = :id", id=a["activityId"]
             )
-            _verarbeite_aktivitaet(con, garmin, a)
+            if existiert:
+                # Bekannt: nur die Zusammenfassung aktualisieren, ohne erneute
+                # Garmin-Aufrufe — sonst frisst eine wiederholte Seite das
+                # Zeitbudget und der Sync kommt nie über sie hinaus.
+                _aktivitaet_upsert(con, a)
+            else:
+                _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1
             if not existiert:
                 neu += 1
             if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+                abgebrochen = verarbeitet < len(acts)
                 break
-        if neu == len(acts) and len(acts) == ACTIVITY_CHUNK:
+        if abgebrochen:
+            # Zeit reicht nicht für die ganze Seite: dieselbe Seite erneut
+            # (bereits gespeicherte Aktivitäten sind Upserts), nichts verloren
+            has_more = True
+        elif neu == len(acts) and len(acts) == ACTIVITY_CHUNK:
             state["incrOffset"] = offset + ACTIVITY_CHUNK
             has_more = True
         else:
