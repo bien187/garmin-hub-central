@@ -49,6 +49,8 @@ describe("istHarterLauf", () => {
     expect(istHarterLauf("langer_lauf")).toBe(true);
     expect(istHarterLauf("lauf_z2")).toBe(false);
     expect(istHarterLauf("kraft")).toBe(false);
+    // Jere: Probe-EP Teil 1 ist ein Krafttest am Boden, kein Lauf
+    expect(istHarterLauf("probe_ep")).toBe(false);
   });
 });
 
@@ -91,10 +93,19 @@ describe("berechneAnpassungen", () => {
   it("übernimmt die Dauer in den abgeschwächten Titel", () => {
     const a = berechneAnpassungen({
       ...BASIS,
+      einheiten: [einheit({ titel: "Dauerlauf 40 Min", typ: "langer_lauf" })],
+      aktivitaeten: [aktivitaet()],
+    });
+    expect(a[0].neuerTitel).toContain("40");
+  });
+
+  it("der Ersatz bleibt immer ≤ 45 Min (Jere: max. 45 Min pro Einheit)", () => {
+    const a = berechneAnpassungen({
+      ...BASIS,
       einheiten: [einheit({ titel: "Langer Lauf 75 Min", typ: "langer_lauf" })],
       aktivitaeten: [aktivitaet()],
     });
-    expect(a[0].neuerTitel).toContain("75");
+    expect(a[0].neuerTitel).toContain("45 Min");
   });
 
   it("schreibt Vergangenes nicht um", () => {
@@ -175,23 +186,23 @@ describe("Taper und EP", () => {
   it("EP-Einträge werden nie angepasst — auch nicht bei tiefem TSB", () => {
     const r = berechneAnpassungen({
       ...BASIS,
-      heute: "2026-11-18",
+      heute: "2027-01-14",
       tsb: -40,
       acwr: 1.8,
-      einheiten: [einheit({ id: "ep1", datum: "2026-11-18", typ: "ep", titel: "EP – Tag 1" })],
-      aktivitaeten: [aktivitaet({ datum: "2026-11-17", trimp: 150 })],
+      einheiten: [einheit({ id: "ep1", datum: "2027-01-14", typ: "ep", titel: "EP – Tag 1" })],
+      aktivitaeten: [aktivitaet({ datum: "2027-01-13", trimp: 150 })],
     });
     expect(r).toEqual([]);
   });
 
-  it("im Taper wird nie über die Tagesregel hinaus ersetzt (Zieltempo 10.11. → Z2 ≤ 40 Min)", () => {
+  it("im Taper wird nie über die Tagesregel hinaus ersetzt (Zieltempo 06.01. → Z2 ≤ 40 Min)", () => {
     const r = berechneAnpassungen({
       ...BASIS,
-      heute: "2026-11-10",
+      heute: "2027-01-06",
       einheiten: [
-        einheit({ id: "t1", datum: "2026-11-10", titel: "Zieltempo-Lauf 38 Min (3×5 Min Z4)" }),
+        einheit({ id: "t1", datum: "2027-01-06", titel: "Zieltempo-Lauf 38 Min (3×5 Min Z4)" }),
       ],
-      aktivitaeten: [aktivitaet({ datum: "2026-11-09", trimp: 120 })],
+      aktivitaeten: [aktivitaet({ datum: "2027-01-05", trimp: 120 })],
     });
     expect(r).toHaveLength(1);
     expect(r[0].neuerTyp).toBe("lauf_z2");
@@ -202,9 +213,9 @@ describe("Taper und EP", () => {
   it("an Tagen ohne erlaubten Lauf wird statt eines Laufs ein Ruhetag daraus", () => {
     const r = berechneAnpassungen({
       ...BASIS,
-      heute: "2026-11-16",
-      einheiten: [einheit({ id: "x", datum: "2026-11-16", titel: "Intervalle 5×3 Min Z5" })],
-      aktivitaeten: [aktivitaet({ datum: "2026-11-15", trimp: 120 })],
+      heute: "2027-01-12",
+      einheiten: [einheit({ id: "x", datum: "2027-01-12", titel: "Intervalle 5×3 Min Z5" })],
+      aktivitaeten: [aktivitaet({ datum: "2027-01-11", trimp: 120 })],
     });
     expect(r[0].neuerTyp).toBe("ruhe");
   });

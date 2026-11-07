@@ -81,7 +81,7 @@ def push_workout(body: dict) -> dict:
     """Workout anlegen + in den Kalender legen.
 
     Body: {"workout": {…Garmin-Workout-JSON…}, "datum": "2026-07-20"}
-    Der Kalender-Eintrag sorgt dafür, dass die FR 265 das Workout beim
+    Der Kalender-Eintrag sorgt dafür, dass die Uhr das Workout beim
     nächsten Uhren-Sync automatisch erhält.
     """
     workout = body.get("workout")

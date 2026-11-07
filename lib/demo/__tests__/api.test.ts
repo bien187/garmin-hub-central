@@ -100,7 +100,8 @@ describe("Demo-Datenstand", () => {
     const status = new Set(kern.plan.einheiten.map((e) => e.status));
     expect(status.has("absolviert")).toBe(true);
     expect(status.has("geplant")).toBe(true);
-    expect(kern.plan.einheiten.some((e) => e.typ === "ep" && e.datum === EP_DATUM)).toBe(true);
+    // Der Snapshot ist der eingefrorene Original-Datenstand (eigener EP-Termin)
+    expect(kern.plan.einheiten.some((e) => e.typ === "ep" && e.titel === "EP – Tag 1")).toBe(true);
   });
 });
 

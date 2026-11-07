@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { bridgeFetch, BridgeError } from "@/lib/garmin/bridge";
 import { recomputeAll } from "@/lib/server/compute";
-import { passePlanAn } from "@/lib/server/plan-service";
+import { bewerteWocheNeu, passePlanAn } from "@/lib/server/plan-service";
 import { bereiteSchlafAuf } from "@/lib/server/sleep-service";
 import { parseBody, requireSession } from "@/lib/api";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -36,12 +36,15 @@ export async function POST(req: Request) {
   if (typ === "finalize") {
     await recomputeAll();
     // Neue Daten können den Wochenplan überholt haben (spontane Einheit,
-    // Ermüdungssprung) — direkt nach der Neuberechnung nachziehen.
+    // Ermüdungssprung, Readiness, verpasste Einheit) — Restwoche neu
+    // bewerten und danach die laufende Anpassung nachziehen.
+    const neuBewertet = await bewerteWocheNeu().catch(() => false);
     const anpassungen = await passePlanAn().catch(() => []);
     return NextResponse.json({
       ok: true,
       typ: "finalize",
       anpassungen: anpassungen.length,
+      neuBewertet,
     });
   }
 

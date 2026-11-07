@@ -291,6 +291,8 @@ def _health_tag(con, garmin, datum: str) -> bool:
     hrv = {}
     hrv_summary = {}
     readiness_score = None
+    readiness_raw = None
+    status_raw = None
     try:
         stats = garmin.get_stats(datum) or {}
     except Exception:
@@ -314,10 +316,20 @@ def _health_tag(con, garmin, datum: str) -> bool:
         tr = garmin.get_training_readiness(datum)
         if isinstance(tr, list) and tr:
             readiness_score = tr[0].get("score")
+            readiness_raw = tr[0]
         elif isinstance(tr, dict):
             readiness_score = tr.get("score")
+            readiness_raw = tr
     except Exception:
         readiness_score = None
+    _pause()
+    # Trainingsstatus (Jere-Edition): Rohantwort nur für die Leistungsanalyse,
+    # Feldnamen werden in TS defensiv gelesen (lib/engine/leistungsanalyse.ts).
+    try:
+        holen = getattr(garmin, "get_training_status", None)
+        status_raw = holen(datum) if holen else None
+    except Exception:
+        status_raw = None
     _pause()
 
     score = None
@@ -360,7 +372,13 @@ def _health_tag(con, garmin, datum: str) -> bool:
         bb_max=stats.get("bodyBatteryHighestValue"),
         schritte=stats.get("totalSteps"),
         readiness=readiness_score,
-        raw=json.dumps({"stats": stats}),
+        raw=json.dumps(
+            {
+                "stats": stats,
+                "readiness": _kompakt(readiness_raw),
+                "trainingStatus": _kompakt(status_raw),
+            }
+        ),
     )
 
     # Schlaf-Nacht (eigene Tabelle). Darf den Gesundheits-Tag nie verwerfen,
@@ -370,6 +388,18 @@ def _health_tag(con, garmin, datum: str) -> bool:
         return _schlaf_nacht(con, garmin, datum, sd, hrv)
     except Exception:  # noqa: BLE001
         return False
+
+
+def _kompakt(obj, max_bytes=8000):
+    """Rohantwort auf ≤ max_bytes JSON begrenzen (sonst verworfen). Keine
+    Interpretation hier — die Feldnamen sind ohne Fixture unbestätigt."""
+    if obj is None:
+        return None
+    try:
+        txt = json.dumps(obj, separators=(",", ":"), default=str)
+    except Exception:  # noqa: BLE001
+        return None
+    return obj if len(txt) <= max_bytes else None
 
 
 def sync_health(con, garmin, heute=None) -> dict:

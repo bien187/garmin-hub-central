@@ -1,34 +1,58 @@
 import { and, desc, eq, gt, gte, isNull, like, lt, lte, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb, tables } from "@/lib/db";
-import { planeVerfuegbarkeit } from '@/lib/engine/verfuegbarkeit';
 import { ladeProfil } from "@/lib/profile";
 import { ladeZonen } from "./zonen-service";
-import { aktuellePhase, restwochen } from "@/lib/ep/phasen";
-import { erzwingeTaperGrenzen, generiereWochenplan, Wochenplan, z2Lauf } from "@/lib/engine/plan";
+import { aktuellePhase, istEntlastungswoche, restwochen } from "@/lib/ep/phasen";
+import { erzwingeTaperGrenzen, generiereWochenplan, MIN_SLOT_MIN, Wochenplan, z2Lauf } from "@/lib/engine/plan";
 import { belegteTage, planeBestand } from "@/lib/engine/plan-bestand";
-import { EP_TAG_2, istEpTag, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
+import { EP_TAG_2, istEpTag, PLAN_START, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
 import { trainingsPaces } from "@/lib/engine/paces";
 import { MuskelId } from "@/lib/engine/muscle";
 import { trimpFuerEinheit } from "@/lib/engine/trimp";
+import { bewerteReadiness } from "@/lib/engine/readiness";
+import { normalisiereZeitfenster, type Zeitfenster } from "@/lib/engine/verfuegbarkeit";
 import {
   berechneAnpassungen,
   type AnpassungsAktivitaet,
 } from "@/lib/engine/plan-anpassung";
 import { addTage, heuteIso, isoDatum, montagVon, tageDiff } from "@/lib/format";
-import { ladeLaufModell } from "./ep-service";
+import { ladeLaufModell, lastlaufModellSekunden } from "./ep-service";
+import type { DisziplinId } from "@/lib/ep/disziplinen";
 
 import { istKraft, istLauf } from "./compute";
 import { standardSyncToGarmin } from "./plan-sync";
 
 export { standardSyncToGarmin } from "./plan-sync";
 
-/** Trainingsstart für den Wochenindex (Entlastungsrhythmus): fixer Anker */
-const TRAININGS_START_MONTAG = "2026-07-13";
+const zeitfensterKey = (montag: string) => "plan_zeitfenster_" + montag;
+const altSperrKey = (montag: string) => "plan_verfuegbarkeit_" + montag;
 
+/**
+ * Verfügbare Minuten je Tag der Woche. Neu: `plan_zeitfenster_<montag>`
+ * ({datum: minuten}); ältere Wochen mit gesperrten Tagen
+ * (`plan_verfuegbarkeit_<montag>`, string[]) werden als 0 Min gelesen.
+ */
+export async function ladeZeitfenster(montag: string): Promise<Zeitfenster> {
+  const db = getDb();
+  const [neu] = await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, zeitfensterKey(montag)));
+  if (neu?.value && typeof neu.value === "object" && !Array.isArray(neu.value)) {
+    return normalisiereZeitfenster(neu.value as Record<string, unknown>, montag);
+  }
+  const [alt] = await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, altSperrKey(montag)));
+  const gesperrt = Array.isArray(alt?.value) ? (alt.value as string[]) : [];
+  return normalisiereZeitfenster(Object.fromEntries(gesperrt.map((d) => [d, 0])), montag);
+}
+
+/**
+ * Generiert die Woche (bzw. ab heute den Rest der Woche) und speichert sie.
+ * @param zeitfenster  verfügbare Minuten je Datum (überschreibt die gespeicherten)
+ * @param nichtVerfuegbar  ältere API: gesperrte Tage (= 0 Min)
+ */
 export async function generiereUndSpeichereWoche(
   wochenstart?: string,
-  nichtVerfuegbar?: string[]
+  nichtVerfuegbar?: string[],
+  zeitfensterNeu?: Zeitfenster
 ): Promise<Wochenplan> {
   return getDb().transaction(async (db) => {
     const heute = heuteIso();
@@ -36,20 +60,31 @@ export async function generiereUndSpeichereWoche(
     const istSonntag = new Date(heute + "T12:00:00").getDay() === 0;
     const start = wochenstart ?? (istSonntag ? addTage(montagVon(heute), 7) : montagVon(heute));
     const montag = montagVon(start);
+    const profil = await ladeProfil();
 
     await db.execute(sql`select pg_advisory_xact_lock(hashtext(${montag}))`);
-    const key = 'plan_verfuegbarkeit_' + montag;
-    const [settings] = await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, key));
+
+    /* Zeitfenster: explizit übergeben > alte Sperr-API > gespeichert */
+    let zeitfenster: Zeitfenster;
+    if (zeitfensterNeu) {
+      zeitfenster = normalisiereZeitfenster(zeitfensterNeu, montag);
+    } else if (nichtVerfuegbar) {
+      zeitfenster = normalisiereZeitfenster(Object.fromEntries(nichtVerfuegbar.map((d) => [d, 0])), montag);
+    } else {
+      zeitfenster = await ladeZeitfenster(montag);
+    }
     // EP-Tage sind fix und lassen sich nicht sperren
-    const gesperrt = (nichtVerfuegbar ?? (settings?.value as string[] | undefined) ?? []).filter(
-      (d) => !istEpTag(d)
-    );
-    const phase = aktuellePhase(montag);
+    for (const d of Object.keys(zeitfenster)) if (istEpTag(d)) delete zeitfenster[d];
+    const gesperrt = Object.entries(zeitfenster)
+      .filter(([, min]) => min < MIN_SLOT_MIN)
+      .map(([d]) => d);
+    const phase = aktuellePhase(montag, profil.niveau);
 
     /* Vorwochen-Laufminuten aus Aktivitäten */
     const vorwocheVon = addTage(montag, -7);
     const acts = await db
       .select({
+        id: tables.activities.id,
         typ: tables.activities.typ,
         startZeit: tables.activities.startZeit,
         dauerS: tables.activities.dauerS,
@@ -58,12 +93,14 @@ export async function generiereUndSpeichereWoche(
       .where(
         and(
           gte(tables.activities.startZeit, new Date(vorwocheVon + "T00:00:00")),
-          lte(tables.activities.startZeit, new Date(montag + "T00:00:00")),
+          lte(tables.activities.startZeit, new Date(addTage(montag, 7) + "T00:00:00")),
           isNull(tables.activities.deletedAt)
         )
       );
     const vorwocheLaufMin = Math.round(
-      acts.filter((a) => istLauf(a.typ)).reduce((s, a) => s + a.dauerS / 60, 0)
+      acts
+        .filter((a) => istLauf(a.typ) && isoDatum(new Date(a.startZeit)) < montag)
+        .reduce((s, a) => s + a.dauerS / 60, 0)
     );
 
     /* TSB/ACWR von heute */
@@ -75,7 +112,7 @@ export async function generiereUndSpeichereWoche(
     const tsb = fitnessRows[0]?.tsb ?? null;
     const acwr = fitnessRows[0]?.acwr ?? null;
 
-    /* Muskelzustand heute */
+    /* Muskelzustand heute (Body-Map) */
     const muskelRows = await db
       .select()
       .from(tables.muscleState)
@@ -85,24 +122,36 @@ export async function generiereUndSpeichereWoche(
       muscleState[r.muskelId as MuskelId] = r.restbelastungProzent;
     }
 
-    /* Letzte Benchmarks */
+    /* Letzte Benchmarks (nur echte Messungen) inkl. Alter */
     const benchRows = await db
       .select()
       .from(tables.epBenchmarks)
       .orderBy(desc(tables.epBenchmarks.datum));
-    const letzter = (d: string) => benchRows.find((b) => b.disziplin === d)?.wert;
+    const letzterEintrag = (d: DisziplinId) => benchRows.find((b) => b.disziplin === d);
+    const letzter = (d: DisziplinId) => letzterEintrag(d)?.wert;
+    const alterTage: Partial<Record<DisziplinId, number>> = {};
+    for (const d of ["klimmzuege", "liegestuetze", "rumpf_seitlich", "rumpf_dorsal", "lastlauf"] as DisziplinId[]) {
+      const b = letzterEintrag(d);
+      if (b) alterTage[d] = tageDiff(b.datum, heute);
+    }
 
-    /* Readiness heute */
-    const healthRows = await db
-      .select({ readiness: tables.dailyHealth.trainingReadiness })
-      .from(tables.dailyHealth)
-      .where(eq(tables.dailyHealth.datum, heute));
+    /* Bereitschaft heute (gleiche Ampel wie im Dashboard) */
+    const [health] = await db.select().from(tables.dailyHealth).where(eq(tables.dailyHealth.datum, heute));
+    const ampel = bewerteReadiness({
+      trainingReadiness: health?.trainingReadiness ?? null,
+      bodyBatteryMax: health?.bodyBatteryMax ?? null,
+      hrvStatus: health?.hrvStatus ?? null,
+      hrvLetzteNacht: health?.hrvLetzteNacht ?? null,
+      schlafScore: health?.schlafScore ?? null,
+      ruhepuls: health?.ruhepuls ?? null,
+    }).gesamt;
 
-    /* Paces aus Lauf-Modell */
+    /* Paces aus Lauf-Modell, Marsch-Schätzung nur zur Priorisierung */
     const modell = await ladeLaufModell();
     const paces = modell?.fuenfKmS ? trainingsPaces(modell.fuenfKmS) : null;
+    const marschSchaetzungS = lastlaufModellSekunden(modell, profil);
 
-    /* Letztes Lastlauf-Gewicht aus geplanten Lastläufen */
+    /* Letztes Marschgewicht aus geplanten Lastmärschen */
     const lastlaeufe = await db
       .select()
       .from(tables.plannedWorkouts)
@@ -110,33 +159,9 @@ export async function generiereUndSpeichereWoche(
       .orderBy(desc(tables.plannedWorkouts.datum))
       .limit(1);
     const kgMatch = lastlaeufe[0]?.titel.match(/(\d{1,2})\s*kg/i);
-    const letztesLastKg = kgMatch ? parseInt(kgMatch[1], 10) : 4;
+    const letztesLastKg = kgMatch ? parseInt(kgMatch[1], 10) : 6;
 
-    // Laufzonen wie auf der Uhr: nur so trifft ein „Zone 2"-Plan auch die
-    // Zone 2, die die FR 265 später in der Aktivität ausweist.
-    const zonen = await ladeZonen("running");
-    let plan = generiereWochenplan({
-      wochenstart: montag,
-      phaseNr: phase.nr,
-      restwochen: restwochen(montag),
-      wochenIndex: Math.max(0, Math.floor(tageDiff(TRAININGS_START_MONTAG, montag) / 7)),
-      vorwocheLaufMin,
-      tsb,
-      acwr,
-      muscleState,
-      benchmarks: {
-        klimmzuege: letzter("klimmzuege"),
-        liegestuetze: letzter("liegestuetze"),
-        rumpfSeitlichS: letzter("rumpf_seitlich"),
-        rumpfDorsalS: letzter("rumpf_dorsal"),
-      },
-      readiness: healthRows[0]?.readiness ?? null,
-      paces,
-      zonen: { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 },
-      letztesLastKg,
-    });
-
-    /* Persistieren: bestehende, noch nicht absolvierte Einheiten der Woche ersetzen */
+    /* Bestehende Einträge der Woche */
     const wochenende = addTage(montag, 6);
     const bestehende = await db
       .select()
@@ -149,16 +174,72 @@ export async function generiereUndSpeichereWoche(
       );
     // Erledigte, verpasste und bereits übertragene Tage bleiben erhalten.
     const belegt = belegteTage(bestehende);
-    if (nichtVerfuegbar && bestehende.some(b => gesperrt.includes(b.datum) && b.datum >= heute && (b.status === 'gepusht' || b.garminWorkoutId != null) && b.status !== 'absolviert')) {
+    if (
+      (zeitfensterNeu || nichtVerfuegbar) &&
+      bestehende.some(
+        (b) =>
+          gesperrt.includes(b.datum) &&
+          b.datum >= heute &&
+          (b.status === "gepusht" || b.garminWorkoutId != null) &&
+          b.status !== "absolviert"
+      )
+    ) {
       throw new Error('Bitte die Einheiten dieses Tages zuerst mit «Von der Uhr entfernen» zurückholen, danach den Tag sperren.');
     }
-    const festeHarteTage = bestehende.filter(b => belegt.includes(b.datum) && ['intervalle', 'huegel_intervalle', 'lastlauf', 'langer_lauf', 'probe_ep'].includes(b.typ)).map(b => b.datum);
-    const harteTageAb = addTage(montag, Math.max(muscleState.quadrizeps ?? 0, muscleState.waden ?? 0) >= 60 ? 2 : 1);
+    const ab = montag > heute ? montag : heute;
+    const bisher = bestehende
+      .filter((b) => b.datum < ab || belegt.includes(b.datum))
+      .map((b) => ({ datum: b.datum, typ: b.typ, titel: b.titel, status: b.status }));
+    const zugeordnet = new Set(bestehende.map((b) => b.matchedActivityId).filter((x): x is number => x != null));
+    const ungeplant = acts
+      .filter((a) => {
+        const d = isoDatum(new Date(a.startZeit));
+        return d >= montag && d < ab && !zugeordnet.has(a.id);
+      })
+      .map((a) => ({ datum: isoDatum(new Date(a.startZeit)), istLauf: istLauf(a.typ), istKraft: istKraft(a.typ) }));
+
+    // Laufzonen wie auf der Uhr: nur so trifft ein „Zone 2"-Plan auch die
+    // Zone 2, die die Uhr später in der Aktivität ausweist.
+    const zonen = await ladeZonen("running");
+    let plan = generiereWochenplan({
+      wochenstart: montag,
+      phaseNr: phase.nr,
+      restwochen: restwochen(montag),
+      wochenIndex: Math.max(0, Math.floor(tageDiff(PLAN_START, montag) / 7)),
+      vorwocheLaufMin,
+      tsb,
+      acwr,
+      muscleState,
+      benchmarks: {
+        klimmzuege: letzter("klimmzuege"),
+        liegestuetze: letzter("liegestuetze"),
+        rumpfSeitlichS: letzter("rumpf_seitlich"),
+        rumpfDorsalS: letzter("rumpf_dorsal"),
+        lastlaufS: letzter("lastlauf"),
+        alterTage,
+      },
+      readiness: health?.trainingReadiness ?? null,
+      paces,
+      zonen: { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 },
+      letztesLastKg,
+      heute: ab,
+      verfuegbarMin: zeitfenster,
+      ausruestung: profil.ausruestung,
+      ausgangswerte: profil.ausgangswerte,
+      bisher,
+      belegt,
+      ungeplant,
+      readinessAmpel: montag <= heute ? ampel : "unbekannt",
+      entlastung: istEntlastungswoche(montag, profil.niveau),
+      marschSchaetzungS,
+    });
+
     // Vollständige, Taper-konforme Woche (auch für belegte Tage) — Quelle für
     // Ersatz, wenn auf einem belegten Tag ein regelwidriger Eintrag wegfällt.
     const generiert = plan.einheiten;
-    plan = planeVerfuegbarkeit(plan, gesperrt, heute, belegt, festeHarteTage, harteTageAb);
-    // Nach dem Verschieben erneut gegen die Taper-Tagesregeln prüfen
+    const fix = new Set(belegt);
+    plan = { ...plan, einheiten: plan.einheiten.filter((e) => e.datum >= ab && !fix.has(e.datum)) };
+    // Taper-Tagesregeln erneut durchsetzen (idempotent)
     plan = { ...plan, einheiten: erzwingeTaperGrenzen(plan.einheiten, { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 }) };
     const bestand = planeBestand({
       bestehende: bestehende.map((b) => ({
@@ -172,7 +253,7 @@ export async function generiereUndSpeichereWoche(
       })),
       neu: plan.einheiten,
       generiert,
-      heute,
+      heute: ab,
       gesperrt,
       belegt,
     });
@@ -183,13 +264,15 @@ export async function generiereUndSpeichereWoche(
         .delete(tables.plannedWorkouts)
         .where(and(eq(tables.plannedWorkouts.id, id), ne(tables.plannedWorkouts.typ, "ep")));
     }
-    await db.insert(tables.appSettings).values({key, value:gesperrt})
-      .onConflictDoUpdate({target:tables.appSettings.key, set:{value:gesperrt}});
+    await db
+      .insert(tables.appSettings)
+      .values({ key: zeitfensterKey(montag), value: zeitfenster })
+      .onConflictDoUpdate({ target: tables.appSettings.key, set: { value: zeitfenster } });
     for (const e of plan.einheiten) {
       await db.insert(tables.plannedWorkouts).values({
         id: randomUUID(),
         datum: e.datum,
-        phase: e.datum >= TAPER_START ? 4 : plan.phaseNr,
+        phase: e.datum >= TAPER_START ? 4 : aktuellePhase(e.datum, profil.niveau).nr,
         typ: e.typ,
         titel: e.titel,
         beschreibung: e.beschreibung,
@@ -200,16 +283,16 @@ export async function generiereUndSpeichereWoche(
       });
     }
 
-    /* Nach der EP gibt es keinen Plan: Wird die EP-Woche (oder später) neu
-       generiert, verschwinden auch veraltete, nie übertragene Einheiten der
-       alten Logik nach der Regeneration samt ihren Wochenhinweisen. */
+    /* Nach der EP gibt es keinen Plan (RS): Wird die EP-Woche (oder später)
+       neu generiert, verschwinden auch veraltete, nie übertragene Einheiten
+       nach der Regeneration samt ihren Wochenhinweisen. */
     if (wochenende >= EP_TAG_2) {
-      const ab = wochenende > REGENERATION_BIS ? wochenende : REGENERATION_BIS;
+      const bis = wochenende > REGENERATION_BIS ? wochenende : REGENERATION_BIS;
       await db
         .delete(tables.plannedWorkouts)
         .where(
           and(
-            gt(tables.plannedWorkouts.datum, ab),
+            gt(tables.plannedWorkouts.datum, bis),
             gte(tables.plannedWorkouts.datum, heute),
             eq(tables.plannedWorkouts.status, "geplant"),
             isNull(tables.plannedWorkouts.garminWorkoutId),
@@ -222,7 +305,7 @@ export async function generiereUndSpeichereWoche(
           .where(
             and(
               like(tables.appSettings.key, `${prefix}%`),
-              gt(tables.appSettings.key, `${prefix}${ab}`)
+              gt(tables.appSettings.key, `${prefix}${bis}`)
             )
           );
       }
@@ -245,6 +328,27 @@ export async function generiereUndSpeichereWoche(
 
     return plan;
   });
+}
+
+/**
+ * Neubewertung nach jedem Garmin-Sync: Existiert für die laufende Woche
+ * schon ein Plan, wird der Rest der Woche (ab heute) mit den neuen Daten
+ * (Readiness, Erledigtes, Verpasstes, Ermüdung) neu verteilt. Übertragene,
+ * erledigte und vergangene Einträge bleiben unangetastet. Ohne Plan passiert
+ * nichts — der Plan entsteht erst auf Wunsch bzw. durch den Wochen-Cron.
+ */
+export async function bewerteWocheNeu(): Promise<boolean> {
+  const db = getDb();
+  const heute = heuteIso();
+  const montag = montagVon(heute);
+  const vorhanden = await db
+    .select({ id: tables.plannedWorkouts.id })
+    .from(tables.plannedWorkouts)
+    .where(and(gte(tables.plannedWorkouts.datum, montag), lte(tables.plannedWorkouts.datum, addTage(montag, 6))))
+    .limit(1);
+  if (vorhanden.length === 0 || heute > REGENERATION_BIS) return false;
+  await generiereUndSpeichereWoche(montag);
+  return true;
 }
 
 /* ------------------------------------------------------------------ */

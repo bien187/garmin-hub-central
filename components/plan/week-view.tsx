@@ -26,6 +26,9 @@ import { addTage, formatDatum, formatDatumLang, heuteIso, montagVon } from "@/li
 import { cn } from "@/lib/utils";
 import { taperRegelFuerTag } from "@/lib/engine/taper";
 import { istEpTag, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
+import { einheitDauerMin, uebungDauerS } from "@/lib/engine/dauer";
+import { ZEITFENSTER_OPTIONEN } from "@/lib/engine/verfuegbarkeit";
+import type { KraftUebung, WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 interface PlanEinheit {
   id: string;
@@ -33,7 +36,7 @@ interface PlanEinheit {
   typ: string;
   titel: string;
   beschreibung: string | null;
-  struktur: { sport?: string; metronom?: boolean } | null;
+  struktur: (Partial<WorkoutStruktur> & { sport?: string; metronom?: boolean }) | null;
   status: string;
   garminWorkoutId: number | null;
   syncToGarmin: boolean;
@@ -63,7 +66,28 @@ interface PlanDaten {
   hinweise: string[];
   anpassungen?: PlanAnpassung[];
   nichtVerfuegbar: string[];
+  /** verfügbare Minuten je Tag (fehlt ein Tag → flexibel, 45 Min) */
+  zeitfenster?: Record<string, number>;
 }
+
+/** Dauer einer Einheit in Minuten (gespeichert oder aus der Struktur berechnet) */
+function dauerVon(e: PlanEinheit): number | null {
+  if (!e.struktur || e.typ === "ep") return null;
+  return e.struktur.dauerMin ?? einheitDauerMin(e.struktur as WorkoutStruktur);
+}
+
+/** „3 × 12 Wdh · Pause 60 s" */
+function uebungsZeile(u: KraftUebung): string {
+  const menge = u.dauerS ? `${u.dauerS} s` : u.wdh ? `${u.wdh} Wdh` : "";
+  const teile = [
+    u.saetze > 1 ? `${u.saetze} × ${menge}` : menge,
+    u.proSeite ? "pro Seite" : null,
+    u.saetze > 1 && u.pauseS ? `Pause ${u.pauseS} s` : null,
+  ].filter(Boolean);
+  return teile.join(" · ");
+}
+
+const TEIL_LABEL: Record<string, string> = { warmup: "Warm-up", finisher: "Finisher (optional)", cooldown: "Cool-down" };
 
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
@@ -135,16 +159,17 @@ export function WeekView() {
 
   const anpassungen = anpassungenWeg ? [] : (daten?.anpassungen ?? []);
 
-  async function verfuegbarkeit(datum: string, verfuegbar: boolean) {
+  /** Zeitfenster eines Tages setzen — der Plan verteilt die Woche neu */
+  async function setzeZeitfenster(datum: string, minuten: number) {
     if (!daten) return;
     setLaedt(true);
     try {
-      const sperren = verfuegbar ? daten.nichtVerfuegbar.filter(d => d !== datum) : [...daten.nichtVerfuegbar, datum];
-      const res = await fetch('/api/plan/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wochenstart:woche, nichtVerfuegbar:sperren})});
+      const fenster = { ...(daten.zeitfenster ?? Object.fromEntries(daten.nichtVerfuegbar.map((d) => [d, 0]))), [datum]: minuten };
+      const res = await fetch('/api/plan/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wochenstart:woche, zeitfenster:fenster})});
       const result = await res.json();
       if (!res.ok) throw new Error(result.error ?? 'Speichern fehlgeschlagen.');
       await lade();
-      toast({message:'Verfügbarkeit gespeichert und Plan angepasst.'});
+      toast({message:'Zeitfenster gespeichert und Woche neu verteilt.'});
     } catch (e) {
       toast({message:e instanceof Error ? e.message : 'Speichern fehlgeschlagen.', variant:'error'});
     } finally { setLaedt(false); }
@@ -297,7 +322,7 @@ export function WeekView() {
                   {(() => {
                     const gesperrt = WOCHENTAGE.filter((_, i) => daten.nichtVerfuegbar.includes(addTage(woche, i))).length;
                     return gesperrt === 0
-                      ? "Alle Tage verfügbar · zum Anpassen öffnen"
+                      ? "Alle Tage flexibel (bis 45 Min) · zum Anpassen öffnen"
                       : `${gesperrt} ${gesperrt === 1 ? "Tag" : "Tage"} ohne Zeit · zum Anpassen öffnen`;
                   })()}
                 </span>
@@ -307,20 +332,36 @@ export function WeekView() {
           </button>
           {tageOffen && (
           <div id="trainingstage-liste" className="space-y-2 px-3 pb-3">
-          <p className="text-xs text-muted-foreground">Markiere, wann du trainieren kannst. Der Plan passt sich direkt an.</p>
+          <p className="text-xs text-muted-foreground">
+            Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. 45 Min).
+          </p>
           {WOCHENTAGE.map((tag, i) => {
             const datum = addTage(woche, i);
-            const gym = [0, 3, 6].includes(i);
             const ep = istEpTag(datum);
-            const frei = !daten.nichtVerfuegbar.includes(datum);
+            const aktuell = daten.zeitfenster?.[datum] ?? (daten.nichtVerfuegbar.includes(datum) ? 0 : null);
             return <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-              <span>{tag} · {formatDatum(datum)}</span>
+              <span className="shrink-0">{tag} · {formatDatum(datum)}</span>
               {ep ? <span className="text-xs font-medium text-ep">EP · fix</span> :
-                gym ? <span className="text-xs text-muted-foreground">Gymtag · fix</span> :
-                <label className="flex min-h-11 items-center gap-2 text-xs">
-                  {frei ? 'Training möglich' : 'Keine Zeit'}
-                  <Switch aria-label={tag + ' ' + formatDatum(datum) + ': Training möglich'} checked={frei} disabled={demo || laedt || pushProgress != null || datum < heute} onCheckedChange={v => verfuegbarkeit(datum, v)} />
-                </label>}
+                <div className="flex gap-1" role="group" aria-label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}>
+                  {ZEITFENSTER_OPTIONEN.map((min) => {
+                    const aktiv = aktuell === min || (aktuell == null && min === 45);
+                    return (
+                      <button
+                        key={min}
+                        type="button"
+                        aria-pressed={aktiv}
+                        disabled={demo || laedt || pushProgress != null || datum < heute}
+                        onClick={() => setzeZeitfenster(datum, min)}
+                        className={cn(
+                          "stat-mono min-h-11 min-w-11 rounded-lg px-1.5 text-[11px] disabled:opacity-50",
+                          aktiv ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {min === 0 ? "–" : `${min}′`}
+                      </button>
+                    );
+                  })}
+                </div>}
             </div>;
           })}
           </div>
@@ -512,8 +553,13 @@ export function WeekView() {
                             >
                               {e.titel}
                             </span>
-                            {e.erwarteterTrimp != null && !istEp && (
-                              <span className="stat-mono text-[10px] text-muted-foreground">
+                            {dauerVon(e) != null && (
+                              <span className="stat-mono shrink-0 text-[10px] text-muted-foreground">
+                                {dauerVon(e)} Min
+                              </span>
+                            )}
+                            {e.erwarteterTrimp != null && e.erwarteterTrimp > 0 && !istEp && (
+                              <span className="stat-mono shrink-0 text-[10px] text-muted-foreground">
                                 ~{e.erwarteterTrimp} TRIMP
                               </span>
                             )}
@@ -532,6 +578,26 @@ export function WeekView() {
                            <div className="min-h-0 overflow-hidden">
                             <div className="space-y-2.5 border-t border-border/60 p-3 text-sm">
                               <p className="text-muted-foreground">{e.beschreibung}</p>
+                              {/* Bodyweight: Übungen mit Sätzen, Wdh./Zeit und Pausen */}
+                              {e.struktur?.sport === "kraft" && (e.struktur.uebungen?.length ?? 0) > 0 && (
+                                <ol className="space-y-1.5">
+                                  {e.struktur.uebungen!.map((u, idx) => (
+                                    <li key={idx} className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
+                                      <div className="flex items-baseline justify-between gap-2">
+                                        <span className="font-medium">
+                                          {u.teil && TEIL_LABEL[u.teil] ? <span className="text-dim-foreground">{TEIL_LABEL[u.teil]}: </span> : null}
+                                          {u.name}
+                                        </span>
+                                        <span className="stat-mono shrink-0 text-[10px] text-muted-foreground">
+                                          {Math.round(uebungDauerS(u) / 60) || 1} Min
+                                        </span>
+                                      </div>
+                                      <div className="text-muted-foreground">{uebungsZeile(u)}</div>
+                                      {u.notiz && <div className="mt-0.5 text-[11px] leading-snug text-dim-foreground">{u.notiz}</div>}
+                                    </li>
+                                  ))}
+                                </ol>
+                              )}
                               {/* Garmin-Sync-Flag pro Einheit + Status */}
                               {kannPushen && (
                                 <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2">
@@ -676,7 +742,7 @@ export function WeekView() {
               {teile.uebersprungen.length > 0 && (
                 <p className="text-[13px] text-dim-foreground">
                   {teile.uebersprungen.length} Einheit(en) übersprungen (nicht für
-                  Garmin markiert, z.B. Gym).
+                  Garmin markiert).
                 </p>
               )}
               {teile.bereits.length > 0 && (

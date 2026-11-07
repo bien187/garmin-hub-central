@@ -17,7 +17,13 @@ export async function ladeProfil(): Promise<Profil> {
     epDatum?: unknown;
   };
   void _veraltet;
-  return { ...PROFIL_DEFAULTS, ...gespeichert };
+  // Verschachtelte Felder einzeln mergen, damit neue Felder Standardwerte bekommen
+  return {
+    ...PROFIL_DEFAULTS,
+    ...gespeichert,
+    ausruestung: { ...PROFIL_DEFAULTS.ausruestung, ...(gespeichert.ausruestung ?? {}) },
+    ausgangswerte: { ...PROFIL_DEFAULTS.ausgangswerte, ...(gespeichert.ausgangswerte ?? {}) },
+  };
 }
 
 export async function speichereProfil(patch: Partial<Profil>): Promise<Profil> {

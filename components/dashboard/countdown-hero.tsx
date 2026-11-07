@@ -43,6 +43,7 @@ export function CountdownHero({
   phaseNr,
   phaseName,
   epDatumLang,
+  titelZusatz,
 }: {
   wochen: number;
   tage: number;
@@ -52,14 +53,23 @@ export function CountdownHero({
   phaseNr: number;
   phaseName: string;
   epDatumLang: string;
+  /** kleiner Zusatz direkt neben dem Titel (nur Dashboard-Seite) */
+  titelZusatz?: string;
 }) {
   const w = useCountUp(wochen);
   const t = useCountUp(tage);
 
   return (
     <div>
-      <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
-        Eignungsprüfung Grenadier
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
+          Eignungsprüfung Grenadier
+        </div>
+        {titelZusatz && (
+          <span data-easter-egg className="text-[10px] font-medium text-primary/80">
+            {titelZusatz}
+          </span>
+        )}
       </div>
       {vorbei ? (
         <div className="stat-display text-[34px] leading-none">EP absolviert</div>

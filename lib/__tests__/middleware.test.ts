@@ -2,12 +2,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 
 /**
- * Middleware: Demo öffentlich und nur lesend, alles andere unverändert
- * geschützt. Gefälschte Demo-Header haben keine Wirkung.
+ * Middleware: Demo (wenn eingeschaltet) öffentlich und nur lesend, alles
+ * andere unverändert geschützt. Gefälschte Demo-Header haben keine Wirkung.
+ * Jere-Edition: Die Demo ist standardmässig aus (DEMO_AKTIV fehlt → 404).
  */
 let middleware: (req: NextRequest) => Promise<Response>;
 beforeAll(async () => {
   process.env.SESSION_SECRET = "nur-fuer-tests";
+  process.env.DEMO_AKTIV = "1";
   ({ middleware } = await import("@/middleware"));
 });
 
@@ -54,5 +56,24 @@ describe("Middleware", () => {
       expect(res.status, m).toBe(405);
     }
     expect((await middleware(anfrage("/demo", { method: "HEAD" }))).headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
+describe("Middleware — Demo ausgeschaltet (Standard der Jere-Edition)", () => {
+  it("liefert für /demo und alle Unterpfade 404, ohne Session-Bypass", async () => {
+    const vorher = process.env.DEMO_AKTIV;
+    delete process.env.DEMO_AKTIV;
+    try {
+      for (const p of ["/demo", "/demo/plan", "/demo/daten/kern.json"]) {
+        const res = await middleware(anfrage(p));
+        expect(res.status, p).toBe(404);
+        expect(res.headers.get("x-middleware-next"), p).toBeNull();
+      }
+      // Gefälschter Header schaltet nichts frei
+      const res = await middleware(anfrage("/demo", { headers: { "x-demo": "1" } }));
+      expect(res.status).toBe(404);
+    } finally {
+      process.env.DEMO_AKTIV = vorher;
+    }
   });
 });

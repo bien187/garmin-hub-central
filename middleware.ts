@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySessionToken, sessionCookie } from "@/lib/auth";
 import { istOeffentlicherPfad } from "@/lib/oeffentliche-pfade";
-import { istDemoPfad } from "@/lib/demo/pfade";
+import { demoAktiv, istDemoPfad } from "@/lib/demo/pfade";
 
 /**
  * Content-Security-Policy.
@@ -52,6 +52,11 @@ function ohneDemoHeader(req: NextRequest): Headers {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const weiter = () => NextResponse.next({ request: { headers: ohneDemoHeader(req) } });
+
+  // Demo standardmässig aus (Jere-Edition): /demo existiert dann nicht
+  if (istDemoPfad(pathname) && !demoAktiv()) {
+    return mitCsp(new NextResponse("Not Found", { status: 404 }));
+  }
 
   // Öffentliche Demo: nur lesend (statische Seiten und Dateien)
   if (istDemoPfad(pathname) && req.method !== "GET" && req.method !== "HEAD") {

@@ -2,6 +2,26 @@
 
 Dokumentationspflichtige Annahmen und bewusst kurz gehaltene Zeitfenster.
 
+## Jere-Edition (07.11.2026)
+
+- **EP:** Do 14.01.2027 / Fr 15.01.2027; Disziplinen und Notentabelle der
+  Grenadier-EP (AZ SK) unverändert übernommen und gegen das offizielle PDF geprüft.
+- **Ausrüstung:** Standard keine. Klimmzugstange, Erhöhung und Marschgewicht
+  werden nur nach Bestätigung in den Einstellungen eingeplant.
+- **Ausgangswerte:** „über 15 Klimmzüge“ und „30–40 Liegestütze“ sind
+  Selbstangaben (normale Form). Sie dienen nur als Startumfang; EP-Form-
+  Arbeitswert ohne Benchmark = 70 % der unteren Grenze (21).
+- **Phasenanker:** `PLAN_START` = Mo 09.11.2026, Niveau „sehr fit“.
+- **Wochenumfang:** 6/6/5 Einheiten (Phase 1/2/3), Entlastung 4; jede 25–45 Min.
+- **Benchmark-Test:** fällig, wenn ein Bodenwert fehlt oder > 21 Tage alt ist.
+- **Rumpf-Zielzeiten:** linear von der letzten Messung (Start 60 s/80 s) Richtung
+  120 s/150 s (Note 5.0).
+- **Steigerungs-Richtwerte (Analyse):** Liegestütze +0.5–1 Wdh./Woche, Rumpf
+  +3–6 s/Woche, 5 km 0.3–0.8 %/Woche — Heuristik, keine Prognose.
+- **Garmin-Rohfelder:** `recoveryTime` (Minuten) und
+  `trainingStatusFeedbackPhrase` ohne Fixture — defensiv gelesen.
+- **Regeneration nach der EP:** 2 Tage (16./17.01.), danach kein Plan (RS).
+
 ## Getroffene Annahmen (dokumentationspflichtig laut Auftrag)
 
 - **EP-Datum:** fix Mi 18.11.2026 (Tag 1) und Do 19.11.2026 (Tag 2) in

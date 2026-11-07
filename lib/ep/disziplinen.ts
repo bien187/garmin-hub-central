@@ -2,8 +2,13 @@
  * Eignungsprüfung (EP) Schweizer Armee-Grenadiere — Domänendaten.
  *
  * Notentabellen exakt nach der offiziellen „Notentabelle Eignungsprüfung
- * EP_AZ SK": jede Note gilt für einen festen Wertebereich (Stufen, keine
- * Interpolation). Zeiten in Sekunden, Wiederholungen als Anzahl.
+ * EP_AZ SK" (vtg.admin.ch, Stand 28.02.2025; am 07.11.2026 Wert für Wert
+ * gegen das PDF geprüft): jede Note gilt für einen festen Wertebereich
+ * (Stufen, keine Interpolation). Zeiten in Sekunden, Wiederholungen als Anzahl.
+ * Durchführung laut „Sporttest an der Eignungsprüfung für Grenadiere" (KSK).
+ *
+ * `ziel` = Jeres persönliches Ziel („möglichst gut": sehr gut bis 5.0) —
+ * die offiziellen Stufen bleiben unverändert.
  *
  * Bestanden ist die EP, wenn der Durchschnitt aller Disziplinen mindestens
  * „genügend" ist (≥ 3.60).
@@ -67,9 +72,9 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
       [2340, 3.7], // 38:01–39:00
       [2400, 3.6], // 39:01–40:00 · ab 40:01 = 1.0
     ],
-    ziel: { von: 1800, bis: 1980 }, // ≤ 33 Min
+    ziel: { von: 1800, bis: 1950 }, // Jere: „sehr gut" (≤ 32:30), 5.0 bei ≤ 30:00
     beschreibung:
-      "5 km mit 20-kg-Rucksack, Kampfstiefeln und Tarnanzug, Zeitlimite 40 Min. Note 5.0 bis 30:00, Ziel ≤ 33:00.",
+      "5 km mit 20-kg-Rucksack (Einheitsgewicht), Ordonnanzstiefeln und Tarnanzug, hauptsächlich Strassen, leichte Höhenunterschiede, Zeitlimite 40 Min. Note 5.0 bis 30:00, Ziel ≤ 32:30.",
   },
   klimmzuege: {
     id: "klimmzuege",
@@ -86,9 +91,9 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
       [7, 3.9],
       [6, 3.6],
     ],
-    ziel: { von: 9, bis: 10 },
+    ziel: { von: 10, bis: 15 },
     beschreibung:
-      "Ristgriff, keine Zeitlimite, sauber ausgeführt. Ziel: 9–10 Wiederholungen.",
+      "Ristgriff, aus gestreckten Armen bis Kinn auf Stangenhöhe, langsam ablassen, keine Zeitlimite. Note 5.0 ab 10 Wiederholungen.",
     stolperkante: {
       vonWert: 8,
       nachWert: 7,
@@ -104,9 +109,9 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
     hoeherIstBesser: true,
     // Zeitlimite 60 s: 35 = 5.0, je Wiederholung 0.1 weniger bis 21 = 3.6 · 20 und weniger = 1.0
     stufen: Array.from({ length: 15 }, (_, i) => [35 - i, Math.round((5.0 - i * 0.1) * 10) / 10] as [number, number]),
-    ziel: { von: 30, bis: 40 },
+    ziel: { von: 35, bis: 40 },
     beschreibung:
-      "Spezialform: Start in Bauchlage mit Händen auf dem Rücken, oben abwechselnde Handberührung. 60 Sekunden.",
+      "Spezialform: Start in Bauchlage mit Händen auf dem Rücken, oben abwechselnde Handberührung. 60 Sekunden. Note 5.0 ab 35.",
   },
   rumpf_seitlich: {
     id: "rumpf_seitlich",
@@ -134,9 +139,9 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
       [52, 3.7],
       [46, 3.6],
     ],
-    ziel: { von: 95, bis: 110 },
+    ziel: { von: 110, bis: 120 },
     beschreibung:
-      "Im Sekundentakt (Metronom 60 bpm), maximal 120 s. Ziel: 95–110 s.",
+      "Hüfte im Sekundentakt heben und senken (Metronom 60 bpm), maximal 120 s. Ziel: 120 s (Note 5.0).",
   },
   rumpf_dorsal: {
     id: "rumpf_dorsal",
@@ -164,9 +169,9 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
       [85, 3.7],
       [72, 3.6],
     ],
-    ziel: { von: 120, bis: 135 },
+    ziel: { von: 135, bis: 150 },
     beschreibung:
-      "Im Sekundentakt (Metronom 60 bpm), maximal 150 s. Ziel: 120–135 s.",
+      "Oberkörper im Sekundentakt senken und heben (Metronom 60 bpm), maximal 150 s. Ziel: 150 s (Note 5.0).",
   },
 };
 

@@ -1,20 +1,39 @@
 /**
  * Taper-Regeln bis zur EP — reine Funktionen, client-sicher (kein DB-Import).
  *
- * Statt pauschal „EP − 13 Tage" gilt ab dem 05.11.2026 für jeden Tag eine
- * explizite Regel. Der Generator (lib/engine/plan.ts) erzeugt bzw. schwächt
- * die Einheiten danach ab, die Plan-Anpassung verschärft nie darüber hinaus,
- * und der Wochenplan zeigt die Begründung pro Tag an.
+ * Jere-Edition: Statt fixer Kalenderdaten werden alle Stichtage relativ zum
+ * EP-Datum abgeleitet (lib/ep/konstanten.ts). Ab TAPER_START (EP − 13 Tage)
+ * gilt für jeden Tag eine explizite Regel. Der Generator (lib/engine/plan.ts)
+ * erzeugt bzw. schwächt die Einheiten danach ab, die Plan-Anpassung
+ * verschärft nie darüber hinaus, und der Wochenplan zeigt die Begründung
+ * pro Tag an.
  *
- * Annahmen (README „EP-Termin und Taper-Plan"):
- *  - EP Tag 2 = Do 19.11.2026.
- *  - Mo 09.11. ist die letzte schwere Beineinheit, aber OHNE Lastlauf:
- *    Lastläufe sind im Taper ausgeschlossen (spezifischere Regel).
- *  - 20.–22.11. Regeneration, danach kein Plan, bis neue Ziele gesetzt sind.
+ * Annahmen (docs/EP-UND-TAPER.md):
+ *  - EP Tag 1 = Do 14.01.2027, Tag 2 = Fr 15.01.2027.
+ *  - Die letzte Beineinheit ist eine Körpergewichts-Einheit, OHNE Lastmarsch:
+ *    Lastmärsche sind im Taper ausgeschlossen.
+ *  - Nach der EP 2 Tage Regeneration, danach kein Plan (RS-Start).
  */
 
 import type { PlanTyp } from "./plan";
-import { EP_DATUM, EP_TAG_2, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
+import {
+  EP_DATUM,
+  EP_TAG_2,
+  LETZTE_BEINEINHEIT,
+  LETZTE_INTENSITAET,
+  LETZTER_RUMPF_TAG,
+  LETZTER_ZIELTEMPO_LAUF,
+  REGENERATION_BIS,
+  SPAZIER_TAG,
+  TAPER_START,
+} from "@/lib/ep/konstanten";
+
+export {
+  LETZTE_BEINEINHEIT,
+  LETZTE_INTENSITAET,
+  LETZTER_RUMPF_TAG,
+  LETZTER_ZIELTEMPO_LAUF,
+} from "@/lib/ep/konstanten";
 
 /** Höchste erlaubte LAUF-Intensität des Tages („keine" = kein Lauf) */
 export type TaperIntensitaet = "z5" | "z4" | "z2" | "locker" | "keine";
@@ -38,22 +57,17 @@ export interface TaperRegel {
   begruendung: string;
 }
 
-/** Sa 07.11.: letzte Intensitätseinheit vor der EP */
-export const LETZTE_INTENSITAET = "2026-11-07";
-/** Mo 09.11.: letzte schwere Beineinheit */
-export const LETZTE_BEINEINHEIT = "2026-11-09";
-/** Di 10.11.: letzter kurzer Lauf mit Zieltempo */
-export const LETZTER_ZIELTEMPO_LAUF = "2026-11-10";
-/** Do 12.11.: einziger (leichter) Rumpftag der letzten Woche vor der EP */
-export const LETZTER_RUMPF_TAG = "2026-11-12";
-
+/**
+ * Lauf-Typen. Jere-Edition: `probe_ep` ist hier Teil 1 der Probe-EP
+ * (Kraftdisziplinen am Boden) und deshalb KEIN Lauf; Teil 2 ist ein
+ * `intervalle`- bzw. `lastlauf`-Eintrag.
+ */
 export const LAUF_TYPEN: readonly string[] = [
   "lauf_z2",
   "intervalle",
   "huegel_intervalle",
   "langer_lauf",
   "lastlauf",
-  "probe_ep",
 ];
 
 export function istLaufTyp(typ: string): boolean {
@@ -93,7 +107,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Taper beginnt: Umfang ca. −40 %, keine Steigerung. Die Form ist aufgebaut — jetzt wird Ermüdung abgebaut. Kein Lastlauf, keine Probe-EP, kein Lauf über 45 Min.",
+        "Taper beginnt: Umfang ca. −40 %, keine Steigerung. Die Form ist aufgebaut — jetzt wird Ermüdung abgebaut. Kein Lastmarsch, keine Probe-EP, keine Einheit über 45 Min.",
     });
   }
   if (datum === LETZTE_INTENSITAET) {
@@ -106,7 +120,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Letzte Intensitätseinheit vor der EP: Intervalle bzw. Hügel kurz, Umfang −40 %. Keine Probe-EP und kein Lastlauf mehr — die kosten jetzt mehr Frische, als sie bringen.",
+        "Letzte Intensitätseinheit vor der EP: Intervalle bzw. Hügel kurz, Umfang −40 %. Keine Probe-EP und kein Lastmarsch mehr — die kosten jetzt mehr Frische, als sie bringen.",
     });
   }
   if (datum < LETZTE_BEINEINHEIT) {
@@ -119,12 +133,12 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Nach der letzten Intensität nur locker, Umfang −40 %. Beine schonen — die letzte schwere Beineinheit folgt am Montag.",
+        "Nach der letzten Intensität nur locker, Umfang −40 %. Beine schonen — die letzte Beineinheit folgt in zwei Tagen.",
     });
   }
   if (datum === LETZTE_BEINEINHEIT) {
     return regel({
-      label: "Letzte schwere Beineinheit",
+      label: "Letzte Beineinheit",
       maxIntensitaet: "keine",
       erlaubt: ["kraft", "liegestuetze", "gtg", "ruhe"],
       umfangFaktor: 0.7,
@@ -132,7 +146,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Letzte schwere Beineinheit: Ganzkörper mit Beinen, moderat schwer, nie bis zum Versagen. Danach keine Kraft mehr für die Beine. Kein Lastlauf im Taper.",
+        "Letzte Beineinheit: Körpergewicht mit Beinen, moderat, nie bis zum Versagen. Danach keine Kraft mehr für die Beine. Kein Lastmarsch im Taper.",
     });
   }
   if (datum === LETZTER_ZIELTEMPO_LAUF) {
@@ -148,7 +162,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
         "Letzter kurzer Lauf mit Zieltempo: max. 20 Min Z4, mit Einlaufen. Ein Reiz fürs Renngefühl, keine Ermüdung.",
     });
   }
-  if (datum < "2026-11-16") {
+  if (datum < SPAZIER_TAG) {
     const rumpfTag = datum === LETZTER_RUMPF_TAG;
     return regel({
       label: rumpfTag ? "Nur Z2 · Rumpf leicht" : "Nur Z2",
@@ -161,11 +175,11 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: true,
       keineBeinkraft: true,
       begruendung:
-        "Nur Z2, max. 30 Min, flach — kein Bergablauf, kein Lastlauf, keine neuen Übungen. Klimmzüge und Liegestütze nur submaximal" +
+        "Nur Z2, max. 30 Min, flach — kein Bergablauf, kein Lastmarsch, keine neuen Übungen. Liegestütze nur submaximal" +
         (rumpfTag ? ", Rumpf heute leicht (einziger Rumpftag der Woche)." : ", kein Rumpf."),
     });
   }
-  if (datum === "2026-11-16") {
+  if (datum === SPAZIER_TAG) {
     return regel({
       label: "Spazieren + Mobilität",
       maxIntensitaet: "locker",
@@ -216,7 +230,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: true,
       keineBeinkraft: true,
       begruendung:
-        "Nach der EP: Regeneration, Spazieren 20–30 Min. Kein Training, bis die Beine wieder frisch sind.",
+        "Nach der EP: Regeneration, Spazieren 20–30 Min. Die RS beginnt unmittelbar danach — frisch einrücken.",
     });
   }
   return regel({
@@ -227,7 +241,7 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
     maxDauerMin: 0,
     nurSubmaximal: true,
     keineBeinkraft: true,
-    begruendung: "Kein Trainingsplan nach der EP, bis neue Ziele gesetzt sind.",
+    begruendung: "Kein Trainingsplan nach der EP — die RS beginnt.",
   });
 }
 
@@ -275,7 +289,7 @@ export function passtZurRegel(
   if (!regel) return { ok: true };
   if (!(regel.erlaubt as string[]).includes(e.typ)) {
     if (e.typ === "probe_ep") return { ok: false, grund: "keine Probe-EP im Taper" };
-    if (e.typ === "lastlauf") return { ok: false, grund: "kein Lastlauf im Taper" };
+    if (e.typ === "lastlauf") return { ok: false, grund: "kein Lastmarsch im Taper" };
     if (regel.erlaubt.includes("ep")) return { ok: false, grund: "am EP-Tag kein Training" };
     return { ok: false, grund: `an diesem Tag nicht vorgesehen (${regel.label})` };
   }
@@ -296,7 +310,7 @@ export function passtZurRegel(
   ) {
     return { ok: false, grund: "nur noch submaximal" };
   }
-  if (regel.keineBeinkraft && e.typ === "kraft" && /bein|ganzkörper/i.test(e.titel)) {
+  if (regel.keineBeinkraft && e.typ === "kraft" && /bein|ganzkörper|squat|lunge/i.test(e.titel)) {
     return { ok: false, grund: "keine Beinkraft mehr" };
   }
   return { ok: true };

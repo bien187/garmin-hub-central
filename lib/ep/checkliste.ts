@@ -145,7 +145,7 @@ const TAG_2: ChecklistenGruppe[] = [
     punkte: [
       { id: "t2-danach-essen", text: "Essen: Kohlenhydrate und Protein", hinweis: ERNAEHRUNG.danach },
       { id: "t2-danach-trinken", text: "Trinken und Salz" },
-      { id: "t2-danach-erholung", text: "Kurze Erholung", hinweis: "Die nächsten Tage stehen im Plan auf Regeneration (Spazieren)." },
+      { id: "t2-danach-erholung", text: "Kurze Erholung", hinweis: "Zwei Tage Regeneration (Spazieren), dann beginnt die RS — Material fürs Einrücken bereitlegen." },
       { id: "t2-danach-schlaf", text: "Schlaf" },
     ],
   },

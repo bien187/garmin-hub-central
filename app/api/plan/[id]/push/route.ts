@@ -77,7 +77,7 @@ export async function POST(
       ok: true,
       workoutId: result.workoutId,
       hinweis:
-        "Workout liegt im Garmin-Kalender. Uhr synchronisieren, dann erscheint es am Plandatum auf der FR 265.",
+        "Workout liegt im Garmin-Kalender. Uhr synchronisieren, dann erscheint es am Plandatum auf deiner Uhr.",
     });
   } catch (e) {
     if (e instanceof BridgeError) {

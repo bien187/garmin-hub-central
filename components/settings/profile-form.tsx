@@ -16,6 +16,7 @@ interface ProfilForm {
   gewichtKg: number;
   lastZuschlagSproKmPro10kg: number;
   wochenBudgetH: number;
+  profilBestaetigt?: boolean;
 }
 
 export function ProfileForm() {
@@ -64,9 +65,10 @@ export function ProfileForm() {
     const res = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, profilBestaetigt: true }),
     });
     if (res.ok) {
+      setForm({ ...form, profilBestaetigt: true });
       setGespeichert(true);
       setTimeout(() => setGespeichert(false), 2000);
     }
@@ -89,10 +91,16 @@ export function ProfileForm() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {form.profilBestaetigt === false && (
+          <p className="rounded-lg border border-status-orange/40 bg-status-orange/5 px-3 py-2 text-xs">
+            Gewicht und HFmax sind noch Platzhalter (keine Messwerte). Bitte prüfen und speichern — Ruhepuls und
+            Laufzonen übernimmt der erste Garmin-Sync.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Feld
             label="HFmax (bpm)"
-            hinweis="Schätzung — Max-Puls-Test folgt"
+            hinweis="Schätzung — Zonen kommen von Garmin"
             wert={form.hfMax}
             onChange={(v) => setForm({ ...form, hfMax: v })}
           />

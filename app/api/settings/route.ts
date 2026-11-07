@@ -40,6 +40,26 @@ export async function POST(req: NextRequest) {
   if (typeof body.wochenBudgetH === "number" && body.wochenBudgetH > 0 && body.wochenBudgetH <= 40) {
     patch.wochenBudgetH = Math.round(body.wochenBudgetH * 10) / 10;
   }
+  if (typeof body.groesseCm === "number" && body.groesseCm > 120 && body.groesseCm < 230) {
+    patch.groesseCm = Math.round(body.groesseCm);
+  }
+  if (body.niveau === "sehr_fit" || body.niveau === "fit" || body.niveau === "einsteiger") {
+    patch.niveau = body.niveau;
+  }
+
+  /* Ausrüstung: nur explizit bestätigte Geräte werden eingeplant */
+  if (body.ausruestung && typeof body.ausruestung === "object") {
+    const a = body.ausruestung as Partial<Profil["ausruestung"]>;
+    const aktuell = (await ladeProfil()).ausruestung;
+    const kg = a.marschgewichtKg;
+    patch.ausruestung = {
+      klimmzugstange: typeof a.klimmzugstange === "boolean" ? a.klimmzugstange : aktuell.klimmzugstange,
+      erhoehung: typeof a.erhoehung === "boolean" ? a.erhoehung : aktuell.erhoehung,
+      marschgewichtKg:
+        kg === null ? null : typeof kg === "number" && kg >= 1 && kg <= 40 ? Math.round(kg) : aktuell.marschgewichtKg,
+    };
+  }
+  if (typeof body.profilBestaetigt === "boolean") patch.profilBestaetigt = body.profilBestaetigt;
 
   const profil = await speichereProfil(patch);
   return NextResponse.json({ ok: true, profil });

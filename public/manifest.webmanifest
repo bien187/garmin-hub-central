@@ -1,7 +1,7 @@
 {
   "name": "Garmin Hub",
   "short_name": "Garmin Hub",
-  "description": "Persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee-Grenadiere.",
+  "description": "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
   "id": "/",
   "start_url": "/",
   "scope": "/",

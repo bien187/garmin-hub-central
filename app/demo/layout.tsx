@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DemoRahmen } from "@/components/demo/demo-rahmen";
+import { demoAktiv } from "@/lib/demo/pfade";
 
 export const metadata: Metadata = {
   title: { default: "Demo", template: "%s · Garmin Hub Demo" },
@@ -14,5 +16,7 @@ export const metadata: Metadata = {
  * public/demo/daten/ und werden im Browser beantwortet (lib/demo/api.ts).
  */
 export default function DemoLayout({ children }: { children: React.ReactNode }) {
+  // Jere-Edition: Demo nur mit DEMO_AKTIV=1 (zusätzlich zur Middleware)
+  if (!demoAktiv()) notFound();
   return <DemoRahmen>{children}</DemoRahmen>;
 }

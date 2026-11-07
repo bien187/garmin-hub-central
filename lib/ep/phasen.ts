@@ -1,5 +1,5 @@
-import { addTage, tageDiff } from "@/lib/format";
-import { EP_DATUM, EP_TAG_2, TAPER_START } from "./konstanten";
+import { addTage, montagVon, tageDiff } from "@/lib/format";
+import { EP_DATUM, EP_TAG_2, LETZTE_BEINEINHEIT, LETZTE_INTENSITAET, PLAN_START, TAPER_START } from "./konstanten";
 
 export interface Phase {
   nr: 1 | 2 | 3 | 4;
@@ -9,51 +9,89 @@ export interface Phase {
   bis: string; // ISO inklusiv
 }
 
+/** Selbsteinschätzung des Ausgangsniveaus — steuert die Länge der Grundlagenphase */
+export type Leistungsniveau = "sehr_fit" | "fit" | "einsteiger";
+
 /**
- * 4-Phasen-Rahmenplan bis zur EP. Alle Grenzen sind kalendarisch fix:
- * Phase 3 „Spezifisch" endet am 04.11., der Taper läuft vom 05.11. bis zum
- * zweiten EP-Tag (19.11.). Die Tagesregeln des Tapers stehen in
- * `lib/engine/taper.ts` (`taperRegelFuerTag`).
+ * Anteil der Wochen vor dem Taper, der auf Grundlage bzw. spezifische
+ * Vorbereitung entfällt (Rest = Aufbau). Wer schon sehr fit ist, braucht
+ * weniger allgemeine Grundlage und kann früher spezifisch werden.
  */
-export function berechnePhasen(): Phase[] {
+const ANTEILE: Record<Leistungsniveau, { grundlage: number; spezifisch: number }> = {
+  sehr_fit: { grundlage: 0.25, spezifisch: 0.3 },
+  fit: { grundlage: 0.35, spezifisch: 0.3 },
+  einsteiger: { grundlage: 0.45, spezifisch: 0.25 },
+};
+
+/**
+ * Phasengrenzen aus dem verfügbaren Zeitraum (PLAN_START bis Taper) und dem
+ * Niveau. Grenzen liegen auf Montagen, damit eine Plan-Woche nie zwei
+ * Aufbauphasen mischt. Rein und deterministisch — derselbe Anker ergibt
+ * jeden Tag dieselben Phasen (der Plan „springt" nicht).
+ */
+export function phasenGrenzen(
+  niveau: Leistungsniveau = "sehr_fit",
+  start: string = PLAN_START
+): { grundlageBis: string; aufbauBis: string; spezifischBis: string; wochenVorTaper: number } {
+  const wochen = Math.max(0, tageDiff(start, TAPER_START)) / 7;
+  const a = ANTEILE[niveau];
+  const grundlageW = Math.max(1, Math.round(wochen * a.grundlage));
+  const spezifischW = Math.max(1, Math.round(wochen * a.spezifisch));
+  const grundlageBis = addTage(start, grundlageW * 7 - 1);
+  // Spezifisch beginnt am Montag ~spezifischW Wochen vor dem Taper
+  let spezStart = montagVon(addTage(TAPER_START, -spezifischW * 7));
+  if (spezStart <= grundlageBis) spezStart = addTage(grundlageBis, 1);
+  return {
+    grundlageBis,
+    aufbauBis: addTage(spezStart, -1),
+    spezifischBis: addTage(TAPER_START, -1),
+    wochenVorTaper: Math.round(wochen * 10) / 10,
+  };
+}
+
+/**
+ * 4-Phasen-Rahmenplan bis zur EP (Jere-Edition: nur Körpergewicht, Läufe,
+ * flexible Trainingstage, Einheiten ≤ 45 Min). Die Tagesregeln des Tapers
+ * stehen in `lib/engine/taper.ts` (`taperRegelFuerTag`).
+ */
+export function berechnePhasen(niveau: Leistungsniveau = "sehr_fit"): Phase[] {
+  const g = phasenGrenzen(niveau);
   return [
     {
       nr: 1,
-      name: "Aerobe Basis",
+      name: "Grundlage",
       von: "2026-01-01",
-      bis: "2026-08-02",
+      bis: g.grundlageBis,
       fokus: [
-        "80 % aller Läufe strikt Z2 (137–152 bpm)",
-        "1× Intervalle (Z5) und 1× langer Lauf bis 80 Min. pro Woche",
-        "Klimmzüge: Do schwer, WE Volumen, täglich Grease the Groove",
-        "EP-Liegestütz-Technik 2×/Woche",
-        "Rumpf im Sekundentakt 3×/Woche",
-        "Exzentrische Bein-Konditionierung, Elektrolyte täglich",
+        "Ausdauer-Standortbestimmung aus den Garmin-Läufen, 2–3 Läufe/Woche, Grossteil strikt Z2",
+        "EP-Liegestütz-Technik (Bauchlage, Handwechsel) und Kraftausdauer am Boden",
+        "Seitliche und dorsale Rumpfkette im Sekundentakt (Metronom 60 bpm) lernen",
+        "Benchmarks erfassen: Liegestütze 60 s, Rumpf seitlich, Rumpf dorsal",
       ],
     },
     {
       nr: 2,
-      name: "Last & Hügel",
-      von: "2026-08-03",
-      bis: "2026-09-27",
+      name: "Aufbau",
+      von: addTage(g.grundlageBis, 1),
+      bis: g.aufbauBis,
       fokus: [
-        "1 Lastlauf/Woche: Start 6–8 kg, +2 kg/Woche bis 20 kg",
-        "Ab Woche 10 in Kampfstiefeln",
-        "Hügel-Intervalle 8–10 × 60–90 s",
-        "Klimmzüge mit Zusatzgewicht",
-        "Step-ups, Ausfallschritte, Waden mit Gewichtsweste",
+        "1 Qualitätslauf/Woche: Intervalle bzw. Schwelle im Wechsel, max. 45 Min",
+        "Liegestütze: Dichte und Volumen steigern (Sätze, kürzere Pausen)",
+        "Rumpf: Zielzeiten im Sekundentakt progressiv Richtung EP-Ziel",
+        "Beine einbeinig (Reverse Lunges, Single-Leg-Varianten) für den Marsch",
+        "Letzte Aufbauwoche = Entlastung (−30 %)",
       ],
     },
     {
       nr: 3,
       name: "Spezifisch",
-      von: "2026-09-28",
-      bis: addTage(TAPER_START, -1),
+      von: addTage(g.aufbauBis, 1),
+      bis: g.spezifischBis,
       fokus: [
-        "Lastläufe nur noch mit 20-kg-Rucksack + Stiefel, 5 km auf Zeit",
-        "2 komplette Probe-EPs (alle 5 Disziplinen in EP-Reihenfolge)",
-        "Schwachstellen gezielt nachschärfen",
-        "Weste ≠ Rucksack-Mechanik: jetzt zwingend mit echtem Rucksack",
+        "Prüfungsnahe Formate: 60-s-Liegestütz-Sätze, Rumpf im EP-Takt bis zur Zielzeit",
+        "5 km im Zieltempo (ohne Last, falls kein Marschgewicht vorhanden)",
+        "Eine Probe-EP in EP-Reihenfolge",
+        "Schwächste Disziplin gezielt nachschärfen",
       ],
     },
     {
@@ -62,28 +100,39 @@ export function berechnePhasen(): Phase[] {
       von: TAPER_START,
       bis: EP_TAG_2,
       fokus: [
-        "05.–08.11.: Umfang −40 %, letzte Intensität am Sa 07.11.",
-        "Mo 09.11. letzte schwere Beineinheit, Di 10.11. letzter Zieltempo-Lauf (max. 20 Min Z4)",
-        "11.–15.11.: nur Z2 bis 30 Min flach, Klimmzüge/Liegestütze submaximal",
-        "16./17.11.: Spazieren, Mobilität, frei — Schlaf, Elektrolyte, Kohlenhydrate",
-        "Keine Probe-EP, kein Lastlauf, keine neuen Übungen",
+        `Umfang −40 %, letzte Intensität am ${kurzdatum(LETZTE_INTENSITAET)}`,
+        `${kurzdatum(LETZTE_BEINEINHEIT)} letzte Beineinheit, danach nur noch Z2 bis 30 Min`,
+        "Liegestütze und Rumpf nur noch submaximal, keine neuen Übungen",
+        "Zwei Tage vor der EP nur Spazieren und Mobilität — Schlaf, Essen, Material",
       ],
     },
   ];
 }
 
+function kurzdatum(iso: string): string {
+  const [, m, d] = iso.split("-");
+  return `${Number(d)}.${Number(m)}.`;
+}
+
 /**
  * Phase eines Datums. Vor Phase 1 → Phase 1; nach dem zweiten EP-Tag bleibt
- * es bei Phase 4 (Annahme: es gibt noch keine Phase „nach der EP" — der
- * Plan liefert dann über die Taper-Regeln Regeneration bzw. keinen Plan,
- * der Countdown meldet „EP absolviert").
+ * es bei Phase 4 (RS-Start, der Plan liefert dann Regeneration bzw. keinen
+ * Plan, der Countdown meldet „EP absolviert").
  */
-export function aktuellePhase(heute: string): Phase {
-  const phasen = berechnePhasen();
+export function aktuellePhase(heute: string, niveau: Leistungsniveau = "sehr_fit"): Phase {
+  const phasen = berechnePhasen(niveau);
   for (const p of phasen) {
     if (heute >= p.von && heute <= p.bis) return p;
   }
   return heute < phasen[0].von ? phasen[0] : phasen[3];
+}
+
+/** Ist die Woche ab `montag` die Entlastungswoche (letzte Aufbauwoche, Aufbau ≥ 3 Wochen)? */
+export function istEntlastungswoche(montag: string, niveau: Leistungsniveau = "sehr_fit"): boolean {
+  const p = berechnePhasen(niveau)[1];
+  const aufbauWochen = Math.round((tageDiff(p.von, p.bis) + 1) / 7);
+  if (aufbauWochen < 3) return false;
+  return montagVon(p.bis) === montag;
 }
 
 export interface Countdown {

@@ -3,16 +3,40 @@ import type { PlanEinheit, Wochenplan } from './plan';
 import { istEpTag } from '@/lib/ep/konstanten';
 import { istLaufTyp } from './taper';
 
-export const GYM_TAGE = [0, 3, 6]; // Montag, Donnerstag, Sonntag
+/**
+ * Jere-Edition: keine fixen Trainingstage. Die Liste bleibt als (leere)
+ * Konfiguration bestehen, damit fixe Tage bei Bedarf wieder eintragbar sind.
+ */
+export const GYM_TAGE: number[] = [];
 export function istGymTag(datum: string): boolean {
   return GYM_TAGE.includes((new Date(datum + 'T12:00:00').getDay() + 6) % 7);
+}
+
+/** Verfügbare Minuten je Datum einer Woche (0 = keine Zeit) */
+export type Zeitfenster = Record<string, number>;
+
+/** Wählbare Zeitfenster in der Oberfläche (Minuten) */
+export const ZEITFENSTER_OPTIONEN = [0, 30, 45, 60] as const;
+
+/**
+ * Bereinigt Zeitfenster: nur Tage der Woche ab `montag`, ganze Minuten
+ * 0–240. Fehlende Tage bleiben weg (= Standard 45 Min, flexibel).
+ */
+export function normalisiereZeitfenster(roh: Record<string, unknown>, montag: string): Zeitfenster {
+  const erlaubt = new Set(Array.from({ length: 7 }, (_, i) => addTage(montag, i)));
+  const aus: Zeitfenster = {};
+  for (const [d, v] of Object.entries(roh)) {
+    if (!erlaubt.has(d) || typeof v !== 'number' || !Number.isFinite(v)) continue;
+    aus[d] = Math.max(0, Math.min(240, Math.round(v)));
+  }
+  return aus;
 }
 const lauf = (e: PlanEinheit) => istLaufTyp(e.typ);
 const hart = (e: PlanEinheit) => lauf(e) && e.typ !== 'lauf_z2';
 
 /**
  * Verteilt flexible Einheiten ohne zusätzliche Läufe oder höhere Belastung.
- * EP-Tage (18./19.11.) sind fix: sie lassen sich nicht sperren, und es wird
+ * EP-Tage sind fix: sie lassen sich nicht sperren, und es wird
  * nichts auf sie verschoben.
  */
 export function planeVerfuegbarkeit(plan: Wochenplan, gesperrt: string[], ab: string, belegt: string[] = [], festeHarteTage: string[] = [], harteTageAb = plan.wochenstart): Wochenplan {
@@ -48,6 +72,6 @@ export function planeVerfuegbarkeit(plan: Wochenplan, gesperrt: string[], ab: st
     if (datum < ab || datum < plan.wochenstart || datum > addTage(plan.wochenstart,6) || fix.has(datum)) continue;
     neu.push({datum, typ:'ruhe', titel:'Kein Training möglich', beschreibung:'Durch deinen Terminplan gesperrt.', erwarteterTrimp:0});
   }
-  hinweise.push('Deine gesperrten Tage gelten auch für Grease the Groove. Gymtage bleiben fix; fehlende Einheiten werden nicht zusätzlich auf Gymtage gepackt.');
+  hinweise.push('Deine gesperrten Tage gelten auch für Grease the Groove. Fehlende Einheiten werden nicht zusätzlich auf andere Tage gepackt.');
   return {...plan, einheiten: neu.sort((a,b) => a.datum.localeCompare(b.datum)), hinweise};
 }

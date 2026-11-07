@@ -10,7 +10,7 @@ function secret(): Uint8Array {
 }
 
 export async function createSessionToken(): Promise<string> {
-  return new SignJWT({ sub: "ben" })
+  return new SignJWT({ sub: "jere" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_DAYS}d`)
