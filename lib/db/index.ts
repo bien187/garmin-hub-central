@@ -6,9 +6,24 @@ declare global {
   var __ghqDb: ReturnType<typeof createDb> | undefined;
 }
 
+/**
+ * Neon (Vercel Storage) hängt teils `channel_binding=require` an. postgres.js
+ * würde das als Server-Parameter weitergeben → entfernen. `sslmode` bleibt.
+ */
+export function bereinigeDbUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.delete("channel_binding");
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 function createDb() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL ist nicht gesetzt");
+  const roh = process.env.DATABASE_URL;
+  if (!roh) throw new Error("DATABASE_URL ist nicht gesetzt");
+  const url = bereinigeDbUrl(roh);
   const client = postgres(url, {
     // kompatibel mit Supabase Transaction Pooler (PgBouncer)
     prepare: false,

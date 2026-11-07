@@ -19,7 +19,8 @@ Original-Instanz geteilt.
 | `APP_PASSWORD` | ja | Login in die App | starkes, neues Passwort |
 | `SESSION_SECRET` | ja | Signatur des Session-Cookies | `openssl rand -hex 32` |
 | `INTERNAL_API_KEY` | ja | Shared Secret Next.js ↔ Bridge | `openssl rand -hex 32` |
-| `DATABASE_URL` | ja | eigene Supabase-DB, Transaction Pooler (Port 6543) | Supabase-Dashboard |
+| `DATABASE_URL` | ja | eigene DB: Neon (über Vercel Storage automatisch gesetzt) oder Supabase Transaction Pooler (6543) | Vercel Storage bzw. Supabase |
+| `DATABASE_URL_UNPOOLED` | bei Neon | direkte Verbindung für die Python-Bridge | Vercel Storage setzt sie automatisch |
 | `TOKEN_ENC_KEY` | ja | AES-GCM-Schlüssel für Jeres Garmin-Token (genau 64 Hex-Zeichen) | `openssl rand -hex 32` |
 | `CRON_SECRET` | ja | schützt `/api/cron/daily` | `openssl rand -hex 16` |
 | `BRIDGE_URL` | nein | nur lokal, wenn die Bridge woanders läuft | – |
@@ -32,21 +33,29 @@ Vercel-Umgebungsvariablen.
 
 ## Schritt für Schritt
 
-1. **Datenbank:** Neues, kostenloses Supabase-Projekt anlegen (Region z. B.
-   Zürich/Frankfurt). Migrationen der Reihe nach anwenden:
+1. **Datenbank — empfohlen: Neon über Vercel Storage** (gratis, keine
+   Supabase-Projektgrenze):
+   - Zuerst das Vercel-Projekt anlegen (Schritt 2), dann im Projekt
+     *Storage → Create Database → Neon (Postgres)*, Region Frankfurt
+     (`eu-central-1`), Free Plan, mit dem Projekt verbinden (alle Umgebungen).
+   - Vercel setzt damit automatisch `DATABASE_URL` (Pooler, für Next.js) und
+     `DATABASE_URL_UNPOOLED` (direkt, nutzt die Python-Bridge) — nicht
+     selbst eintragen.
+   - Migrationen: In der Neon-Konsole (*Open in Neon → SQL Editor*) den
+     Inhalt von `drizzle/0000_init.sql`, `0001_whole_wasp.sql` und
+     `0002_schlaf.sql` nacheinander ausführen (Zeilen
+     `--> statement-breakpoint` sind SQL-Kommentare und stören nicht).
+   - Free Plan: 0.5 GB Speicher — reicht für eine Person (Aktivitäten,
+     Streams, Schlaf). Die Compute pausiert bei Inaktivität; der erste Aufruf
+     danach dauert ~1 s länger.
 
-   ```sh
-   psql "$DATABASE_URL_SESSION" -f drizzle/0000_init.sql
-   psql "$DATABASE_URL_SESSION" -f drizzle/0001_whole_wasp.sql
-   psql "$DATABASE_URL_SESSION" -f drizzle/0002_schlaf.sql
-   ```
+   *Alternative Supabase:* eigenes Projekt, Migrationen im SQL Editor,
+   `DATABASE_URL` = Transaction Pooler (Port 6543).
 
-   (`psql` am besten über den Session-Port 5432. Die App selbst nutzt den
-   Transaction Pooler auf Port 6543.)
-
-2. **Vercel-Projekt:** Im Repository `vercel link` ausführen und dabei ein
-   **neues** Projekt (z. B. `garmin-hub-jere`) anlegen, nicht das Original
-   verknüpfen. Alle Variablen oben für *Production* setzen.
+2. **Vercel-Projekt:** Im Vercel-Dashboard *Add New → Project* →
+   `bien187/garmin-hub-jere` importieren (oder `vercel link` → **neues**
+   Projekt `garmin-hub-jere`, nicht das Original verknüpfen). Die Variablen
+   oben (ausser den DB-URLs bei Neon) für *Production* setzen.
 
 3. **Deployen:** `vercel --prod`. Der Cron (`0 5 * * *` auf `/api/cron/daily`)
    kommt aus `vercel.json`.
