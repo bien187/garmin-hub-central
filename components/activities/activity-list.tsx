@@ -9,6 +9,7 @@ import { useActivityDelete } from "./use-activity-delete";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmSheet } from "@/components/ui/sheet-confirm";
 import { formatDauer, formatPace, heuteIso, isoDatum, jetztMs, montagVon } from "@/lib/format";
+import { istRadTyp } from "@/lib/engine/rad-analyse";
 import { cn } from "@/lib/utils";
 
 interface ListenAktivitaet {
@@ -340,7 +341,11 @@ export function ActivityList() {
                 : [
                     kurzDatum(d),
                     formatDauer(a.dauerS),
-                    a.avgPace != null ? formatPace(a.avgPace) : null,
+                    a.avgPace != null
+                      ? istRadTyp(a.typ)
+                        ? `${(3600 / a.avgPace).toFixed(1)} km/h`
+                        : formatPace(a.avgPace)
+                      : null,
                     a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
                     a.avgHr != null ? `${Math.round(a.avgHr)} bpm` : null,
                   ];

@@ -83,6 +83,11 @@ höchstens 45 Minuten pro Einheit.
 - Ausnahme: Rennrad ist **nicht** an die 45-Min-Grenze gebunden, weil es Jeres übliche Dauer übernehmen soll (Wunsch vom 08.11.2026). Der Plan nennt das im Hinweis.
 - Schalter „Rennradfahren einplanen“ unter Plan → Deine Trainingstage (Standard an, `app_settings.plan_rennrad`), mit den erkannten Tagen und Dauern. Erledigte Fahrten werden automatisch abgehakt (Datum + Rad-Aktivität, ohne Dauertoleranz).
 
+### Radspezifische Auswertung vergangener Fahrten
+
+- `lib/engine/rad-analyse.ts`: Für Radfahrten zeigt die Detailseite statt Pace/GAP/km-Splits: Ø km/h gesamt und in Bewegung, Max-km/h (Median über 5 Punkte gegen GPS-Sprünge, danach mind. 10 s gemittelt), Bewegungszeit und Pausen, Hm/km, erkannte **Anstiege** (ab 500 m, 30 Hm, 3 %; mit Länge, Hm, Ø %, Zeit, VAM) und **5-km-Abschnitte** (km/h, Hm, Ø Puls). Liste und Verlaufsgraph zeigen km/h.
+- Leistung (Ø/NP/Max Watt), Trittfrequenz (Ø/Max rpm), TSS und IF stammen aus der Garmin-Zusammenfassung (`avgPower`, `normPower`, `maxPower`, `averageBikingCadenceInRevPerMinute`, `maxBikingCadenceInRevPerMinute`, `trainingStressScore`, `intensityFactor`). Diese Feldnamen sind **ohne Fixture unbestätigt**; die App liest nur plausible Zahlen und blendet sonst aus („kein Leistungsmesser“).
+
 ### Leistungsanalyse (Plan → Benchmarks)
 
 Sie beantwortet die acht Fragen des Auftrags: Ausdauer (Laufmodell, VO2max,

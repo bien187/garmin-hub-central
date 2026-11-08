@@ -32,6 +32,7 @@ import {
   isoDatum,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { RadAnalyse } from "@/lib/engine/rad-analyse";
 
 interface DetailDaten {
   aktivitaet: {
@@ -69,7 +70,19 @@ interface DetailDaten {
     zonenZeit: { zone: string; sekunden: number }[] | null;
     zonen: ZonenSatz | null;
     splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[];
+    /** nur bei Radfahrten: radspezifische Kennzahlen */
+    rad?: RadAnalyse | null;
   };
+}
+
+const kmh = (n: number | null | undefined) => (n == null ? "–" : `${n.toFixed(1)}`);
+
+function KartenTitel({ children }: { children: React.ReactNode }) {
+  return (
+    <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      {children}
+    </CardTitle>
+  );
 }
 
 const ZONEN_FARBEN: Record<string, string> = {
@@ -251,6 +264,8 @@ export function ActivityDetail({ id }: { id: string }) {
           <Stat label="Pace" wert={formatPace(m.istPaceSKm)} />
         )}
         {m.gapPaceSKm != null && <Stat label="GAP" wert={formatPace(m.gapPaceSKm)} hebe />}
+        {m.rad?.kmhGesamt != null && <Stat label="Ø km/h" wert={kmh(m.rad.kmhGesamt)} hebe />}
+        {m.rad?.kmhMax != null && <Stat label="Max km/h" wert={kmh(m.rad.kmhMax)} />}
         {a.avgHr != null && <Stat label="Ø HR" wert={`${Math.round(a.avgHr)}`} />}
         {a.hmAuf != null && a.hmAuf > 10 && (
           <Stat label="Aufstieg" wert={`${Math.round(a.hmAuf)} m`} />
@@ -283,7 +298,7 @@ export function ActivityDetail({ id }: { id: string }) {
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Verlauf {flyover ? "· Höhe · Herzfrequenz · Pace" : "· Höhenprofil"}
+              Verlauf {flyover ? `· Höhe · Herzfrequenz · ${m.rad ? "Tempo" : "Pace"}` : "· Höhenprofil"}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -295,6 +310,7 @@ export function ActivityDetail({ id }: { id: string }) {
                 videoDauerS={flyover.videoDauerS}
                 onScrub={flyover.seek}
                 heightPx={132}
+                tempoKmh={m.rad != null}
               />
             ) : (
               <ElevationChart streams={daten.streams!} />
@@ -342,6 +358,111 @@ export function ActivityDetail({ id }: { id: string }) {
                 ? `Zonengrenzen aus Garmin (${m.zonen.sport}) — identisch mit der Uhr.`
                 : "Karvonen-Schätzung — für identische Grenzen wie auf der Uhr die Zonen unter Einstellungen von Garmin holen."}
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Rennrad: radspezifische Kennzahlen, Anstiege, 5-km-Abschnitte */}
+      {m.rad && (
+        <Card>
+          <CardHeader className="pb-1">
+            <KartenTitel>Rad · Kennzahlen</KartenTitel>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              <Stat label="Ø gesamt" wert={`${kmh(m.rad.kmhGesamt)}`} />
+              <Stat label="Ø Bewegung" wert={`${kmh(m.rad.kmhBewegung)}`} hebe />
+              <Stat label="Max" wert={`${kmh(m.rad.kmhMax)}`} />
+              <Stat label="Bewegung" wert={m.rad.bewegungszeitS != null ? formatDauer(m.rad.bewegungszeitS) : "–"} />
+              <Stat label="Pausen" wert={m.rad.pausenS != null ? formatDauer(m.rad.pausenS) : "–"} />
+              <Stat label="Hm/km" wert={m.rad.hmProKm != null ? `${m.rad.hmProKm}` : "–"} />
+              {m.rad.leistung?.avgW != null && <Stat label="Ø Watt" wert={`${Math.round(m.rad.leistung.avgW)}`} />}
+              {m.rad.leistung?.normW != null && <Stat label="NP Watt" wert={`${Math.round(m.rad.leistung.normW)}`} hebe />}
+              {m.rad.leistung?.maxW != null && <Stat label="Max Watt" wert={`${Math.round(m.rad.leistung.maxW)}`} />}
+              {m.rad.kadenz?.avgRpm != null && <Stat label="Ø rpm" wert={`${Math.round(m.rad.kadenz.avgRpm)}`} />}
+              {m.rad.kadenz?.maxRpm != null && <Stat label="Max rpm" wert={`${Math.round(m.rad.kadenz.maxRpm)}`} />}
+              {m.rad.tss != null && <Stat label="TSS" wert={`${Math.round(m.rad.tss)}`} />}
+              {m.rad.intensityFactor != null && <Stat label="IF" wert={m.rad.intensityFactor.toFixed(2)} />}
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Geschwindigkeiten in km/h. Max über 10 s geglättet, Bewegung = Abschnitte ab 3 km/h.
+              {m.rad.leistung == null && " Keine Leistungsdaten (kein Leistungsmesser)."}
+              {m.rad.kadenz == null && " Keine Trittfrequenz (kein Kadenzsensor)."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {m.rad && m.rad.anstiege.length > 0 && (
+        <Card>
+          <CardHeader className="pb-1">
+            <KartenTitel>Anstiege · {m.rad.anstiege.length}</KartenTitel>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th className="py-1 font-normal">ab km</th>
+                  <th className="py-1 font-normal">Länge</th>
+                  <th className="py-1 text-right font-normal">Hm</th>
+                  <th className="py-1 text-right font-normal">Ø %</th>
+                  <th className="py-1 text-right font-normal">Zeit</th>
+                  <th className="py-1 text-right font-normal">VAM</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.rad.anstiege.map((x) => (
+                  <tr key={x.startKm} className="border-t border-border/60">
+                    <td className="stat-mono py-1">{x.startKm.toFixed(1)}</td>
+                    <td className="stat-mono py-1">{x.laengeKm.toFixed(1)} km</td>
+                    <td className="stat-mono py-1 text-right">+{x.hm}</td>
+                    <td className="stat-mono py-1 text-right">{x.steigungProzent.toFixed(1)}</td>
+                    <td className="stat-mono py-1 text-right text-muted-foreground">{formatDauer(x.dauerS)}</td>
+                    <td className="stat-mono py-1 text-right text-muted-foreground">{x.vam}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="pt-1 text-[10px] text-muted-foreground">
+              Automatisch erkannt: ab 500 m, 30 Hm und 3 % Steigung. VAM = Höhenmeter pro Stunde.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {m.rad && m.rad.abschnitte.length > 0 && (
+        <Card>
+          <CardHeader className="pb-1">
+            <KartenTitel>Abschnitte · 5 km</KartenTitel>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th className="py-1 font-normal">bis km</th>
+                  <th className="py-1 font-normal">km/h</th>
+                  <th className="py-1 text-right font-normal">Hm</th>
+                  <th className="py-1 text-right font-normal">Ø HR</th>
+                  <th className="w-1/3 py-1 pl-3 font-normal" />
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  const schnellste = Math.max(...m.rad.abschnitte.map((x) => x.kmh));
+                  return m.rad.abschnitte.map((x) => (
+                    <tr key={x.bisKm} className="border-t border-border/60">
+                      <td className="stat-mono py-1">{x.bisKm.toFixed(1)}</td>
+                      <td className="stat-mono py-1">{x.kmh.toFixed(1)}</td>
+                      <td className="stat-mono py-1 text-right text-muted-foreground">{x.hmAuf > 0 ? `+${x.hmAuf}` : "–"}</td>
+                      <td className="stat-mono py-1 text-right text-muted-foreground">{x.avgHr ?? "–"}</td>
+                      <td className="py-1 pl-3">
+                        <div className="h-2 rounded bg-primary/70" style={{ width: `${Math.max(8, (x.kmh / schnellste) * 100)}%` }} />
+                      </td>
+                    </tr>
+                  ));
+                })()}
+              </tbody>
+            </table>
           </CardContent>
         </Card>
       )}
