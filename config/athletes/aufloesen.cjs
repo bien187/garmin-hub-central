@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, damit next.config.ts und Node-Skripte dieselbe Auflösung nutzen */
 /**
  * Bestimmt die Athleten-ID für Build, Dev und Tests — deterministisch, nie
  * geraten. Reihenfolge:

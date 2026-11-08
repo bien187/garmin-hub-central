@@ -5,6 +5,7 @@ import { CountdownHero } from "@/components/dashboard/countdown-hero";
 import { ReadinessCard } from "@/components/dashboard/readiness-card";
 import { FitnessChart } from "@/components/dashboard/fitness-chart";
 import { EpWidget } from "@/components/dashboard/ep-widget";
+import { athlet } from "@/config/athlet";
 import { InsightCards } from "@/components/dashboard/insight-cards";
 import { PaceHrChart } from "@/components/dashboard/pace-hr-chart";
 import { KonsistenzKachel } from "@/components/dashboard/konsistenz-kachel";
@@ -93,7 +94,8 @@ export function DashboardAnsicht({
           </CardContent>
         </Card>
 
-        {/* EP-Prognose */}
+        {/* EP-Prognose (nur Ziele mit benoteter Prüfung) */}
+        {athlet.features.epModul && (
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -104,6 +106,7 @@ export function DashboardAnsicht({
             <EpWidget prognose={d.epPrognose} />
           </CardContent>
         </Card>
+        )}
 
         {/* Schlaf letzte Nacht — eigene Suspense-Grenze, blockiert das Dashboard nicht */}
         {schlafKachel}

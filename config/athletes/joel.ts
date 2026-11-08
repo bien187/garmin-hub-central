@@ -43,6 +43,20 @@ export default definiereAthlet({
     ausruestung: { gym: true, klimmzugstange: false, erhoehung: true, gewichtsweste: false, marschgewichtKg: 15 },
     prioritaeten: ["Rumpfkraft-Ausdauer (Globaltest 46 s)", "Cardio (Pendellauf 5:25)", "Kraft im Gym"],
     zielwerte: null,
+    // Rekrutierungs-Sporttest 31.03.2026 (aus garmin-hub-joel lib/benchmarks.ts)
+    rekrutierung: {
+      datum: "2026-03-31",
+      gewichtKg: 113,
+      gesamtpunkte: 53,
+      wertung: "Genügend",
+      disziplinen: [
+        { name: "Standweitsprung", resultat: "2.15 m", punkte: 11 },
+        { name: "Medizinballstoss", resultat: "6.4 m", punkte: 14 },
+        { name: "Globaltest Rumpfkraft", resultat: "46 s", punkte: 7 },
+        { name: "Koordinationstest", resultat: "44.5 s", punkte: 14 },
+        { name: "Pendellauf", resultat: "5:25 min", punkte: 7 },
+      ],
+    },
     ausgangswerte: null,
   },
   features: {

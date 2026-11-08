@@ -29,7 +29,13 @@ import { cn } from "@/lib/utils";
 import { taperRegelFuerTag } from "@/lib/engine/taper";
 import { istEpTag, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
 import { einheitDauerMin, uebungDauerS } from "@/lib/engine/dauer";
-import { ZEITFENSTER_OPTIONEN } from "@/lib/engine/verfuegbarkeit";
+import { GYM_TAGE, ZEITFENSTER_OPTIONEN } from "@/lib/engine/verfuegbarkeit";
+import { BODYWEIGHT, jeVariante } from "@/lib/engine/variante";
+import { athlet } from "@/config/athlet";
+
+/** Flexible Zeitfenster pro Tag (Bodyweight) statt „Training möglich/Keine Zeit" mit festen Gym-Tagen */
+const FLEXIBEL = athlet.training.trainingstage.flexibel;
+const MAX_MIN = athlet.training.maxEinheitMin ?? 45;
 import type { KraftUebung, WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 interface PlanEinheit {
@@ -112,6 +118,12 @@ const TYP_FARBEN: Record<string, string> = {
   ruhe: "border-l-muted",
   ep: "border-l-ep",
   rennrad: "border-l-chart-3",
+  // rs-gym (Joël)
+  marsch: "border-l-status-orange",
+  run_walk: "border-l-status-green",
+  alternativ: "border-l-chart-2",
+  kraft_gym: "border-l-primary",
+  kraft_core: "border-l-status-yellow",
 };
 
 /** Erledigt/Zurücksetzen für einen Plan-Eintrag (aufgeklappte Ansicht und EP-Sheet) */
@@ -166,6 +178,22 @@ export function WeekView() {
   }, [lade]);
 
   const anpassungen = anpassungenWeg ? [] : (daten?.anpassungen ?? []);
+
+  /** Gym-Varianten: Tag sperren/freigeben (feste Gym-Tage bleiben fix) */
+  async function verfuegbarkeit(datum: string, verfuegbar: boolean) {
+    if (!daten) return;
+    setLaedt(true);
+    try {
+      const sperren = verfuegbar ? daten.nichtVerfuegbar.filter(d => d !== datum) : [...daten.nichtVerfuegbar, datum];
+      const res = await fetch('/api/plan/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wochenstart:woche, nichtVerfuegbar:sperren})});
+      const result = await res.json();
+      if (!res.ok) throw new Error(fehlerText(result, 'Speichern fehlgeschlagen.'));
+      await lade();
+      toast({message:'Verfügbarkeit gespeichert und Plan angepasst.'});
+    } catch (e) {
+      toast({message:e instanceof Error ? e.message : 'Speichern fehlgeschlagen.', variant:'error'});
+    } finally { setLaedt(false); }
+  }
 
   /** Zeitfenster eines Tages setzen — der Plan verteilt die Woche neu */
   async function setzeZeitfenster(datum: string, minuten: number) {
@@ -348,7 +376,9 @@ export function WeekView() {
                   {(() => {
                     const gesperrt = WOCHENTAGE.filter((_, i) => daten.nichtVerfuegbar.includes(addTage(woche, i))).length;
                     return gesperrt === 0
-                      ? "Alle Tage flexibel (bis 45 Min) · zum Anpassen öffnen"
+                      ? FLEXIBEL
+                        ? `Alle Tage flexibel (bis ${MAX_MIN} Min) · zum Anpassen öffnen`
+                        : "Alle Tage verfügbar · zum Anpassen öffnen"
                       : `${gesperrt} ${gesperrt === 1 ? "Tag" : "Tage"} ohne Zeit · zum Anpassen öffnen`;
                   })()}
                 </span>
@@ -358,9 +388,13 @@ export function WeekView() {
           </button>
           {tageOffen && (
           <div id="trainingstage-liste" className="space-y-2 px-3 pb-3">
+          {FLEXIBEL ? (
           <p className="text-xs text-muted-foreground">
-            Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. 45 Min).
+            Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. {MAX_MIN} Min).
           </p>
+          ) : (
+          <p className="text-xs text-muted-foreground">Markiere, wann du trainieren kannst. Der Plan passt sich direkt an.</p>
+          )}
           {daten.rennrad && (
             <div className="rounded-lg bg-muted px-3 py-2">
               <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
@@ -391,6 +425,19 @@ export function WeekView() {
                 ? daten.rennrad.muster?.tage.find((t) => t.wochentag === i)
                 : undefined;
             const aktuell = daten.zeitfenster?.[datum] ?? (daten.nichtVerfuegbar.includes(datum) ? 0 : null);
+            if (!FLEXIBEL) {
+              const gym = GYM_TAGE.includes(i);
+              const frei = !daten.nichtVerfuegbar.includes(datum);
+              return <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span>{tag} · {formatDatum(datum)}</span>
+                {ep ? <span className="text-xs font-medium text-ep">EP · fix</span> :
+                  gym ? <span className="text-xs text-muted-foreground">Gymtag · fix</span> :
+                  <label className="flex min-h-11 items-center gap-2 text-xs">
+                    {frei ? 'Training möglich' : 'Keine Zeit'}
+                    <Switch aria-label={tag + ' ' + formatDatum(datum) + ': Training möglich'} checked={frei} disabled={demo || laedt || pushProgress != null || datum < heute} onCheckedChange={v => verfuegbarkeit(datum, v)} />
+                  </label>}
+              </div>;
+            }
             return <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
               <span className="shrink-0">
                 {tag} · {formatDatum(datum)}
@@ -608,12 +655,12 @@ export function WeekView() {
                             >
                               {e.titel}
                             </span>
-                            {dauerVon(e) != null && (
+                            {BODYWEIGHT && dauerVon(e) != null && (
                               <span className="stat-mono shrink-0 text-[10px] text-muted-foreground">
                                 {dauerVon(e)} Min
                               </span>
                             )}
-                            {e.erwarteterTrimp != null && e.erwarteterTrimp > 0 && !istEp && (
+                            {e.erwarteterTrimp != null && (!BODYWEIGHT || e.erwarteterTrimp > 0) && !istEp && (
                               <span className="stat-mono shrink-0 text-[10px] text-muted-foreground">
                                 ~{e.erwarteterTrimp} TRIMP
                               </span>
@@ -634,7 +681,7 @@ export function WeekView() {
                             <div className="space-y-2.5 border-t border-border/60 p-3 text-sm">
                               <p className="text-muted-foreground">{e.beschreibung}</p>
                               {/* Bodyweight: Übungen mit Sätzen, Wdh./Zeit und Pausen */}
-                              {e.struktur?.sport === "kraft" && (e.struktur.uebungen?.length ?? 0) > 0 && (
+                              {BODYWEIGHT && e.struktur?.sport === "kraft" && (e.struktur.uebungen?.length ?? 0) > 0 && (
                                 <ol className="space-y-1.5">
                                   {e.struktur.uebungen!.map((u, idx) => (
                                     <li key={idx} className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
@@ -797,7 +844,7 @@ export function WeekView() {
               {teile.uebersprungen.length > 0 && (
                 <p className="text-[13px] text-dim-foreground">
                   {teile.uebersprungen.length} Einheit(en) übersprungen (nicht für
-                  Garmin markiert).
+                  Garmin markiert{jeVariante(", z.B. Gym", "")}).
                 </p>
               )}
               {teile.bereits.length > 0 && (

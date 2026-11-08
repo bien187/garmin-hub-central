@@ -73,7 +73,7 @@ export interface Anpassung {
 }
 
 /** Einheiten, die echte Laufbelastung bedeuten */
-const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf"];
+const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf", "marsch"];
 
 export function istHarterLauf(typ: string): boolean {
   // Bodyweight: probe_ep ist ein Krafttest am Boden (kein Lauf); in den

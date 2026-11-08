@@ -77,6 +77,7 @@ export default definiereAthlet({
         beschreibung: "Oberkörper im Sekundentakt senken und heben (Metronom 60 bpm), maximal 150 s. Ziel: 150 s (Note 5.0).",
       },
     },
+    rekrutierung: null,
     ausgangswerte: {
       klimmzuegeMin: 15,
       liegestuetzeVon: 30,

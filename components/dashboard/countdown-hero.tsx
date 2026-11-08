@@ -1,4 +1,5 @@
 "use client";
+import { athlet } from "@/config/athlet";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -63,7 +64,7 @@ export function CountdownHero({
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
-          Eignungsprüfung Grenadier
+          {athlet.ziel.titel}
         </div>
         {titelZusatz && (
           <span data-easter-egg className="text-[10px] font-medium text-primary/80">
@@ -72,7 +73,7 @@ export function CountdownHero({
         )}
       </div>
       {vorbei ? (
-        <div className="stat-display text-[34px] leading-none">EP absolviert</div>
+        <div className="stat-display text-[34px] leading-none">{athlet.ziel.art === "rs" ? "Eingerückt" : "EP absolviert"}</div>
       ) : epTag ? (
         <div className="stat-display text-[34px] leading-none">EP – Tag {epTag}</div>
       ) : (

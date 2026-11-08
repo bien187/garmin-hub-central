@@ -584,7 +584,7 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
     );
 
   // Gym-Varianten: die Probe-EP enthält den Lastlauf und wird gegen einen Lauf gematcht
-  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", ...(BODYWEIGHT ? [] : ["probe_ep"])];
+  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", ...(BODYWEIGHT ? [] : ["probe_ep"]), "run_walk", "marsch"];
 
   for (const p of offene) {
     // EP-Tage werden nicht automatisch abgehakt oder als verpasst markiert

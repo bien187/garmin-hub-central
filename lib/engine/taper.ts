@@ -72,6 +72,9 @@ export const LAUF_TYPEN: readonly string[] = [
   "lastlauf",
   // Gym-Varianten: die Probe-EP enthält den 5-km-Lastlauf und zählt als Lauf
   ...(BODYWEIGHT ? [] : ["probe_ep"]),
+  // rs-gym (Joël): Run-Walk und Rucksackmarsch sind Läufe
+  "run_walk",
+  "marsch",
 ];
 
 export function istLaufTyp(typ: string): boolean {
@@ -97,6 +100,8 @@ const WOCHE_1: PlanTyp[] = [
  * Nach dem 22.11. → Regel ohne erlaubte Einheiten (kein Plan nach der EP).
  */
 export function taperRegelFuerTag(datum: string): TaperRegel | null {
+  // Ziele ohne benotete Prüfung (RS) haben keinen Taper
+  if (!athlet.features.epModul) return null;
   if (datum < TAPER_START) return null;
 
   const regel = (r: Omit<TaperRegel, "datum">): TaperRegel => ({ datum, ...r });

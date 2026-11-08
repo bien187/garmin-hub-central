@@ -8,12 +8,15 @@
  * (`vercel env pull` liefert „Sensitive"-Variablen wie die Neon-URLs leer.)
  *
  * Mehrfach ausführbar: 0000 wird übersprungen, wenn die Tabellen schon
- * existieren; 0001 und 0002 sind idempotent. Gibt keine Zugangsdaten aus.
+ * existieren — dann ergänzt angleichen.sql fehlende Tabellen/Spalten (z. B.
+ * Joëls älteres Schema). Alle übrigen Dateien sind idempotent. Reihenfolge:
+ * scripts/db/migrationsplan.mjs. Gibt keine Zugangsdaten aus.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
+import { migrationsplan } from "./migrationsplan.mjs";
 
 const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -59,10 +62,9 @@ async function fuehreAus(datei) {
 }
 
 try {
-  if (await existiert("activities")) console.log("• 0000_init.sql übersprungen (Tabellen existieren bereits)");
-  else await fuehreAus("0000_init.sql");
-  await fuehreAus("0001_whole_wasp.sql");
-  await fuehreAus("0002_schlaf.sql");
+  const bestehend = await existiert("activities");
+  if (bestehend) console.log("• bestehende Datenbank: 0000_init.sql übersprungen, angleichen.sql ergänzt Fehlendes");
+  for (const datei of migrationsplan(bestehend)) await fuehreAus(datei);
   const [{ n }] = await sql`select count(*)::int as n from information_schema.tables where table_schema = 'public'`;
   console.log(`Fertig: ${n} Tabellen in der Datenbank.`);
 } catch (e) {

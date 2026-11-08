@@ -10,6 +10,9 @@ import { useToast } from "@/components/ui/toast";
 import { ConfirmSheet } from "@/components/ui/sheet-confirm";
 import { formatDauer, formatPace, heuteIso, isoDatum, jetztMs, montagVon } from "@/lib/format";
 import { istRadTyp } from "@/lib/engine/rad-analyse";
+import { feature } from "@/config/athlet";
+
+const RAD_ANALYSE = feature("radAnalyse");
 import { cn } from "@/lib/utils";
 
 interface ListenAktivitaet {
@@ -342,7 +345,7 @@ export function ActivityList() {
                     kurzDatum(d),
                     formatDauer(a.dauerS),
                     a.avgPace != null
-                      ? istRadTyp(a.typ)
+                      ? RAD_ANALYSE && istRadTyp(a.typ)
                         ? `${(3600 / a.avgPace).toFixed(1)} km/h`
                         : formatPace(a.avgPace)
                       : null,

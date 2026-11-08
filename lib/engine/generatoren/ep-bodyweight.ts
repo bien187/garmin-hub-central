@@ -151,8 +151,14 @@ export type PlanTyp =
   | "ruhe"
   /** fixer EP-Tag, nie an Garmin, nie vom Generator überschrieben */
   | "ep"
-  /** Rennradfahrt an Jeres üblichen Tagen (ersetzt eine lockere Laufeinheit) */
-  | "rennrad";
+  /** Rennradfahrt an üblichen Tagen (ersetzt eine lockere Laufeinheit) — ep-bodyweight */
+  | "rennrad"
+  /* rs-gym (Joël): Run-Walk, Rucksackmarsch, gelenkschonende Alternative, Gym, Rumpf zuhause */
+  | "run_walk"
+  | "marsch"
+  | "alternativ"
+  | "kraft_gym"
+  | "kraft_core";
 
 export interface PlanEinheit {
   datum: string;

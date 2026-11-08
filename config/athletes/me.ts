@@ -116,6 +116,7 @@ export default definiereAthlet({
       rumpf_seitlich: { von: 95, bis: 110, beschreibung: "Im Sekundentakt (Metronom 60 bpm), maximal 120 s. Ziel: 95–110 s." },
       rumpf_dorsal: { von: 120, bis: 135, beschreibung: "Im Sekundentakt (Metronom 60 bpm), maximal 150 s. Ziel: 120–135 s." },
     },
+    rekrutierung: null,
     ausgangswerte: null,
   },
   features: {

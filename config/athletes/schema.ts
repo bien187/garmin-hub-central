@@ -108,6 +108,16 @@ const trainingSchema = z.object({
   zielwerte: z
     .record(z.enum(DISZIPLIN_IDS), z.object({ von: z.number(), bis: z.number(), beschreibung: z.string().min(1) }))
     .nullable(),
+  /** Ausgangslage aus dem Rekrutierungs-Sporttest (Referenz, kein Ziel) — RS-Werte-Tab */
+  rekrutierung: z
+    .object({
+      datum: isoDatum,
+      gewichtKg: z.number().min(30).max(250),
+      gesamtpunkte: z.number().int().min(0),
+      wertung: z.string().min(1),
+      disziplinen: z.array(z.object({ name: z.string().min(1), resultat: z.string().min(1), punkte: z.number().int() })).min(1),
+    })
+    .nullable(),
   /** Selbst angegebene Ausgangswerte (keine Messungen) */
   ausgangswerte: z
     .object({
@@ -229,6 +239,8 @@ export const athletenSchema = z
       fehler(["training", "phasen"], "abgeleitet: phasen muss null sein");
     }
     if (a.ziel.art === "ep" && !a.training.zielwerte) fehler(["training", "zielwerte"], "EP braucht Zielwerte");
+    if (a.features.rsMesswerte && !a.training.rekrutierung)
+      fehler(["training", "rekrutierung"], "RS-Werte-Tab braucht die Rekrutierungs-Ausgangslage");
   });
 
 function folgtDirekt(bis: string, von: string): boolean {

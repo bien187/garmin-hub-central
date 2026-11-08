@@ -24,6 +24,7 @@ import { rumpfZielzeit } from "@/lib/engine/plan";
 import { EP_DISZIPLINEN } from "@/lib/ep/disziplinen";
 import { restwochen } from "@/lib/ep/phasen";
 import { MUSKEL_NAME } from "@/lib/engine/muscle";
+import { BODYWEIGHT, MAX_EINHEIT } from "@/lib/engine/variante";
 
 export const maxDuration = 30;
 
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest) {
   const nichtAuth = await requireSession();
   if (nichtAuth) return nichtAuth;
   const wunsch = (await req.json().catch(() => null)) as AdhocWunsch | null;
-  if (wunsch?.sport === "bodyweight") return bodyweight(wunsch);
+  // Bodyweight-Modus nur im Bodyweight-Generator (Jere)
+  if (BODYWEIGHT && wunsch?.sport === "bodyweight") return bodyweight(wunsch);
   if (!wunsch || (!wunsch.distanzM && !wunsch.dauerMin)) {
     return NextResponse.json(
       { error: "distanzM oder dauerMin erforderlich" },
@@ -69,11 +71,11 @@ export async function POST(req: NextRequest) {
       : wunsch.anstrengung === "mittel"
         ? paces?.steady ?? 340
         : paces?.schwelle ?? 315;
-  // Jere: keine Einheit über 45 Min — längere Wünsche werden gekürzt
+  // Mit Obergrenze (config: training.maxEinheitMin): längere Wünsche werden gekürzt
   const gewuenschtMin =
     wunsch.dauerMin ?? Math.round(((wunsch.distanzM ?? 0) / 1000) * (basisPace / 60));
-  const gekappt = gewuenschtMin > MAX_EINHEIT_MIN;
-  const dauerMin = Math.min(MAX_EINHEIT_MIN, Math.max(15, gewuenschtMin));
+  const gekappt = MAX_EINHEIT != null && gewuenschtMin > MAX_EINHEIT_MIN;
+  const dauerMin = MAX_EINHEIT != null ? Math.min(MAX_EINHEIT_MIN, Math.max(15, gewuenschtMin)) : gewuenschtMin;
   if (gekappt && wunsch.distanzM) {
     // Distanz so kürzen, dass sie mit Ein-/Auslaufen in 45 Min passt
     wunsch.distanzM = Math.round(((MAX_EINHEIT_MIN - 15) * 60 * 1000) / basisPace / 100) * 100;
@@ -141,8 +143,8 @@ export async function POST(req: NextRequest) {
     wunsch.mitHm ? " + Hm" : ""
   } ${dauerMin} Min`;
   const roh: WorkoutStruktur = { name, sport: "laufen", schritte };
-  const struktur = kuerzeLauf(roh, MAX_EINHEIT_MIN, basisPace);
-  struktur.dauerMin = einheitDauerMin(struktur, basisPace) ?? dauerMin;
+  const struktur = MAX_EINHEIT != null ? kuerzeLauf(roh, MAX_EINHEIT_MIN, basisPace) : roh;
+  if (BODYWEIGHT) struktur.dauerMin = einheitDauerMin(struktur, basisPace) ?? dauerMin;
 
   /* Erwarteter TRIMP + TSB-Auswirkung morgen */
   const erwarteterTrimp = Math.round(

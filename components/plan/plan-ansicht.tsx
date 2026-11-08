@@ -5,12 +5,21 @@ import { BenchmarkForm } from "@/components/plan/benchmark-form";
 import { ProbeEp } from "@/components/plan/probe-ep";
 import { BenchmarkListe } from "@/components/plan/benchmark-liste";
 import { Leistungsanalyse } from "@/components/plan/leistungsanalyse";
+import { RsMesswerte } from "@/components/plan/rs-messwerte";
+import { feature } from "@/config/athlet";
 
-export const PLAN_TABS = ["woche", "generator", "benchmarks", "probe"] as const;
+/** Alle Tabs; welche eine Instanz zeigt, bestimmt die Athletenkonfiguration */
+export const PLAN_TABS = ["woche", "generator", "benchmarks", "probe", "werte"] as const;
 
-/** Tab-Wert aus `?tab=` prüfen (unbekannt → Woche) */
+const EP = feature("epModul");
+const WERTE = feature("rsMesswerte");
+const AKTIVE_TABS: readonly string[] = PLAN_TABS.filter(
+  (t) => (t !== "benchmarks" && t !== "probe") || EP
+).filter((t) => t !== "werte" || WERTE);
+
+/** Tab-Wert aus `?tab=` prüfen (unbekannt oder für diesen Athleten aus → Woche) */
 export function planStartTab(tab: string | undefined): string {
-  return PLAN_TABS.includes(tab as (typeof PLAN_TABS)[number]) ? (tab as string) : "woche";
+  return tab && AKTIVE_TABS.includes(tab) ? tab : "woche";
 }
 
 /** Plan-Seite (Woche, Generator, Benchmarks, Probe-EP) — regulär und in der Demo */
@@ -25,12 +34,21 @@ export function PlanAnsicht({ start }: { start: string }) {
           <TabsTrigger value="generator" className="min-h-10 flex-1">
             Generator
           </TabsTrigger>
-          <TabsTrigger value="benchmarks" className="min-h-10 flex-1">
-            Benchmarks
-          </TabsTrigger>
-          <TabsTrigger value="probe" className="min-h-10 flex-1">
-            Probe-EP
-          </TabsTrigger>
+          {EP && (
+            <TabsTrigger value="benchmarks" className="min-h-10 flex-1">
+              Benchmarks
+            </TabsTrigger>
+          )}
+          {EP && (
+            <TabsTrigger value="probe" className="min-h-10 flex-1">
+              Probe-EP
+            </TabsTrigger>
+          )}
+          {WERTE && (
+            <TabsTrigger value="werte" className="min-h-10 flex-1">
+              Werte
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="woche" className="mt-4">
           <WeekView />
@@ -38,14 +56,23 @@ export function PlanAnsicht({ start }: { start: string }) {
         <TabsContent value="generator" className="mt-4">
           <WorkoutGenerator />
         </TabsContent>
-        <TabsContent value="benchmarks" className="mt-4 space-y-6">
-          <Leistungsanalyse />
-          <BenchmarkForm />
-          <BenchmarkListe />
-        </TabsContent>
-        <TabsContent value="probe" className="mt-4">
-          <ProbeEp />
-        </TabsContent>
+        {EP && (
+          <TabsContent value="benchmarks" className="mt-4 space-y-6">
+            {feature("leistungsanalyse") && <Leistungsanalyse />}
+            <BenchmarkForm />
+            <BenchmarkListe />
+          </TabsContent>
+        )}
+        {EP && (
+          <TabsContent value="probe" className="mt-4">
+            <ProbeEp />
+          </TabsContent>
+        )}
+        {WERTE && (
+          <TabsContent value="werte" className="mt-4">
+            <RsMesswerte />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

@@ -1,4 +1,4 @@
-import { BODYWEIGHT } from "@/lib/engine/variante";
+import { BODYWEIGHT, GENERATOR } from "@/lib/engine/variante";
 
 /**
  * Standard, ob eine Einheit an Garmin geht — explizit über den Typ, NICHT
@@ -11,9 +11,12 @@ import { BODYWEIGHT } from "@/lib/engine/variante";
  * die Uhr (auch serverseitig in Push-/PATCH-Route abgesichert).
  */
 export function standardSyncToGarmin(typ: string): boolean {
-  const aus = BODYWEIGHT
-    ? ["klimmzuege", "gtg", "ruhe", "probe_ep", "ep"]
-    : ["kraft", "klimmzuege", "gtg", "ruhe", "probe_ep", "liegestuetze", "ep"];
+  const aus =
+    GENERATOR === "rs-gym"
+      ? ["kraft_gym", "kraft_core", "ruhe", "alternativ", "ep"] // Joël: Original-Regel
+      : BODYWEIGHT
+        ? ["klimmzuege", "gtg", "ruhe", "probe_ep", "ep"]
+        : ["kraft", "klimmzuege", "gtg", "ruhe", "probe_ep", "liegestuetze", "ep"];
   return !aus.includes(typ);
 }
 

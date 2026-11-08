@@ -1,6 +1,7 @@
 import { addTage, montagVon, tageDiff } from "@/lib/format";
 import { EP_DATUM, EP_TAG_2, LETZTE_BEINEINHEIT, LETZTE_INTENSITAET, PLAN_START, TAPER_START } from "./konstanten";
 import { athlet } from "@/config/athlet";
+import { phasenVorgabe } from "@/lib/engine/generatoren/rs-gym";
 
 export interface Phase {
   nr: 1 | 2 | 3 | 4;
@@ -63,10 +64,32 @@ export function phasenGrenzen(
  */
 export function berechnePhasen(niveau: Leistungsniveau = NIVEAU_STANDARD): Phase[] {
   const fest = athlet.training.phasen;
+  if (athlet.ziel.art === "rs") return rsPhasen();
   if (athlet.training.phasenModell === "fest" && fest) {
     return fest.map((p) => ({ ...p, fokus: [...p.fokus] }));
   }
   return abgeleitetePhasen(niveau);
+}
+
+/**
+ * RS-Phasen (Joël): aus den Restwochen bis zur Einrückung abgeleitet —
+ * Basis (> 19 Wochen), Aufbau (10–19), Militärspezifisch (3–9),
+ * Einrücken (≤ 2). Grenzen und Fokus aus `phasenVorgabe` (rs-gym),
+ * restwochen = ⌈Tage/7⌉ → Wechsel nach 133, 63 und 14 Tagen vor dem Termin.
+ */
+function rsPhasen(): Phase[] {
+  const d = EP_DATUM;
+  const grenzen: [1 | 2 | 3 | 4, string, string][] = [
+    [1, PLAN_START, addTage(d, -134)],
+    [2, addTage(d, -133), addTage(d, -64)],
+    [3, addTage(d, -63), addTage(d, -15)],
+    [4, addTage(d, -14), d],
+  ];
+  const restw = { 1: 20, 2: 10, 3: 3, 4: 2 } as const;
+  return grenzen.map(([nr, von, bis]) => {
+    const v = phasenVorgabe(restw[nr]);
+    return { nr, name: v.name, von, bis, fokus: [v.fokus] };
+  });
 }
 
 function abgeleitetePhasen(niveau: Leistungsniveau): Phase[] {
@@ -162,7 +185,8 @@ export interface Countdown {
 
 /** Countdown bis Tag 1 der EP; an beiden EP-Tagen 0, „vorbei" erst nach Tag 2 */
 export function epCountdown(heute: string): Countdown {
-  const epTag = heute === EP_DATUM ? 1 : heute === EP_TAG_2 ? 2 : null;
+  // RS-Ziel: kein Prüfungstag (Countdown bis zur Einrückung)
+  const epTag = !athlet.features.epModul ? null : heute === EP_DATUM ? 1 : heute === EP_TAG_2 ? 2 : null;
   if (tageDiff(heute, EP_TAG_2) < 0) return { wochen: 0, tage: 0, gesamtTage: 0, vorbei: true, epTag: null };
   const diff = Math.max(0, tageDiff(heute, EP_DATUM));
   return {

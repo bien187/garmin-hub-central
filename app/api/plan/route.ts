@@ -6,6 +6,7 @@ import { aktuellePhase } from "@/lib/ep/phasen";
 import { ladeAnpassungen, ladeRennrad, ladeZeitfenster } from "@/lib/server/plan-service";
 import { ladeProfil } from "@/lib/profile";
 import { MIN_SLOT_MIN } from "@/lib/engine/plan";
+import { feature } from "@/config/athlet";
 
 /** GET /api/plan?woche=2026-07-20 — Einheiten + Hinweise der Woche */
 export async function GET(req: NextRequest) {
@@ -41,7 +42,8 @@ export async function GET(req: NextRequest) {
     hinweise: (hinweisRows[0]?.value as string[] | undefined) ?? [],
     anpassungen: await ladeAnpassungen(montag),
     zeitfenster,
-    rennrad: await ladeRennrad().catch(() => null),
+    // Rennrad-Schalter nur für Athleten mit features.rennrad
+    rennrad: feature("rennrad") ? await ladeRennrad().catch(() => null) : null,
     // abgeleitet für ältere Clients/Demo: Tage mit zu wenig Zeit
     nichtVerfuegbar: Object.entries(zeitfenster)
       .filter(([, min]) => min < MIN_SLOT_MIN)

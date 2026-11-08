@@ -2,6 +2,7 @@
 
 
 import { fehlerText } from "@/lib/fehler";
+import { athlet } from "@/config/athlet";
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,7 @@ export function ProfileForm() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Feld
             label="HFmax (bpm)"
-            hinweis="Schätzung — Zonen kommen von Garmin"
+            hinweis={athlet.profil.platzhalter ? "Schätzung — Zonen kommen von Garmin" : "Schätzung — Max-Puls-Test folgt"}
             wert={form.hfMax}
             onChange={(v) => setForm({ ...form, hfMax: v })}
           />

@@ -22,6 +22,13 @@
       "when": 1793835997713,
       "tag": "0002_schlaf",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794158084316,
+      "tag": "0003_rs_messwerte",
+      "breakpoints": true
     }
   ]
 }

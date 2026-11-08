@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm db:migrate && pnpm build",
+  "buildCommand": "node scripts/athlet/pruefe.ts --deploy && pnpm build",
   "crons": [
     {
       "path": "/api/cron/daily",

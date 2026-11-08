@@ -2,6 +2,7 @@
 
 
 import { fehlerText } from "@/lib/fehler";
+import { BODYWEIGHT, MAX_EINHEIT } from "@/lib/engine/variante";
 import { useState } from "react";
 import { Sparkles, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ export function WorkoutGenerator() {
   const [sport, setSport] = useState<"laufen" | "bodyweight">("laufen");
   const [fokus, setFokus] = useState<(typeof FOKUS)[number]["wert"]>("liegestuetze");
   const [modus, setModus] = useState<"distanz" | "dauer">("distanz");
-  const [distanzKm, setDistanzKm] = useState("6");
+  const [distanzKm, setDistanzKm] = useState(MAX_EINHEIT != null ? "6" : "8");
   const [dauerMin, setDauerMin] = useState("45");
   const [anstrengung, setAnstrengung] = useState<"locker" | "mittel" | "hart">("locker");
   const [mitHm, setMitHm] = useState(false);
@@ -79,7 +80,7 @@ export function WorkoutGenerator() {
 
   return (
     <div className="space-y-4">
-      <div className="flex rounded-lg bg-muted p-0.5">
+      {BODYWEIGHT && <div className="flex rounded-lg bg-muted p-0.5">
         {(["laufen", "bodyweight"] as const).map((s) => (
           <button
             key={s}
@@ -96,7 +97,7 @@ export function WorkoutGenerator() {
             {s === "laufen" ? "Laufen" : "Bodyweight"}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="grid gap-3 sm:grid-cols-2">
         {sport === "bodyweight" ? (
           <div>
@@ -120,11 +121,11 @@ export function WorkoutGenerator() {
                 type="number"
                 inputMode="numeric"
                 min={20}
-                max={45}
+                max={MAX_EINHEIT ?? 45}
                 value={dauerMin}
                 onChange={(e) => setDauerMin(e.target.value)}
               />
-              <span className="shrink-0 text-sm text-muted-foreground">Min (max. 45)</span>
+              <span className="shrink-0 text-sm text-muted-foreground">Min (max. {MAX_EINHEIT ?? 45})</span>
             </div>
           </div>
         ) : (
@@ -164,7 +165,9 @@ export function WorkoutGenerator() {
               <span className="text-sm text-muted-foreground">Min</span>
             </div>
           )}
-          <p className="mt-1 text-[10px] text-muted-foreground">Max. 45 Min inkl. Ein- und Auslaufen.</p>
+          {MAX_EINHEIT != null && (
+            <p className="mt-1 text-[10px] text-muted-foreground">Max. {MAX_EINHEIT} Min inkl. Ein- und Auslaufen.</p>
+          )}
         </div>
         )}
         <div>

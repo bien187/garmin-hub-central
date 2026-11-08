@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
+    "build": "node scripts/athlet/pruefe.ts && next build --turbopack",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -12,7 +12,9 @@
     "db:generate": "drizzle-kit generate",
     "demo:daten": "vitest run --config scripts/demo/vitest.config.ts",
     "db:push": "drizzle-kit push",
-    "db:migrate": "node scripts/db/migrate.mjs"
+    "db:migrate": "node scripts/db/migrate.mjs",
+    "athlet:pruefen": "node scripts/athlet/pruefe.ts",
+    "test:isolation": "node scripts/athlet/bundle-isolation.mjs"
   },
   "dependencies": {
     "@turf/along": "^7.3.5",

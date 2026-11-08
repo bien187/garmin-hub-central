@@ -33,7 +33,7 @@ export function normalisiereZeitfenster(roh: Record<string, unknown>, montag: st
   return aus;
 }
 const lauf = (e: PlanEinheit) => istLaufTyp(e.typ);
-const hart = (e: PlanEinheit) => lauf(e) && e.typ !== 'lauf_z2';
+const hart = (e: PlanEinheit) => lauf(e) && e.typ !== 'lauf_z2' && e.typ !== 'run_walk';
 
 /**
  * Verteilt flexible Einheiten ohne zusätzliche Läufe oder höhere Belastung.

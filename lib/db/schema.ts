@@ -156,6 +156,19 @@ export const epBenchmarks = pgTable("ep_benchmarks", {
   notiz: text("notiz"),
 });
 
+/**
+ * RS-Werte-Tab (Joël): manuelle Messwerte (Plank, Liegestütze, Globaltest,
+ * Gewicht, Befinden). Tabellenname „benchmarks" aus garmin-hub-joel, damit
+ * seine bestehenden Werte erhalten bleiben. Für andere Athleten leer.
+ */
+export const rsMesswerte = pgTable("benchmarks", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(),
+  wert: doublePrecision("wert").notNull(),
+  notiz: text("notiz"),
+});
+
 /** Verschlüsselte garth-Token */
 export const garminTokens = pgTable("garmin_tokens", {
   id: text("id").primaryKey().default("default"),
