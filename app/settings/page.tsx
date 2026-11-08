@@ -1,5 +1,6 @@
 import { GarminCard } from "@/components/settings/garmin-card";
 import { ProfileForm } from "@/components/settings/profile-form";
+import { AusruestungForm } from "@/components/settings/ausruestung-form";
 import { LogoutButton } from "@/components/settings/logout-button";
 
 export const metadata = { title: "Einstellungen" };
@@ -15,6 +16,7 @@ export default function SettingsPage() {
       </div>
       <GarminCard />
       <ProfileForm />
+      <AusruestungForm />
       <p className="text-xs text-muted-foreground">
         Garmin Hub nutzt die inoffizielle Garmin-Connect-API — Nutzung auf
         eigenes Risiko, nur für den persönlichen Account. Details im README.

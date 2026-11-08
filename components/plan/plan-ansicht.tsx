@@ -4,6 +4,7 @@ import { WorkoutGenerator } from "@/components/plan/workout-generator";
 import { BenchmarkForm } from "@/components/plan/benchmark-form";
 import { ProbeEp } from "@/components/plan/probe-ep";
 import { BenchmarkListe } from "@/components/plan/benchmark-liste";
+import { Leistungsanalyse } from "@/components/plan/leistungsanalyse";
 
 export const PLAN_TABS = ["woche", "generator", "benchmarks", "probe"] as const;
 
@@ -38,6 +39,7 @@ export function PlanAnsicht({ start }: { start: string }) {
           <WorkoutGenerator />
         </TabsContent>
         <TabsContent value="benchmarks" className="mt-4 space-y-6">
+          <Leistungsanalyse />
           <BenchmarkForm />
           <BenchmarkListe />
         </TabsContent>

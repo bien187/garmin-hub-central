@@ -150,7 +150,7 @@ const PAARE: {
     xLabel: "Hm/Tag",
     yLabel: "Waden-Erschöpfung %",
     deutung: () =>
-      "Höhenmeter schlagen direkt auf die Waden durch — relevant für deine Krampf-Historie ab ~1000 Hm.",
+      "Höhenmeter schlagen direkt auf die Waden durch — bei viel Hm die nächste Laufeinheit lockerer halten.",
   },
   {
     id: "ruhepuls_ctl",

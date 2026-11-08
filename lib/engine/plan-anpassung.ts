@@ -15,13 +15,14 @@
  *  - Höchstens eine Anpassung pro Einheit, und einmal angepasste Einheiten
  *    bleiben unangetastet — sonst degradiert jeder Sync die Woche weiter.
  *  - EP-Einträge (typ „ep") werden nie angefasst.
- *  - Im Taper (ab 05.11.) bleibt jeder Ersatz innerhalb der Tagesregel:
+ *  - Im Taper (ab TAPER_START) bleibt jeder Ersatz innerhalb der Tagesregel:
  *    ein lockerer Lauf höchstens so lang wie erlaubt, sonst Ruhetag.
  */
 
 import { MuskelId } from "./muscle";
 import { addTage } from "@/lib/format";
 import { istLaufTyp, minutenAusTitel, taperRegelFuerTag } from "./taper";
+import { MAX_EINHEIT_MIN } from "./dauer";
 
 export interface AnpassungsEinheit {
   id: string;
@@ -75,13 +76,14 @@ export interface Anpassung {
 const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf"];
 
 export function istHarterLauf(typ: string): boolean {
-  return HARTE_LAEUFE.includes(typ) || typ === "probe_ep";
+  // probe_ep ist in der Jere-Edition ein Krafttest am Boden, kein Lauf
+  return HARTE_LAEUFE.includes(typ);
 }
 
-/** Minuten aus dem Titel („Z2-Lauf 50 Min"), auf 20–90 geklemmt — für den Ersatztitel */
+/** Minuten aus dem Titel („Z2-Lauf 40 Min"), auf 20–45 geklemmt — Ersatz bleibt ≤ 45 Min */
 function ersatzMinuten(titel: string, standard: number): number {
   const wert = minutenAusTitel(titel);
-  return wert != null ? Math.min(90, Math.max(20, wert)) : standard;
+  return wert != null ? Math.min(MAX_EINHEIT_MIN, Math.max(20, wert)) : standard;
 }
 
 export function berechneAnpassungen(inp: AnpassungsInput): Anpassung[] {

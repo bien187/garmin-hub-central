@@ -28,3 +28,13 @@ export function mitBasis(basis: string, href: string): string {
   if (href.startsWith("/?") || href.startsWith("/#")) return basis + href.slice(1);
   return basis + href;
 }
+
+/**
+ * Ist die öffentliche Demo eingeschaltet? Jere-Edition: standardmässig AUS
+ * (private Instanz, kein öffentlicher Pfad). Mit `DEMO_AKTIV=1` lässt sie sich
+ * wie im Original betreiben. Der Snapshot unter public/demo/daten/ stammt
+ * unverändert aus dem Original (fiktive Person, alter Zeitraum).
+ */
+export function demoAktiv(env: Record<string, string | undefined> = process.env): boolean {
+  return env.DEMO_AKTIV === "1";
+}

@@ -25,9 +25,13 @@ import {
 } from "@/lib/engine/muscle";
 import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
 import { bereiteSchlafAuf } from "./sleep-service";
+import { einheitDauerS } from "@/lib/engine/dauer";
+import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
+import { istRennrad } from "@/lib/engine/rennrad";
+import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
-const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment"];
+const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", "hiit"];
 
 export function istLauf(typ: string): boolean {
   return LAUF_TYPEN.includes(typ) || typ.includes("running");
@@ -256,6 +260,21 @@ export async function recomputeAll(): Promise<void> {
   // Erst nach dem Upsert: scheitert er, wird beim nächsten Lauf erneut voll gerechnet
   await speichereRefHr(refHr);
 
+  /* ---- Geplante Einheiten zuordnen (vor dem Muskelmodell: zugeordnete
+         Bodyweight-Einheiten liefern die Übungen für die Body-Map) ---- */
+  await matcheGeplanteEinheiten();
+  const bodyweightProAktivitaet = new Map<number, WorkoutStruktur>();
+  const zugeordnet = await db
+    .select({ aktivitaet: tables.plannedWorkouts.matchedActivityId, struktur: tables.plannedWorkouts.struktur })
+    .from(tables.plannedWorkouts)
+    .where(gte(tables.plannedWorkouts.datum, addTage(heute, -60)));
+  for (const z of zugeordnet) {
+    const st = z.struktur as WorkoutStruktur | null;
+    if (z.aktivitaet != null && st?.sport === "kraft" && st.uebungen?.some((u) => u.uebungId)) {
+      bodyweightProAktivitaet.set(z.aktivitaet, st);
+    }
+  }
+
   /* ---- Muskel-Erschöpfung: Ereignisse + Materialisierung 60 Tage ---- */
   const ereignisse: LastEreignis[] = [];
   for (const a of alleAktivitaeten) {
@@ -281,6 +300,12 @@ export async function recomputeAll(): Promise<void> {
             })),
             profil.gewichtKg
           ),
+        });
+      } else if (bodyweightProAktivitaet.has(a.id)) {
+        // Jere: Bodyweight-Einheit aus dem Plan liefert die Übungen
+        ereignisse.push({
+          zeitpunktMs,
+          lasten: lastenAusBodyweight(bodyweightProAktivitaet.get(a.id)),
         });
       } else {
         // Kraft ohne Satzdaten und ohne Template: Ganzkörper-Fallback aus TRIMP
@@ -334,8 +359,7 @@ export async function recomputeAll(): Promise<void> {
   /* ---- Lauf-Modell: Best Efforts der letzten 6 Wochen ---- */
   await berechneLaufModell(alleAktivitaeten);
 
-  /* ---- Geplante Einheiten mit Aktivitäten matchen ---- */
-  await matcheGeplanteEinheiten();
+  /* ---- Geplante Einheiten: Matching lief bereits vor dem Muskelmodell ---- */
 }
 
 const REF_HR_KEY = "pace_ref_hr";
@@ -557,14 +581,17 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       )
     );
 
-  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", "probe_ep"];
+  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf"];
 
   for (const p of offene) {
     // EP-Tage werden nicht automatisch abgehakt oder als verpasst markiert
     if (p.typ === "ruhe" || p.typ === "gtg" || p.typ === "ep") continue;
     const kandidaten = aktivitaeten.filter((a) => {
       if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
-      const brauchtLauf = laufPlanTypen.includes(p.typ);
+      // Probe-EP Teil 1 und alle Bodyweight-Einheiten sind Kraft (Struktur entscheidet)
+      const sport = (p.struktur as { sport?: string } | null)?.sport;
+      if (sport === "rad") return istRennrad(a.typ);
+      const brauchtLauf = sport ? sport === "laufen" : laufPlanTypen.includes(p.typ);
       return brauchtLauf ? istLauf(a.typ) : istKraft(a.typ);
     });
     if (kandidaten.length === 0) {
@@ -578,7 +605,11 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       continue;
     }
     // Dauer-Toleranz, wenn erwartete Dauer bekannt
-    const erwartetS = erwarteteDauerS(p.struktur as Record<string, unknown> | null);
+    // Rennrad: Dauer schwankt naturgemäss stark — Datum + Sportart reichen
+    const erwartetS =
+      (p.struktur as { sport?: string } | null)?.sport === "rad"
+        ? null
+        : erwarteteDauerS(p.struktur as Record<string, unknown> | null);
     let bester = kandidaten[0];
     if (erwartetS != null) {
       bester = kandidaten.reduce((b, k) =>
@@ -596,20 +627,8 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
 }
 
 function erwarteteDauerS(struktur: Record<string, unknown> | null): number | null {
+  // Nur Läufe: Bodyweight-Einheiten werden in Garmin oft kürzer/länger
+  // aufgezeichnet als geplant — dort entscheidet Datum + Sportart.
   if (!struktur || !Array.isArray(struktur.schritte)) return null;
-  let summe = 0;
-  const addiere = (schritte: unknown[]): void => {
-    for (const s of schritte as Record<string, unknown>[]) {
-      const wdh = typeof s.wiederholungen === "number" ? s.wiederholungen : 1;
-      if (Array.isArray(s.schritte)) {
-        for (let i = 0; i < wdh; i++) addiere(s.schritte);
-      } else if (s.dauerTyp === "zeit" && typeof s.dauerWert === "number") {
-        summe += s.dauerWert;
-      } else if (s.dauerTyp === "distanz" && typeof s.dauerWert === "number") {
-        summe += (s.dauerWert / 1000) * 360; // grobe 6:00/km-Annahme
-      }
-    }
-  };
-  addiere(struktur.schritte);
-  return summe > 0 ? summe : null;
+  return einheitDauerS(struktur as unknown as WorkoutStruktur);
 }

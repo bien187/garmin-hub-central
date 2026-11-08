@@ -11,6 +11,7 @@ import {
 import { mappeUebung, MUSKEL_TEMPLATES } from "@/lib/engine/muscle";
 import { requireSession } from "@/lib/api";
 import { recomputeAll } from "@/lib/server/compute";
+import { analysiereRadfahrt, istRadTyp } from "@/lib/engine/rad-analyse";
 
 /** GET /api/activities/[id] — Detail inkl. Streams + berechneter Metriken */
 export async function GET(
@@ -48,14 +49,23 @@ export async function GET(
   // angezeigte Zonenverteilung von der in Garmin Connect ab.
   const zonen = await ladeZonen(aktivitaet.typ);
 
+  // Radfahrten: radspezifische Analyse statt Laufmetriken (GAP, km-Pace)
+  const istRad = istRadTyp(aktivitaet.typ);
+  const rad = istRad
+    ? analysiereRadfahrt(
+        streams ? { zeitS: streams.zeitS, distanzM: streams.distanzM, ele: streams.ele, hr: streams.hr } : null,
+        { dauerS: aktivitaet.dauerS, distanzM: aktivitaet.distanzM, hmAuf: aktivitaet.hmAuf, raw: aktivitaet.raw }
+      )
+    : null;
+
   let gap = null;
   let entkopplung: number | null = null;
   let zonenZeit = null;
   if (streams?.zeitS) {
-    if (streams.distanzM && streams.ele) {
+    if (streams.distanzM && streams.ele && !istRad) {
       gap = gapAusStreams(streams.zeitS, streams.distanzM, streams.ele);
     }
-    if (streams.distanzM && streams.hr) {
+    if (streams.distanzM && streams.hr && !istRad) {
       entkopplung = aerobeEntkopplung(streams.zeitS, streams.distanzM, streams.hr);
     }
     if (streams.hr) {
@@ -63,7 +73,7 @@ export async function GET(
     }
   }
 
-  const ef = effizienzIndex({
+  const ef = istRad ? null : effizienzIndex({
     dauerS: aktivitaet.dauerS,
     distanzM: aktivitaet.distanzM ?? 0,
     avgHr: aktivitaet.avgHr,
@@ -72,7 +82,7 @@ export async function GET(
 
   /* Splits pro km aus Streams */
   const splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[] = [];
-  if (streams?.zeitS && streams.distanzM) {
+  if (streams?.zeitS && streams.distanzM && !istRad) {
     let kmGrenze = 1000;
     let letzteZeit = streams.zeitS[0] ?? 0;
     let letzteEle: number | null = null;
@@ -106,12 +116,13 @@ export async function GET(
     })),
     metriken: {
       gapPaceSKm: gap?.gapPaceSKm ?? null,
-      istPaceSKm: gap?.istPaceSKm ?? aktivitaet.avgPace,
+      istPaceSKm: istRad ? null : (gap?.istPaceSKm ?? aktivitaet.avgPace),
       entkopplung,
       effizienzIndex: ef,
       zonenZeit,
       splits,
       zonen,
+      rad,
     },
   });
 }

@@ -17,6 +17,10 @@ HEALTH_CHUNK_TAGE = 7
 HEALTH_BACKFILL_TAGE = 365
 PAUSE_S = 0.35
 ZEIT_BUDGET_S = 40
+# Nach so vielen Sekunden keine NEUE Aktivität mehr anfangen: eine einzelne
+# langsame Garmin-Antwort (3 × 10 s Read-Timeout mit Retries) muss noch in
+# das 55-s-Fenster des Next-Aufrufs passen (Jere-Edition, Sync-Abbruch 07.11.2026).
+AKTIVITAET_START_BIS_S = 20
 
 
 def _pause():
@@ -243,6 +247,8 @@ def sync_activities(con, garmin) -> dict:
         acts = garmin.get_activities(offset, ACTIVITY_CHUNK)
         _pause()
         for a in acts:
+            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+                break
             _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1
             if time.monotonic() - start_ts > ZEIT_BUDGET_S:
@@ -258,17 +264,32 @@ def sync_activities(con, garmin) -> dict:
         acts = garmin.get_activities(offset, ACTIVITY_CHUNK)
         _pause()
         neu = 0
+        abgebrochen = False
         for a in acts:
+            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+                abgebrochen = True
+                break
             existiert = con.run(
                 "SELECT 1 FROM activities WHERE id = :id", id=a["activityId"]
             )
-            _verarbeite_aktivitaet(con, garmin, a)
+            if existiert:
+                # Bekannt: nur die Zusammenfassung aktualisieren, ohne erneute
+                # Garmin-Aufrufe — sonst frisst eine wiederholte Seite das
+                # Zeitbudget und der Sync kommt nie über sie hinaus.
+                _aktivitaet_upsert(con, a)
+            else:
+                _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1
             if not existiert:
                 neu += 1
             if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+                abgebrochen = verarbeitet < len(acts)
                 break
-        if neu == len(acts) and len(acts) == ACTIVITY_CHUNK:
+        if abgebrochen:
+            # Zeit reicht nicht für die ganze Seite: dieselbe Seite erneut
+            # (bereits gespeicherte Aktivitäten sind Upserts), nichts verloren
+            has_more = True
+        elif neu == len(acts) and len(acts) == ACTIVITY_CHUNK:
             state["incrOffset"] = offset + ACTIVITY_CHUNK
             has_more = True
         else:
@@ -291,6 +312,8 @@ def _health_tag(con, garmin, datum: str) -> bool:
     hrv = {}
     hrv_summary = {}
     readiness_score = None
+    readiness_raw = None
+    status_raw = None
     try:
         stats = garmin.get_stats(datum) or {}
     except Exception:
@@ -314,10 +337,20 @@ def _health_tag(con, garmin, datum: str) -> bool:
         tr = garmin.get_training_readiness(datum)
         if isinstance(tr, list) and tr:
             readiness_score = tr[0].get("score")
+            readiness_raw = tr[0]
         elif isinstance(tr, dict):
             readiness_score = tr.get("score")
+            readiness_raw = tr
     except Exception:
         readiness_score = None
+    _pause()
+    # Trainingsstatus (Jere-Edition): Rohantwort nur für die Leistungsanalyse,
+    # Feldnamen werden in TS defensiv gelesen (lib/engine/leistungsanalyse.ts).
+    try:
+        holen = getattr(garmin, "get_training_status", None)
+        status_raw = holen(datum) if holen else None
+    except Exception:
+        status_raw = None
     _pause()
 
     score = None
@@ -360,7 +393,13 @@ def _health_tag(con, garmin, datum: str) -> bool:
         bb_max=stats.get("bodyBatteryHighestValue"),
         schritte=stats.get("totalSteps"),
         readiness=readiness_score,
-        raw=json.dumps({"stats": stats}),
+        raw=json.dumps(
+            {
+                "stats": stats,
+                "readiness": _kompakt(readiness_raw),
+                "trainingStatus": _kompakt(status_raw),
+            }
+        ),
     )
 
     # Schlaf-Nacht (eigene Tabelle). Darf den Gesundheits-Tag nie verwerfen,
@@ -370,6 +409,18 @@ def _health_tag(con, garmin, datum: str) -> bool:
         return _schlaf_nacht(con, garmin, datum, sd, hrv)
     except Exception:  # noqa: BLE001
         return False
+
+
+def _kompakt(obj, max_bytes=8000):
+    """Rohantwort auf ≤ max_bytes JSON begrenzen (sonst verworfen). Keine
+    Interpretation hier — die Feldnamen sind ohne Fixture unbestätigt."""
+    if obj is None:
+        return None
+    try:
+        txt = json.dumps(obj, separators=(",", ":"), default=str)
+    except Exception:  # noqa: BLE001
+        return None
+    return obj if len(txt) <= max_bytes else None
 
 
 def sync_health(con, garmin, heute=None) -> dict:

@@ -2,17 +2,26 @@
   <img src="public/icons/icon-512.png" width="88" height="88" alt="Garmin-Hub-Logo: türkiser Doppelgipfel auf Nachtblau">
 </p>
 
-<h1 align="center">Garmin Hub</h1>
+<h1 align="center">Garmin Hub · Jere-Edition</h1>
 <p align="center"><strong>Deine Garmin-Daten. Dein Ziel. Ein Plan.</strong></p>
-<p align="center">Eine persönliche Trainings-App für die Vorbereitung auf die Eignungsprüfung der Schweizer Armee-Grenadiere.</p>
+<p align="center">Jeres persönliche Trainings-App für die Eignungsprüfung der Schweizer Armee am 14./15. Januar 2027 — nur Körpergewicht, flexible Trainingstage, max. 45 Minuten pro Einheit.</p>
+
+> [!NOTE]
+> **Jere-Edition.** Eigenständige Instanz auf Basis von
+> [`bien187/garmin-hub`](https://github.com/bien187/garmin-hub) mit eigener
+> Datenbank, eigenen Secrets, eigenem Garmin-Konto und eigener Domain. Was
+> sich gegenüber dem Original geändert hat, steht in
+> [docs/JERE-EDITION.md](docs/JERE-EDITION.md), das Deployment in
+> [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Die Screenshots unten stammen aus
+> dem Original (fiktive Daten) und zeigen das unveränderte Design.
 
 ![Garmin Hub auf dem Desktop: Dashboard mit EP-Countdown, Bereitschaft, aktuellen EP-Noten, Schlaf und Fitness-Kurve](docs/screenshots/desktop-dashboard.png)
 
 Garmin Hub holt Aktivitäten, Gesundheits- und Schlafdaten von Garmin Connect und
 wertet sie mit einer regelbasierten Engine aus. Daraus entstehen ein Dashboard, ein
 adaptiver Trainingsplan und der aktuelle Notenstand für die Eignungsprüfung (EP). Die EP
-findet am **Mittwoch, 18. November 2026** (Tag 1) und am **Donnerstag, 19. November
-2026** (Tag 2) statt.
+findet am **Donnerstag, 14. Januar 2027** (Tag 1) und am **Freitag, 15. Januar
+2027** (Tag 2) statt, die RS beginnt unmittelbar danach.
 
 Die App ist ein **persönliches Single-User-Projekt**. Sie läuft komplett im Free Tier
 von Vercel und Supabase, nutzt keine bezahlten Dienste und keine Sprachmodelle.
@@ -25,6 +34,12 @@ Die Oberfläche ist für das Smartphone gestaltet und lässt sich als PWA instal
 > [Sicherheit und Datenschutz](#sicherheit-und-datenschutz).
 
 ## Öffentliche Demo
+
+> [!IMPORTANT]
+> In der Jere-Edition ist die Demo **standardmässig ausgeschaltet** (`/demo`
+> antwortet mit 404). Mit `DEMO_AKTIV=1` lässt sie sich wie im Original
+> betreiben; der Snapshot ist dann der unveränderte fiktive Original-Stand
+> (EP November 2026, Gym-Plan).
 
 Unter **`/demo`** (z. B. `https://garmin-hub.vercel.app/demo`) läuft eine Demo ohne
 Login, ohne Garmin-Konto und ohne Datenbank. Sie nutzt dieselben Seiten und
@@ -118,8 +133,8 @@ lokalen Datenbank erzeugt. Echte Garmin-Daten kommen in keiner Aufnahme vor.
 | **Dashboard** | EP-Countdown mit Phase, Bereitschafts-Ampel mit Handlungssatz, EP-Noten nach aktuellem Stand, Schlaf der letzten Nacht, Fitness-Kurve (CTL/ATL/TSB), Pace bei gleichem Puls, Muskelstatus, Wochenvergleich, All-Time-Summen und Korrelations-Insights. |
 | **Aktivitäten** | Liste mit Filter und Minikarten, Detailseite mit 3D-Flyover, Höhenprofil, Splits, Herzfrequenzzonen, GAP, Effizienz und aerober Entkopplung. Krafttrainings mit Satz-Tabelle und belasteten Muskeln. |
 | **Karte** | Routen-Builder mit Routing per Klick, Undo/Redo, Rückweg, Rundkurs, Höhenprofil, geschätzter Dauer nach eigener Pace, Heatmap, GPX-Export und Senden auf die Uhr. |
-| **Trainingsplan** | Regelbasierter Wochenplan, Anpassung nach jedem Sync, Verfügbarkeit pro Tag, Workout-Generator, Senden auf die Uhr und Rückgängig. |
-| **Eignungsprüfung** | Notentabellen aller fünf Disziplinen, Benchmarks mit Sofort-Note (erfassen, anpassen, löschen), aktueller Notenstand, Probe-EP-Modus mit 60-bpm-Metronom, Taper-Plan ab 5. November und abhakbare Checkliste für beide EP-Tage. |
+| **Trainingsplan** | Regelbasierter Wochenplan aus einem priorisierten Einheiten-Pool, **flexible Trainingstage** mit Zeitfenster pro Tag, **Bodyweight-Einheiten ohne Geräte**, jede Einheit ≤ 45 Min mit berechneter Dauer, Neubewertung der Restwoche nach jedem Sync, Workout-Generator (Laufen oder Bodyweight), Senden auf die Uhr und Rückgängig. |
+| **Eignungsprüfung** | Notentabellen aller fünf Disziplinen, Benchmarks mit Sofort-Note (erfassen, anpassen, löschen), aktueller Notenstand, **Leistungsanalyse aus den Garmin-Daten**, Probe-EP-Modus mit 60-bpm-Metronom, Taper-Plan ab 1. Januar 2027 und abhakbare Checkliste für beide EP-Tage. |
 | **Körper** | Body-Map mit 16 Muskelgruppen, Rest-Erschöpfung aus Kraft- und Laufeinheiten und systemische Ermüdung (TSB, ACWR, HRV-Trend). |
 | **Schlaf** | Kachel im Dashboard und Detailansicht pro Nacht mit Hypnogramm, Phasen, Herzfrequenz, SpO2, Atemfrequenz je Phase, HRV, Stress, Body Battery, Bewegung, Vergleich mit 7 und 30 Tagen und Empfehlungen. |
 | **Garmin** | Chunkweiser Sync mit Fortschritt, täglicher Cron, verschlüsselte Token, MFA-Eingabe und Herzfrequenzzonen direkt aus dem Garmin-Konto. |
@@ -159,6 +174,14 @@ Höhenmeter und eine Dauer auf Basis der eigenen GAP-Pace. Kartentypen: Vektorka
 Routen lassen sich als Course an Garmin senden; GPX-Export dient als Ausweichweg.
 
 ### Adaptiver Trainingsplan
+
+**Jere-Edition:** Der Generator verteilt einen priorisierten Pool (Liegestütze,
+Rumpf im Sekundentakt, Qualitätslauf, Z2-Lauf, Dauerlauf, Beine, Rücken/Schultern)
+flexibel auf die Tage, an denen Jere Zeit hat. Er hält harte Einheiten
+mindestens 48 h auseinander, plant höchstens drei Tage am Stück, berücksichtigt
+Readiness-Ampel und Muskelermüdung, rechnet die Dauer aus Sätzen, Pausen,
+Warm-up und Cool-down und kappt jede Einheit bei 45 Min. Verpasste Einheiten
+werden nicht nachgeholt. Details: [docs/JERE-EDITION.md](docs/JERE-EDITION.md).
 
 Ein regelbasierter Generator erstellt den Wochenplan aus Rahmenphase, absolvierten
 Einheiten, TSB, ACWR, Muskelstatus und Benchmarks. Nach jedem Sync schwächt
@@ -206,9 +229,9 @@ Die EP gilt als **bestanden**, wenn der Durchschnitt aller Disziplinen mindesten
 **genügend (3.60)** ist. Eine 1.0 in einer Disziplin zieht den Schnitt stark nach
 unten und wird in der App eigens gewarnt.
 
-Ab dem **5. November** gilt ein expliziter **Taper-Plan** mit einer Regel und einer
-Begründung pro Tag: Umfang reduzieren, letzte Intensität am 7. November, nur noch
-lockere Läufe in der letzten Woche. Die beiden **EP-Tage** sind fest im Plan, werden
+Ab dem **1. Januar 2027** (EP − 13 Tage) gilt ein expliziter **Taper-Plan** mit einer Regel und einer
+Begründung pro Tag: Umfang reduzieren, letzte Intensität am 3. Januar, nur noch
+lockere Läufe in der letzten Woche. Alle Stichtage werden relativ zum EP-Datum berechnet. Die beiden **EP-Tage** sind fest im Plan, werden
 nie überschrieben und nie an die Uhr gesendet. Ein Tipp auf einen EP-Tag öffnet die
 **Checkliste** mit Startzeit, Frühstücksfenster und abhakbaren Punkten.
 Details: [EP-Termin, Taper-Plan und Checkliste](docs/EP-UND-TAPER.md).
@@ -310,8 +333,8 @@ Preview-Deployments, sonst sind Preview-URLs öffentlich erreichbar.
 1. Repository klonen und Abhängigkeiten installieren:
 
    ```sh
-   git clone https://github.com/bien187/garmin-hub.git
-   cd garmin-hub
+   git clone https://github.com/bien187/garmin-hub-jere.git
+   cd garmin-hub-jere
    pnpm install
    ```
 
@@ -389,6 +412,7 @@ Alle Variablen stehen mit Beispielwerten in [`.env.example`](.env.example).
 | `TOKEN_ENC_KEY` | AES-GCM-Schlüssel für die Garmin-Token, genau 64 Hex-Zeichen | `openssl rand -hex 32` |
 | `CRON_SECRET` | Schützt `/api/cron/daily` | `openssl rand -hex 16` |
 | `BRIDGE_URL` | Optional: Adresse der Bridge, wenn sie nicht auf derselben Domain läuft | – |
+| `DEMO_AKTIV` | Optional: `1` schaltet die öffentliche Demo `/demo` ein (Jere-Edition: Standard aus) | – |
 | `NEXT_PUBLIC_PORTFOLIO_URL` | Optional: Link „Zum Portfolio" im Banner der Demo (`/demo`), beim Build eingesetzt | z. B. `https://benlinusmueller.com` |
 
 Die Python-Bridge weicht beim Supabase-Pooler automatisch auf den Session-Port 5432
@@ -417,6 +441,9 @@ Gesundheitsdaten und 365 Nächte Schlaf. Die Schlafnächte bereitet ein TypeScri
 nach dem Sync in Phasen und Minuten-Zeitreihen auf.
 
 ## Deployment
+
+Ausführlich für die eigenständige Jere-Instanz (Domain, Garmin-Verbindung,
+Secrets): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 1. Kostenloses Supabase-Projekt anlegen und die Migrationen anwenden.
 2. Projekt bei Vercel anlegen (`vercel`) und alle Umgebungsvariablen im Dashboard setzen.
@@ -504,7 +531,7 @@ pnpm demo:daten           # Demo-Datenstand neu erzeugen (public/demo/daten)
 python scripts/garmin/test_schlaf_sync.py   # Schlaf-Sync der Bridge offline gegen Fixtures
 ```
 
-Stand 5. November 2026: **334 Vitest-Tests** sind grün, dazu Typecheck, Lint (ohne
+Stand 7. November 2026 (Jere-Edition): **387 Vitest-Tests** sind grün, dazu Typecheck, Lint (ohne
 Fehler) und Produktionsbuild. Die öffentliche Demo prüft zusätzlich ein
 End-to-End-Skript gegen einen laufenden Server, ohne Login, auf Desktop und 390 px
 (inkl. Statuscodes der geschützten Routen und gefälschtem `x-demo`-Header):
@@ -543,6 +570,8 @@ Das Seed-Skript schreibt nur in lokale Datenbanken und bricht bei jedem anderen 
 
 | Dokument | Inhalt |
 | --- | --- |
+| [JERE-EDITION.md](docs/JERE-EDITION.md) | Abschlussdokumentation der Jere-Edition: Änderungen, Features, Tests, offene Punkte |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Eigenständiges Deployment, Umgebungsvariablen, Garmin-Verbindung, Domain |
 | [ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Datenfluss, Python-Hosting und Sync-Strategie |
 | [ENGINE.md](docs/ENGINE.md) | Formeln der Analyse-Engine |
 | [EP-UND-TAPER.md](docs/EP-UND-TAPER.md) | EP-Termin, Taper-Regeln pro Tag und EP-Checkliste |

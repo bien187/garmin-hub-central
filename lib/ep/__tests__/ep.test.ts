@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { benchmarkWertAlsText, berechneNote, bewerteEp, notenFarbe, notenStufe, parseBenchmarkWert, wertFuerNote } from "../disziplinen";
 import { aktuellerEpStand, berechneEpPrognose } from "../prognose";
-import { aktuellePhase, berechnePhasen, epCountdown, restwochen } from "../phasen";
+import { aktuellePhase, berechnePhasen, epCountdown, istEntlastungswoche, phasenGrenzen, restwochen } from "../phasen";
+import { addTage } from "@/lib/format";
 import { EP_DATUM, EP_TAG_2, TAPER_START } from "../konstanten";
 
 /* Erwartungen 1:1 aus der offiziellen „Notentabelle Eignungsprüfung EP_AZ SK" */
@@ -212,47 +213,69 @@ describe("berechneEpPrognose", () => {
 });
 
 describe("Phasen & Countdown", () => {
-  it("16. Juli 2026 liegt in Phase 1", () => {
+  it("vor dem Planstart (Juli 2026) liegt Phase 1", () => {
     expect(aktuellePhase("2026-07-16").nr).toBe(1);
   });
-  it("Mitte August in Phase 2, Oktober in Phase 3, EP-Woche im Taper", () => {
-    expect(aktuellePhase("2026-08-15").nr).toBe(2);
-    expect(aktuellePhase("2026-10-10").nr).toBe(3);
-    expect(aktuellePhase("2026-11-10").nr).toBe(4);
+  it("Grundlage im November, Aufbau Ende November, Spezifisch im Dezember, EP-Woche im Taper", () => {
+    expect(aktuellePhase("2026-11-15").nr).toBe(1);
+    expect(aktuellePhase("2026-11-30").nr).toBe(2);
+    expect(aktuellePhase("2026-12-20").nr).toBe(3);
+    expect(aktuellePhase("2027-01-11").nr).toBe(4);
   });
-  it("Phasengrenze: Spezifisch bis 04.11., Taper ab 05.11. bis EP Tag 2", () => {
-    expect(aktuellePhase("2026-11-04").nr).toBe(3);
-    expect(aktuellePhase("2026-11-05").nr).toBe(4);
+  it("Phasengrenze: Spezifisch bis 31.12., Taper ab 01.01.2027 (EP − 13) bis EP Tag 2", () => {
+    expect(aktuellePhase("2026-12-31").nr).toBe(3);
+    expect(aktuellePhase("2027-01-01").nr).toBe(4);
     const phasen = berechnePhasen();
-    expect(phasen[2].bis).toBe("2026-11-04");
+    expect(phasen[2].bis).toBe("2026-12-31");
     expect(phasen[3].von).toBe(TAPER_START);
     expect(phasen[3].bis).toBe(EP_TAG_2);
     expect(aktuellePhase(EP_DATUM).nr).toBe(4);
     expect(aktuellePhase(EP_TAG_2).nr).toBe(4);
   });
+  it("Phasen sind lückenlos und liegen (ausser Taper) auf Montagen", () => {
+    const p = berechnePhasen();
+    for (let i = 1; i < p.length; i++) {
+      expect(p[i].von).toBe(addTage(p[i - 1].bis, 1));
+    }
+    expect(new Date(p[1].von + "T12:00:00").getDay()).toBe(1);
+    expect(new Date(p[2].von + "T12:00:00").getDay()).toBe(1);
+  });
+  it("die Phasenlänge folgt dem Niveau: Einsteiger bekommen mehr Grundlage", () => {
+    const fit = phasenGrenzen("sehr_fit");
+    const neu = phasenGrenzen("einsteiger");
+    expect(neu.grundlageBis > fit.grundlageBis).toBe(true);
+    expect(fit.spezifischBis).toBe(addTage(TAPER_START, -1));
+  });
   it("nach der EP stürzt nichts ab: Phase 4 bleibt, Countdown meldet vorbei", () => {
-    expect(aktuellePhase("2026-12-15").nr).toBe(4);
-    expect(epCountdown("2026-11-20").vorbei).toBe(true);
+    expect(aktuellePhase("2027-02-15").nr).toBe(4);
+    expect(epCountdown("2027-01-16").vorbei).toBe(true);
   });
-  it("Countdown rechnet Wochen+Tage bis Tag 1 der EP", () => {
-    const c = epCountdown("2026-07-16");
-    expect(c.gesamtTage).toBe(125);
-    expect(c.wochen).toBe(17);
-    expect(c.tage).toBe(6);
+  it("Countdown rechnet Wochen+Tage bis Tag 1 der EP (07.11.2026 → 68 Tage)", () => {
+    const c = epCountdown("2026-11-07");
+    expect(c.gesamtTage).toBe(68);
+    expect(c.wochen).toBe(9);
+    expect(c.tage).toBe(5);
   });
-  it("Countdown 04.11. → 18.11. = 14 Tage = 2 Wochen 0 Tage", () => {
-    const c = epCountdown("2026-11-04");
+  it("Countdown 31.12. → 14.01. = 14 Tage = 2 Wochen 0 Tage", () => {
+    const c = epCountdown("2026-12-31");
     expect(c).toEqual({ wochen: 2, tage: 0, gesamtTage: 14, vorbei: false, epTag: null });
     expect(epCountdown(EP_DATUM)).toEqual({ wochen: 0, tage: 0, gesamtTage: 0, vorbei: false, epTag: 1 });
   });
   it("am EP-Tag 2 läuft die EP noch: nicht vorbei, epTag 2", () => {
     expect(epCountdown(EP_TAG_2)).toEqual({ wochen: 0, tage: 0, gesamtTage: 0, vorbei: false, epTag: 2 });
   });
-  it("EP-Konstanten sind fix", () => {
-    expect(EP_DATUM).toBe("2026-11-18");
-    expect(EP_TAG_2).toBe("2026-11-19");
-    expect(TAPER_START).toBe("2026-11-05");
-    expect(restwochen("2026-11-04")).toBe(2);
+  it("EP-Konstanten sind fix: Do 14. und Fr 15. Januar 2027", () => {
+    expect(EP_DATUM).toBe("2027-01-14");
+    expect(EP_TAG_2).toBe("2027-01-15");
+    expect(new Date(EP_DATUM + "T12:00:00").getDay()).toBe(4); // Donnerstag
+    expect(new Date(EP_TAG_2 + "T12:00:00").getDay()).toBe(5); // Freitag
+    expect(TAPER_START).toBe("2027-01-01");
+    expect(restwochen("2026-12-31")).toBe(2);
+  });
+  it("Entlastung liegt in der letzten Aufbauwoche", () => {
+    expect(istEntlastungswoche("2026-12-07")).toBe(true);
+    expect(istEntlastungswoche("2026-11-30")).toBe(false);
+    expect(istEntlastungswoche("2026-12-14")).toBe(false);
   });
 });
 

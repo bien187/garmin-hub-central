@@ -1,40 +1,40 @@
 # EP-Termin, Taper-Plan und EP-Checkliste
 
+> Jere-Edition: Termine und Tabelle unten gelten für die EP 14./15.01.2027.
+> Weiter unten stehen teils noch die Datumsbeispiele des Originals
+> (18./19.11.2026); die Regeln sind dieselben, nur relativ verschoben.
+
 Feste EP-Daten, Tagesregeln des Tapers und die Checkliste für die Prüfungstage.
 
-## EP-Termin und Taper-Plan
+## EP-Termin und Taper-Plan (Jere-Edition)
 
-- **Termin fix:** `EP_DATUM = 2026-11-18` (Tag 1), `EP_TAG_2 = 2026-11-19`,
-  `TAPER_START = 2026-11-05` in `lib/ep/konstanten.ts`. Das Feld im
-  Profil-Formular ist entfernt (nur noch Anzeige „EP: Mi 18.11.2026 (fix)"),
-  `/api/settings` ignoriert `epDatum`, und `ladeProfil()` verwirft einen in der
-  DB gespeicherten Altwert. Countdown, Phasen, Restwochen und Prognose lesen
-  nur noch die Konstante; der Countdown zählt bis Tag 1 und zeigt an den
-  beiden EP-Tagen „EP – Tag 1" bzw. „EP – Tag 2" („EP absolviert" erst ab
-  dem 20.11.).
-- **Phasen:** Phase 3 „Spezifisch" bis 04.11., Phase 4 „Taper" 05.11.–19.11.
-  (kein „EP − 13 Tage" mehr). Nach dem 19.11. bleibt `aktuellePhase` bei
-  Phase 4 (es gibt bewusst keine fünfte Phase); der Countdown zeigt ab dem
-  20.11. „EP absolviert", der Plan folgt den Regeln „nach der EP" (unten).
-- **Tagesregeln** (`taperRegelFuerTag(datum)` in `lib/engine/taper.ts`, rein,
-  client-sicher; Felder `maxIntensitaet` = höchste Laufintensität,
-  `erlaubt`, `umfangFaktor`, `maxDauerMin`, `nurSubmaximal`,
-  `keineBeinkraft`, `begruendung`):
+- **Termin fix:** `EP_DATUM = 2027-01-14` (Do, Tag 1), `EP_TAG_2 = 2027-01-15`
+  (Fr) in `lib/ep/konstanten.ts`. Alle Taper-Stichtage werden **relativ zum
+  EP-Datum** berechnet (gleiche Abstände wie im Original). Ein neuer Termin
+  muss deshalb nur an dieser Stelle geändert werden. Im Profil ist der Termin
+  nicht editierbar.
+- **Phasen** (`lib/ep/phasen.ts`, `phasenGrenzen`): Ab `PLAN_START` (Mo
+  09.11.2026) bis zum Taper; die Anteile hängen vom Niveau ab (sehr fit:
+  25 % Grundlage, 30 % Spezifisch, Rest Aufbau). Ergebnis: Grundlage bis
+  22.11., Aufbau 23.11.–13.12. (Woche ab 07.12. = Entlastung), Spezifisch
+  14.–31.12., Taper 01.–15.01.2027. Probe-EP in der Woche ab 21.12. (Teil 1
+  Kraft, Teil 2 5 km an einem anderen Tag).
+- **Tagesregeln** (`taperRegelFuerTag(datum)` in `lib/engine/taper.ts`):
 
-  | Datum | Regel | Lauf max. | Inhalt im Plan |
-  |---|---|---|---|
-  | Do 05.–Fr 06.11. | Umfang −40 % | Z5, 45 Min | normaler Plan abgeschwächt (Läufe ×0.6, Sätze ×0.6), keine Steigerung |
-  | Sa 07.11. | Letzte Intensität | Z5, 45 Min | Probe-EP/Lastlauf → „Letzte Intensität 5×2 Min" |
-  | So 08.11. | locker | Z2, 45 Min | Ganzkörper reduziert, Beine nur leicht |
-  | Mo 09.11. | Letzte schwere Beineinheit | kein Lauf | Gym Ganzkörper mit Beinen, **kein Lastlauf** |
-  | Di 10.11. | Letzter Zieltempo-Lauf | Z4, 40 Min | 12 Min ein, 3×5 Min Z4, 5 Min aus (15 Min Z4) |
-  | Mi 11.–So 15.11. | Nur Z2 | Z2, 30 Min | Z2 30/25 Min flach (11./14.), GtG submaximal, Do 12.11. Klimmzüge/Liegestütze submaximal + Rumpf leicht, sonst Ruhe; keine Beinkraft, keine neuen Übungen |
-  | Mo 16.11. | Spazieren + Mobilität | kein Lauf | 20 Min Spazieren + Mobilität |
-  | Di 17.11. | Frei oder locker | 20 Min | optional 20 Min locker |
-  | Mi 18.11. | EP – Tag 1 | — | nur der EP-Eintrag |
-  | Do 19.11. | EP – Tag 2 | — | nur der EP-Eintrag |
-  | Fr 20.–So 22.11. | Regeneration | kein Lauf | Spazieren |
-  | ab Mo 23.11. | Nach der EP | — | kein Plan |
+  | Datum | Abstand | Regel | Lauf max. | Inhalt im Plan |
+  |---|---|---|---|---|
+  | Fr 01.–Sa 02.01. | E−13/−12 | Umfang −40 % | Z5, 45 Min | normaler Plan abgeschwächt (Läufe ×0.6, Sätze ×0.6), kein Benchmark-Test |
+  | So 03.01. | E−11 | Letzte Intensität | Z5, 45 Min | „Letzte Intensität 5×2 Min“ (fix) |
+  | Mo 04.01. | E−10 | locker | Z2, 45 Min | Kraft reduziert, Beine nur leicht |
+  | Di 05.01. | E−9 | Letzte Beineinheit | kein Lauf | Beine & Liegestütze (Körpergewicht), **kein Lastmarsch** |
+  | Mi 06.01. | E−8 | Letzter Zieltempo-Lauf | Z4, 40 Min | 12 Min ein, 3×5 Min Z4, 5 Min aus |
+  | Do 07.–Mo 11.01. | E−7…−3 | Nur Z2 | Z2, 30 Min | Z2 30/25 Min flach (07./10.), GtG Liegestütze submaximal, Fr 08.01. „Rumpf leicht + Liegestütze submaximal“, sonst Ruhe |
+  | Di 12.01. | E−2 | Spazieren + Mobilität | kein Lauf | 20 Min Spazieren + Mobilität |
+  | Mi 13.01. | E−1 | Frei oder locker | 20 Min | optional 20 Min locker |
+  | Do 14.01. | E | EP – Tag 1 | — | nur der EP-Eintrag |
+  | Fr 15.01. | E+1 | EP – Tag 2 | — | nur der EP-Eintrag |
+  | Sa 16.–So 17.01. | | Regeneration | kein Lauf | Spazieren |
+  | ab Mo 18.01. | | Nach der EP | — | kein Plan (RS) |
 
 - **Generator:** `generiereWochenplan` baut das Wochenskelett wie bisher und
   wendet danach für Tage ≥ 05.11. die Tagesregel an (05.–08.11.

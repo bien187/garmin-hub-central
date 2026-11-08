@@ -3,7 +3,9 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
 import { addTage, heuteIso, montagVon } from "@/lib/format";
 import { aktuellePhase } from "@/lib/ep/phasen";
-import { ladeAnpassungen } from "@/lib/server/plan-service";
+import { ladeAnpassungen, ladeRennrad, ladeZeitfenster } from "@/lib/server/plan-service";
+import { ladeProfil } from "@/lib/profile";
+import { MIN_SLOT_MIN } from "@/lib/engine/plan";
 
 /** GET /api/plan?woche=2026-07-20 — Einheiten + Hinweise der Woche */
 export async function GET(req: NextRequest) {
@@ -28,7 +30,9 @@ export async function GET(req: NextRequest) {
     .from(tables.appSettings)
     .where(eq(tables.appSettings.key, `plan_hinweise_${montag}`));
 
-  const phase = aktuellePhase(montag);
+  const profil = await ladeProfil();
+  const phase = aktuellePhase(montag, profil.niveau);
+  const zeitfenster = await ladeZeitfenster(montag);
 
   return NextResponse.json({
     montag,
@@ -36,6 +40,11 @@ export async function GET(req: NextRequest) {
     einheiten,
     hinweise: (hinweisRows[0]?.value as string[] | undefined) ?? [],
     anpassungen: await ladeAnpassungen(montag),
-    nichtVerfuegbar: (await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, 'plan_verfuegbarkeit_' + montag)))[0]?.value ?? [],
+    zeitfenster,
+    rennrad: await ladeRennrad().catch(() => null),
+    // abgeleitet für ältere Clients/Demo: Tage mit zu wenig Zeit
+    nichtVerfuegbar: Object.entries(zeitfenster)
+      .filter(([, min]) => min < MIN_SLOT_MIN)
+      .map(([d]) => d),
   });
 }

@@ -5,6 +5,7 @@ import { DashboardAktuell } from "@/components/dashboard/dashboard-aktuell";
 import { DashboardAnsicht } from "@/components/dashboard/dashboard-ansicht";
 import { ladeDashboard } from "@/lib/server/dashboard-service";
 import { heuteIso } from "@/lib/format";
+import { DASHBOARD_EASTER_EGG } from "@/lib/jere";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,6 +17,7 @@ export default async function DashboardPage() {
     <DashboardAnsicht
       d={d}
       heute={heute}
+      titelZusatz={DASHBOARD_EASTER_EGG}
       aktualisierer={<DashboardAktuell />}
       kopfAktion={<SyncButton kompakt />}
       schlafKachel={

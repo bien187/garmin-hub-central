@@ -1,5 +1,7 @@
 "use client";
 
+
+import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -489,7 +491,7 @@ export function RouteBuilder() {
     setMeldung("Sende an Garmin…");
     const res = await fetch(`/api/courses/${id}/push`, { method: "POST" });
     const data = await res.json();
-    setMeldung(res.ok ? data.hinweis : (data.error ?? "Push fehlgeschlagen"));
+    setMeldung(res.ok ? data.hinweis : fehlerText(data, "Push fehlgeschlagen"));
     if (res.ok) {
       fetch("/api/courses")
         .then((r) => r.json())

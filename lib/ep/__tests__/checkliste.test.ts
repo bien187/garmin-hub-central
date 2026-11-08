@@ -96,8 +96,8 @@ describe("Checklisten-Inhalt", () => {
   it("nur die beiden EP-Tage haben eine Checkliste", () => {
     expect(tag1).not.toBeNull();
     expect(tag2).not.toBeNull();
-    expect(checklisteFuer("2026-11-17")).toBeNull();
-    expect(checklisteFuer("2026-11-20")).toBeNull();
+    expect(checklisteFuer("2027-01-13")).toBeNull();
+    expect(checklisteFuer("2027-01-16")).toBeNull();
   });
 
   it("gleiche Gruppenstruktur Vorabend / Morgens / Vor Ort / Danach", () => {
@@ -160,8 +160,8 @@ describe("Checklisten-Inhalt", () => {
 
 describe("Persistenz-Hilfen", () => {
   it("Schlüssel je Datum", () => {
-    expect(checklistenSchluessel(EP_DATUM)).toBe("ep_checkliste_2026-11-18");
-    expect(checklistenSchluessel(EP_TAG_2)).toBe("ep_checkliste_2026-11-19");
+    expect(checklistenSchluessel(EP_DATUM)).toBe("ep_checkliste_2027-01-14");
+    expect(checklistenSchluessel(EP_TAG_2)).toBe("ep_checkliste_2027-01-15");
   });
 
   it("leseZustand: robust gegen fehlende/kaputte Werte", () => {

@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s · Garmin Hub",
   },
   description:
-    "Persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee-Grenadiere.",
+    "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

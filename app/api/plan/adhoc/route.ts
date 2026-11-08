@@ -10,10 +10,28 @@ import { banisterTrimp } from "@/lib/engine/trimp";
 import { aktuellePhase } from "@/lib/ep/phasen";
 import { heuteIso } from "@/lib/format";
 import { WorkoutSchritt, WorkoutStruktur } from "@/lib/garmin/workout-types";
+import { requireSession } from "@/lib/api";
+import { einheitDauerMin, kuerzeLauf, MAX_EINHEIT_MIN } from "@/lib/engine/dauer";
+import {
+  beinEinheit,
+  liegestuetzEinheit,
+  muskelnDerEinheit,
+  rueckenEinheit,
+  rumpfEinheit,
+  type Phasenstufe,
+} from "@/lib/engine/bodyweight";
+import { rumpfZielzeit } from "@/lib/engine/plan";
+import { EP_DISZIPLINEN } from "@/lib/ep/disziplinen";
+import { restwochen } from "@/lib/ep/phasen";
+import { MUSKEL_NAME } from "@/lib/engine/muscle";
 
 export const maxDuration = 30;
 
 interface AdhocWunsch {
+  /** „laufen" (Standard) oder „bodyweight" */
+  sport?: "laufen" | "bodyweight";
+  /** Bodyweight-Fokus */
+  fokus?: "liegestuetze" | "rumpf" | "beine" | "ruecken";
   distanzM?: number;
   dauerMin?: number;
   anstrengung: "locker" | "mittel" | "hart";
@@ -27,7 +45,10 @@ interface AdhocWunsch {
  * echten Zonen-Paces, erwartetem TRIMP und TSB-Auswirkung von morgen.
  */
 export async function POST(req: NextRequest) {
+  const nichtAuth = await requireSession();
+  if (nichtAuth) return nichtAuth;
   const wunsch = (await req.json().catch(() => null)) as AdhocWunsch | null;
+  if (wunsch?.sport === "bodyweight") return bodyweight(wunsch);
   if (!wunsch || (!wunsch.distanzM && !wunsch.dauerMin)) {
     return NextResponse.json(
       { error: "distanzM oder dauerMin erforderlich" },
@@ -48,8 +69,15 @@ export async function POST(req: NextRequest) {
       : wunsch.anstrengung === "mittel"
         ? paces?.steady ?? 340
         : paces?.schwelle ?? 315;
-  const dauerMin =
+  // Jere: keine Einheit über 45 Min — längere Wünsche werden gekürzt
+  const gewuenschtMin =
     wunsch.dauerMin ?? Math.round(((wunsch.distanzM ?? 0) / 1000) * (basisPace / 60));
+  const gekappt = gewuenschtMin > MAX_EINHEIT_MIN;
+  const dauerMin = Math.min(MAX_EINHEIT_MIN, Math.max(15, gewuenschtMin));
+  if (gekappt && wunsch.distanzM) {
+    // Distanz so kürzen, dass sie mit Ein-/Auslaufen in 45 Min passt
+    wunsch.distanzM = Math.round(((MAX_EINHEIT_MIN - 15) * 60 * 1000) / basisPace / 100) * 100;
+  }
 
   /* Workout-Struktur bauen */
   const schritte: WorkoutSchritt[] = [];
@@ -112,7 +140,9 @@ export async function POST(req: NextRequest) {
   const name = `${wunsch.anstrengung === "locker" ? "Z2" : wunsch.anstrengung === "mittel" ? "Steady" : "Intervalle"}${
     wunsch.mitHm ? " + Hm" : ""
   } ${dauerMin} Min`;
-  const struktur: WorkoutStruktur = { name, sport: "laufen", schritte };
+  const roh: WorkoutStruktur = { name, sport: "laufen", schritte };
+  const struktur = kuerzeLauf(roh, MAX_EINHEIT_MIN, basisPace);
+  struktur.dauerMin = einheitDauerMin(struktur, basisPace) ?? dauerMin;
 
   /* Erwarteter TRIMP + TSB-Auswirkung morgen */
   const erwarteterTrimp = Math.round(
@@ -178,10 +208,93 @@ export async function POST(req: NextRequest) {
     erwarteterTrimp,
     tsbMorgen,
     tsbHeute: fitnessHeute?.tsb ?? null,
-    hinweis:
-      tsbMorgen != null && tsbMorgen < -10
-        ? `Nach diesem Lauf: TSB ${tsbMorgen} — morgen Regeneration einplanen.`
-        : null,
+    hinweis: [
+      gekappt ? `Auf ${MAX_EINHEIT_MIN} Min gekürzt — längere Einheiten plant die App nicht.` : null,
+      tsbMorgen != null && tsbMorgen < -10 ? `Nach diesem Lauf: TSB ${tsbMorgen} — morgen Regeneration einplanen.` : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || null,
     routenVorschlaege,
+  });
+}
+
+/**
+ * Bodyweight-Variante von „Heute frei Schnauze": Fokus + Dauer + Anstrengung
+ * → Einheit nur mit Körpergewicht (Ausrüstung laut Profil), ≤ 45 Min.
+ */
+async function bodyweight(wunsch: AdhocWunsch) {
+  const db = getDb();
+  const profil = await ladeProfil();
+  const heute = heuteIso();
+  const maxMin = Math.min(MAX_EINHEIT_MIN, Math.max(20, Math.round(wunsch.dauerMin ?? 45)));
+  const stufe: Phasenstufe = wunsch.anstrengung === "locker" ? 1 : wunsch.anstrengung === "mittel" ? 2 : 3;
+  const bench = await db.select().from(tables.epBenchmarks).orderBy(desc(tables.epBenchmarks.datum));
+  const letzter = (d: string) => bench.find((b) => b.disziplin === d)?.wert;
+  const a = profil.ausruestung;
+
+  let struktur: WorkoutStruktur;
+  let typ: "liegestuetze" | "rumpf" | "kraft";
+  switch (wunsch.fokus ?? "liegestuetze") {
+    case "rumpf": {
+      const rw = restwochen(heute);
+      const seit = rumpfZielzeit(letzter("rumpf_seitlich"), EP_DISZIPLINEN.rumpf_seitlich.ziel.bis, 60, rw);
+      const dors = rumpfZielzeit(letzter("rumpf_dorsal"), EP_DISZIPLINEN.rumpf_dorsal.ziel.bis, 80, rw);
+      struktur = rumpfEinheit({ seitZielS: seit, dorsalZielS: dors, phase: stufe }, maxMin);
+      typ = "rumpf";
+      break;
+    }
+    case "beine":
+      struktur = beinEinheit(stufe, a, maxMin);
+      typ = "kraft";
+      break;
+    case "ruecken":
+      struktur = rueckenEinheit(stufe, a, letzter("klimmzuege") ?? profil.ausgangswerte.klimmzuegeMin, maxMin);
+      typ = "kraft";
+      break;
+    default:
+      struktur = liegestuetzEinheit(
+        { epMax60s: letzter("liegestuetze") ?? null, ausgangswertNormal: profil.ausgangswerte.liegestuetzeVon, phase: stufe },
+        maxMin
+      );
+      typ = "liegestuetze";
+  }
+  const min = einheitDauerMin(struktur) ?? maxMin;
+  struktur = { ...struktur, dauerMin: min };
+  const erwarteterTrimp = Math.round(min * (stufe === 3 ? 0.95 : stufe === 2 ? 0.85 : 0.7));
+  const muskeln = muskelnDerEinheit(struktur).haupt.map((m) => MUSKEL_NAME[m]);
+
+  const [fitnessHeute] = await db.select().from(tables.computedDaily).orderBy(desc(tables.computedDaily.datum)).limit(1);
+  let tsbMorgen: number | null = null;
+  if (fitnessHeute) {
+    const kCtl = 1 - Math.exp(-1 / 42);
+    const kAtl = 1 - Math.exp(-1 / 7);
+    tsbMorgen =
+      Math.round((fitnessHeute.ctl + kCtl * (erwarteterTrimp - fitnessHeute.ctl) - (fitnessHeute.atl + kAtl * (erwarteterTrimp - fitnessHeute.atl))) * 10) / 10;
+  }
+
+  let planId: string | null = null;
+  if (wunsch.speichern) {
+    planId = randomUUID();
+    await db.insert(tables.plannedWorkouts).values({
+      id: planId,
+      datum: heute,
+      phase: aktuellePhase(heute, profil.niveau).nr,
+      typ,
+      titel: struktur.name,
+      beschreibung: `Frei-Schnauze-Bodyweight (${wunsch.anstrengung}), nur Körpergewicht. Dauer ca. ${min} Min. Belastet: ${muskeln.join(", ")}.`,
+      struktur,
+      erwarteterTrimp,
+      status: "geplant",
+    });
+  }
+  return NextResponse.json({
+    ok: true,
+    planId,
+    struktur,
+    erwarteterTrimp,
+    tsbMorgen,
+    tsbHeute: fitnessHeute?.tsb ?? null,
+    hinweis: `Dauer ca. ${min} Min · belastet ${muskeln.join(", ")}.`,
+    routenVorschlaege: [],
   });
 }

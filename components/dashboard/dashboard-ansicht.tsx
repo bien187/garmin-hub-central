@@ -27,6 +27,7 @@ export function DashboardAnsicht({
   schlafKachel,
   kopfAktion,
   aktualisierer,
+  titelZusatz,
 }: {
   d: DashboardDaten;
   heute: string;
@@ -36,6 +37,8 @@ export function DashboardAnsicht({
   kopfAktion?: React.ReactNode;
   /** unsichtbarer Aktualisierer (router.refresh) */
   aktualisierer?: React.ReactNode;
+  /** kleiner Text neben dem Titel — nur die reguläre Dashboard-Seite setzt ihn */
+  titelZusatz?: string;
 }) {
   const countdown = epCountdown(heute);
   const phase = aktuellePhase(heute);
@@ -63,6 +66,7 @@ export function DashboardAnsicht({
           phaseNr={phase.nr}
           phaseName={phase.name}
           epDatumLang={formatDatumLang(EP_DATUM)}
+          titelZusatz={titelZusatz}
         />
         {kopfAktion}
       </div>

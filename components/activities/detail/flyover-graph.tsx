@@ -20,6 +20,8 @@ interface FlyoverGraphProps {
   videoDauerS: number;
   onScrub: (tVideo: number) => void;
   heightPx?: number;
+  /** Radfahrten: Tempo in km/h statt Pace min/km */
+  tempoKmh?: boolean;
 }
 
 const FARBE_ELE = "rgba(220,230,240,0.35)";
@@ -33,6 +35,7 @@ export function FlyoverGraph({
   videoDauerS,
   onScrub,
   heightPx = 110,
+  tempoKmh = false,
 }: FlyoverGraphProps) {
   const statischRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -160,7 +163,7 @@ export function FlyoverGraph({
     // Legende oben rechts (nur vorhandene Reihen)
     const legende: [string, string][] = [
       ["Höhe", "rgba(180,200,220,0.9)"],
-      ["Pace", FARBE_SPEED],
+      [tempoKmh ? "km/h" : "Pace", FARBE_SPEED],
     ];
     if (daten.hatHr) legende.push(["Puls", FARBE_HR]);
     let lx = b - 6;
@@ -174,7 +177,7 @@ export function FlyoverGraph({
       ctx.fillRect(lx - 5, 4, 5, 5);
       lx -= 12;
     }
-  }, [heightPx, track.totalDuration, daten, xVonZeit, zeichneKurven]);
+  }, [heightPx, track.totalDuration, daten, xVonZeit, zeichneKurven, tempoKmh]);
 
   /* Overlay: helle Kurven bis zum Indikator (Clip), Linie, Punkte, Labels */
   const zeichneOverlay = useCallback(() => {
@@ -238,7 +241,7 @@ export function FlyoverGraph({
     if (st.hr != null) punkt(yHr(st.hr, h), FARBE_HR);
 
     // Wertelabels kompakt oben
-    const pace = st.speed > 0.3 ? formatPace(1000 / st.speed) : "–";
+    const pace = st.speed > 0.3 ? (tempoKmh ? `${(st.speed * 3.6).toFixed(1)} km/h` : formatPace(1000 / st.speed)) : "–";
     const label = `${Math.round(st.ele)} m · ${st.hr != null ? `${Math.round(st.hr)} bpm · ` : ""}${pace}`;
     ctx.font = "10px ui-monospace, monospace";
     const tb = ctx.measureText(label).width;
@@ -247,7 +250,7 @@ export function FlyoverGraph({
     ctx.fillRect(lx - 3, 2, tb + 6, 14);
     ctx.fillStyle = "#fff";
     ctx.fillText(label, lx, 12);
-  }, [heightPx, track, daten, videoDauerS, tVideoRef, xVonZeit, yEle, ySpeed, yHr, zeichneKurven]);
+  }, [heightPx, track, daten, videoDauerS, tVideoRef, xVonZeit, yEle, ySpeed, yHr, zeichneKurven, tempoKmh]);
 
   useEffect(() => {
     zeichneStatisch();

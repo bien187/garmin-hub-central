@@ -114,13 +114,13 @@ describe("analysiereSchlaf mit echten Fixtures", () => {
     expect(a.warnungen).toEqual([]);
   });
 
-  it("Taper-Kontext: 04.11. kein Taper, 05.11. Taper, 18.11. EP-Tag 1", () => {
-    expect(phaseKontext("2026-11-04").taper).toBe(false);
-    expect(phaseKontext("2026-11-05")).toMatchObject({ taper: true, tageBisEp: 13 });
-    expect(phaseKontext("2026-11-18")).toMatchObject({ taper: true, epTag: 1 });
-    expect(phaseKontext("2026-11-20")).toMatchObject({ taper: false, epTag: null, tageBisEp: null });
+  it("Taper-Kontext: 31.12. kein Taper, 01.01. Taper, 14.01. EP-Tag 1", () => {
+    expect(phaseKontext("2026-12-31").taper).toBe(false);
+    expect(phaseKontext("2027-01-01")).toMatchObject({ taper: true, tageBisEp: 13 });
+    expect(phaseKontext("2027-01-14")).toMatchObject({ taper: true, epTag: 1 });
+    expect(phaseKontext("2027-01-16")).toMatchObject({ taper: false, epTag: null, tageBisEp: null });
     const { nacht, zusammenfassung } = fixtureNacht("2026-11-04");
-    const taper = analysiereSchlaf({ ...nacht, datum: "2026-11-16" }, [], {}, zusammenfassung);
+    const taper = analysiereSchlaf({ ...nacht, datum: "2027-01-12" }, [], {}, zusammenfassung);
     expect(taper.empfehlungen[0]).toMatch(/Noch 2 Tage bis zur EP/);
   });
 });
