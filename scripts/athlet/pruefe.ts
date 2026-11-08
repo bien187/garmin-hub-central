@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ATHLETEN, ATHLETEN_IDS, type AthletId } from "../../config/athletes/index.ts";
+import { ATHLETEN, ATHLETEN_IDS, type AthletId, type AthletenKonfiguration } from "../../config/athletes/index.ts";
 import { datenbankFingerprint, garminFingerprint } from "../../config/athletes/fingerprint.ts";
 
 const require = createRequire(import.meta.url);
@@ -42,7 +42,11 @@ export const PFLICHT_ENV = [
   "GARMIN_PASSWORD",
 ] as const;
 
-export function pruefeDeployment(wurzel: string, env: Env): Pruefergebnis {
+export function pruefeDeployment(
+  wurzel: string,
+  env: Env,
+  athleten: Readonly<Record<AthletId, Readonly<AthletenKonfiguration>>> = ATHLETEN
+): Pruefergebnis {
   const r: Pruefergebnis = { athlet: null, fehler: [], warnungen: [], info: [] };
 
   /* 1. Athlet eindeutig bestimmen (Lock-Datei ↔ ATHLETE_ID) */
@@ -54,8 +58,8 @@ export function pruefeDeployment(wurzel: string, env: Env): Pruefergebnis {
     return r;
   }
   r.athlet = id;
-  const a = ATHLETEN[id]; // Import validiert bereits alle Konfigurationen (wirft sonst)
-  const andere = ATHLETEN_IDS.filter((x) => x !== id).map((x) => ATHLETEN[x]);
+  const a = athleten[id]; // Import validiert bereits alle Konfigurationen (wirft sonst)
+  const andere = ATHLETEN_IDS.filter((x) => x !== id).map((x) => athleten[x]);
   const lock = leseLock(wurzel);
   r.info.push(`Athlet: ${id} (${a.anzeigename}) · Generator ${a.training.generator} · Ziel ${a.ziel.kurz} ${a.ziel.datum}`);
 

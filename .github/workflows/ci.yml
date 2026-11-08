@@ -1,0 +1,116 @@
+# Prüfungen für Pull Requests und Pushes.
+#  - PR nach main / Push auf main: alles für ALLE drei Athleten
+#  - PR/Push auf athlete/<id>: alles für diesen Athleten (Lock-Datei)
+name: CI
+
+on:
+  pull_request:
+    branches: [main, "athlete/**"]
+  push:
+    branches: [main, "athlete/**", "feature/**"]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  athleten:
+    name: Athleten bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.wahl.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: wahl
+        run: |
+          if [ -f config/athlete.lock ]; then
+            echo "liste=[\"$(tr -d '[:space:]' < config/athlete.lock)\"]" >> "$GITHUB_OUTPUT"
+          else
+            echo 'liste=["me","joel","jere"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  leckschutz:
+    name: Keine Athleten-Änderungen nach main
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Quelle und Dateien prüfen
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$HEAD_REF" == athlete/* ]]; then
+            echo "::error::Athleten-Branches werden nie direkt nach main gemergt. Allgemeine Änderungen per Cherry-Pick in einen feature/-Branch übernehmen (docs/ENTWICKLUNG.md)."
+            exit 1
+          fi
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qx 'config/athlete.lock'; then
+            echo "::error::config/athlete.lock gehört nur auf athlete/<id> — nicht nach main."
+            exit 1
+          fi
+
+  pruefen:
+    name: Typecheck · Lint · Tests (${{ matrix.athlet }})
+    needs: athleten
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        athlet: ${{ fromJson(needs.athleten.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Athletenkonfiguration validieren (Deploy-Guard lokal)
+        run: ATHLETE_ID=${{ matrix.athlet }} node scripts/athlet/pruefe.ts
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: pnpm lint
+      - name: Unit-, Integrations- und Migrationstests
+        run: pnpm vitest run --project ${{ matrix.athlet }}
+      - name: Migration angleichen.sql aktuell
+        run: |
+          node scripts/db/erzeuge-angleichen.mjs
+          git diff --exit-code drizzle/angleichen.sql || { echo "::error::drizzle/angleichen.sql ist veraltet — node scripts/db/erzeuge-angleichen.mjs ausführen"; exit 1; }
+
+  bridge:
+    name: Python-Bridge (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python scripts/garmin/test_schlaf_sync.py
+      - run: python scripts/garmin/test_aktivitaeten_sync.py
+
+  build:
+    name: Build + Bundle-Isolation (${{ matrix.athlet }})
+    needs: [athleten, pruefen]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        athlet: ${{ fromJson(needs.athleten.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Produktions-Build (ohne Secrets, leere Zustände)
+        run: ATHLETE_ID=${{ matrix.athlet }} pnpm build
+      - name: Keine Daten anderer Athleten im Bundle
+        run: ATHLETE_ID=${{ matrix.athlet }} pnpm test:isolation

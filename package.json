@@ -14,7 +14,7 @@
     "db:push": "drizzle-kit push",
     "db:migrate": "node scripts/db/migrate.mjs",
     "athlet:pruefen": "node scripts/athlet/pruefe.ts",
-    "test:isolation": "node scripts/athlet/bundle-isolation.mjs"
+    "test:isolation": "node scripts/athlet/bundle-isolation.ts"
   },
   "dependencies": {
     "@turf/along": "^7.3.5",

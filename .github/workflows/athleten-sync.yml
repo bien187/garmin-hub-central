@@ -1,0 +1,141 @@
+# Übernimmt main kontrolliert in die drei Athleten-Branches.
+#
+# Pro Athlet: main in athlete/<id> mergen → bei Konflikt STOPP + Issue →
+# Tests und Build für genau diesen Athleten → Bundle-Isolation → erst dann
+# Push auf athlete/<id> (Vercel deployt daraufhin produktiv). Schlägt etwas
+# fehl, bleibt der Athleten-Branch unverändert und das Deployment unberührt.
+#
+# Steuerung über Repository-Variablen:
+#   ATHLETEN_SYNC = aus      → nach Push auf main nichts automatisch übernehmen
+#   ATHLETEN_SYNC_MODUS = pr → statt direktem Push einen Pull Request öffnen
+name: Athleten-Sync
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      athlet:
+        description: "Nur diesen Athleten (leer = alle)"
+        required: false
+        type: choice
+        options: ["", me, joel, jere]
+      modus:
+        description: "direkt = nach grünen Tests pushen, pr = Pull Request öffnen"
+        required: false
+        default: direkt
+        type: choice
+        options: [direkt, pr]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: main → athlete/${{ matrix.athlet }}
+    # Automatisch nur, wenn die CI auf main grün war und der Sync nicht pausiert ist
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       vars.ATHLETEN_SYNC != 'aus')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        athlet: [me, joel, jere]
+    concurrency:
+      group: athleten-sync-${{ matrix.athlet }}
+      cancel-in-progress: false
+    env:
+      ZIEL: athlete/${{ matrix.athlet }}
+      MODUS: ${{ inputs.modus || vars.ATHLETEN_SYNC_MODUS || 'direkt' }}
+      QUELLE: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Auswahl
+        id: aktiv
+        run: |
+          if [ -n "${{ inputs.athlet }}" ] && [ "${{ inputs.athlet }}" != "${{ matrix.athlet }}" ]; then
+            echo "laufen=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "laufen=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.aktiv.outputs.laufen == 'true'
+        with:
+          ref: ${{ env.ZIEL }}
+          fetch-depth: 0
+
+      - name: main mergen (Konflikte erkennen)
+        if: steps.aktiv.outputs.laufen == 'true'
+        id: merge
+        run: |
+          git config user.name "garmin-hub-sync[bot]"
+          git config user.email "garmin-hub-sync@users.noreply.github.com"
+          git fetch origin main
+          if git merge-base --is-ancestor "$QUELLE" HEAD; then
+            echo "Bereits aktuell."; echo "neu=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! git merge --no-ff --no-edit -m "merge: main ($(git rev-parse --short "$QUELLE")) → $ZIEL" "$QUELLE"; then
+            git diff --name-only --diff-filter=U > ../konflikte.txt
+            git merge --abort
+            echo "konflikt=true" >> "$GITHUB_OUTPUT"; exit 1
+          fi
+          # Die Lock-Datei bleibt die des Athleten
+          test "$(tr -d '[:space:]' < config/athlete.lock)" = "${{ matrix.athlet }}"
+          echo "neu=true" >> "$GITHUB_OUTPUT"
+
+      - name: Konflikt melden (manuelle Lösung nötig)
+        if: failure() && steps.merge.outputs.konflikt == 'true'
+        run: |
+          titel="Merge-Konflikt: main → $ZIEL"
+          text=$(printf 'Der automatische Sync von `main` (%s) nach `%s` hat Konflikte und wurde gestoppt. Der Athleten-Branch und sein Deployment sind unverändert.\n\nBetroffene Dateien:\n%s\n\nLösung: docs/ENTWICKLUNG.md → „Konflikte lösen".\n\nLauf: %s' \
+            "$QUELLE" "$ZIEL" "$(sed 's/^/- `/; s/$/`/' ../konflikte.txt)" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+          nr=$(gh issue list --state open --search "in:title \"$titel\"" --json number -q '.[0].number')
+          if [ -n "$nr" ]; then gh issue comment "$nr" --body "$text"; else gh issue create --title "$titel" --body "$text"; fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.merge.outputs.neu == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.merge.outputs.neu == 'true'
+        with: { node-version: "24", cache: pnpm }
+      - name: Tests, Build und Isolation für ${{ matrix.athlet }}
+        if: steps.merge.outputs.neu == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/athlet/pruefe.ts
+          npx tsc --noEmit
+          pnpm lint
+          pnpm vitest run --project ${{ matrix.athlet }}
+          pnpm build
+          pnpm test:isolation
+
+      - name: Übernehmen (Push oder Pull Request)
+        if: steps.merge.outputs.neu == 'true'
+        run: |
+          if [ "$MODUS" = "pr" ]; then
+            zweig="sync/main-to-${{ matrix.athlet }}-$(git rev-parse --short "$QUELLE")"
+            git push origin "HEAD:refs/heads/$zweig"
+            gh pr create --base "$ZIEL" --head "$zweig" --title "Sync: main → $ZIEL" \
+              --body "Tests, Build und Bundle-Isolation für \`${{ matrix.athlet }}\` sind grün. Mergen löst das Produktions-Deployment aus."
+          else
+            git push origin "HEAD:$ZIEL"
+          fi
+
+      - name: Protokoll
+        if: always() && steps.aktiv.outputs.laufen == 'true'
+        run: |
+          {
+            echo "### main → $ZIEL"
+            echo "- Quelle: \`$QUELLE\`"
+            echo "- Modus: $MODUS"
+            echo "- Merge: ${{ steps.merge.outputs.konflikt == 'true' && 'KONFLIKT – gestoppt, Issue erstellt' || (steps.merge.outputs.neu == 'true' && 'übernommen' || 'bereits aktuell') }}"
+            echo "- Ergebnis: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
