@@ -19,12 +19,46 @@ interface AdhocErgebnis {
     dauerMin?: number;
     metronom?: boolean;
     uebungen?: { name: string; saetze: number; wdh?: number; dauerS?: number; pauseS?: number; proSeite?: boolean; teil?: string }[];
+    schritte?: Schritt[];
   };
   erwarteterTrimp: number;
   tsbMorgen: number | null;
   tsbHeute: number | null;
   hinweis: string | null;
   routenVorschlaege: { id: string; name: string; distanzM: number; hmAuf: number }[];
+}
+
+interface Schritt {
+  art: string;
+  dauerWert?: number;
+  wiederholungen?: number;
+  schritte?: Schritt[];
+}
+
+const RAD_TYPEN = [
+  { wert: "grundlage", label: "Grundlage" },
+  { wert: "lang", label: "Lange Ausfahrt" },
+  { wert: "sweetspot", label: "Sweet Spot" },
+  { wert: "schwelle", label: "Schwelle" },
+  { wert: "vo2max", label: "VO2max" },
+  { wert: "sprints", label: "Sprints" },
+  { wert: "erholung", label: "Erholung" },
+] as const;
+
+const minText = (s?: number) => (s == null ? "" : s < 60 ? `${s} s` : `${Math.round(s / 60)}′`);
+
+/** „Einfahren 15′ · 6 × (4′ / 4′ locker) · Ausfahren 10′" */
+function ablauf(schritte: Schritt[]): string {
+  return schritte
+    .map((s) => {
+      if (s.art === "wiederholung") {
+        const [a, b] = s.schritte ?? [];
+        return `${s.wiederholungen ?? 1} × (${minText(a?.dauerWert)}${b ? ` / ${minText(b.dauerWert)} locker` : ""})`;
+      }
+      const name = s.art === "aufwaermen" ? "Einfahren" : s.art === "auslaufen" ? "Ausfahren" : s.art === "erholung" ? "Pause" : "Block";
+      return `${name} ${minText(s.dauerWert)}`;
+    })
+    .join(" · ");
 }
 
 const FOKUS = [
@@ -37,7 +71,8 @@ const FOKUS = [
 /** „Heute frei Schnauze": Wunsch → Workout mit echten Zonen-Paces bzw. nur Körpergewicht (max. 45 Min) */
 export function WorkoutGenerator() {
   const demo = useIstDemo();
-  const [sport, setSport] = useState<"laufen" | "bodyweight">("laufen");
+  const [sport, setSport] = useState<"laufen" | "rad" | "bodyweight">("rad");
+  const [radTyp, setRadTyp] = useState<(typeof RAD_TYPEN)[number]["wert"]>("vo2max");
   const [fokus, setFokus] = useState<(typeof FOKUS)[number]["wert"]>("liegestuetze");
   const [modus, setModus] = useState<"distanz" | "dauer">("distanz");
   const [distanzKm, setDistanzKm] = useState("6");
@@ -57,8 +92,9 @@ export function WorkoutGenerator() {
       body: JSON.stringify({
         sport,
         fokus,
+        radTyp,
         distanzM: sport === "laufen" && modus === "distanz" ? Number(distanzKm) * 1000 : undefined,
-        dauerMin: sport === "bodyweight" || modus === "dauer" ? Number(dauerMin) : undefined,
+        dauerMin: sport !== "laufen" || modus === "dauer" ? Number(dauerMin) : undefined,
         anstrengung,
         mitHm,
         speichern: true,
@@ -66,7 +102,7 @@ export function WorkoutGenerator() {
     });
     setLaedt(false);
     if (res.ok) setErgebnis(await res.json());
-    else setMeldung("Generierung fehlgeschlagen.");
+    else setMeldung(fehlerText(await res.json().catch(() => ({})), "Generierung fehlgeschlagen."));
   }
 
   async function aufDieUhr() {
@@ -80,25 +116,48 @@ export function WorkoutGenerator() {
   return (
     <div className="space-y-4">
       <div className="flex rounded-lg bg-muted p-0.5">
-        {(["laufen", "bodyweight"] as const).map((s) => (
+        {(["rad", "laufen", "bodyweight"] as const).map((s) => (
           <button
             key={s}
             onClick={() => {
               setSport(s);
               setErgebnis(null);
               if (s === "bodyweight") setDauerMin("45");
+              if (s === "rad") setDauerMin("75");
             }}
             className={cn(
               "min-h-10 flex-1 rounded-md text-sm",
               sport === s ? "bg-background font-medium" : "text-muted-foreground"
             )}
           >
-            {s === "laufen" ? "Laufen" : "Bodyweight"}
+            {s === "laufen" ? "Laufen" : s === "rad" ? "Rad" : "Bodyweight"}
           </button>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {sport === "bodyweight" ? (
+        {sport === "rad" ? (
+          <div className="sm:col-span-2">
+            <div className="mb-1 text-xs text-muted-foreground">Rad-Einheit</div>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-0.5 sm:grid-cols-4">
+              {RAD_TYPEN.map((t) => (
+                <button
+                  key={t.wert}
+                  onClick={() => setRadTyp(t.wert)}
+                  className={cn("min-h-10 rounded-md text-sm", radTyp === t.wert ? "bg-background font-medium" : "text-muted-foreground")}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <Input type="number" inputMode="numeric" min={20} max={240} value={dauerMin} onChange={(e) => setDauerMin(e.target.value)} />
+              <span className="shrink-0 text-sm text-muted-foreground">Min (20–240)</span>
+            </div>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Intervalle füllen die Zeit mit Ein-/Ausfahren und Grundlage. Ziele nach Rad-Pulszonen, mit FTP (Einstellungen) auch in Watt.
+            </p>
+          </div>
+        ) : sport === "bodyweight" ? (
           <div>
             <div className="mb-1 text-xs text-muted-foreground">Fokus (nur Körpergewicht)</div>
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-0.5">
@@ -167,7 +226,7 @@ export function WorkoutGenerator() {
           <p className="mt-1 text-[10px] text-muted-foreground">Max. 45 Min inkl. Ein- und Auslaufen.</p>
         </div>
         )}
-        <div>
+        {sport !== "rad" && <div>
           <div className="mb-1 text-xs text-muted-foreground">Anstrengung</div>
           <div className="flex rounded-lg bg-muted p-0.5">
             {(["locker", "mittel", "hart"] as const).map((a) => (
@@ -192,7 +251,7 @@ export function WorkoutGenerator() {
             />
             Mit Höhenmetern
           </label>}
-        </div>
+        </div>}
       </div>
 
       <Button onClick={generiere} disabled={demo || laedt} className="w-full sm:w-auto">
@@ -221,6 +280,9 @@ export function WorkoutGenerator() {
                 <Watch className="size-4" /> Auf die Uhr
               </Button>
             </div>
+            {ergebnis.struktur.sport === "rad" && (ergebnis.struktur.schritte?.length ?? 0) > 0 && (
+              <p className="stat-mono rounded-lg bg-muted px-3 py-2 text-xs">{ablauf(ergebnis.struktur.schritte!)}</p>
+            )}
             {ergebnis.struktur.sport === "kraft" && (ergebnis.struktur.uebungen?.length ?? 0) > 0 && (
               <ol className="space-y-1">
                 {ergebnis.struktur.uebungen!.map((u, i) => (

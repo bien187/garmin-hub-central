@@ -5,7 +5,8 @@ import { addTage, heuteIso, montagVon } from "@/lib/format";
 import { aktuellePhase } from "@/lib/ep/phasen";
 import { ladeAnpassungen, ladeRennrad, ladeZeitfenster } from "@/lib/server/plan-service";
 import { ladeProfil } from "@/lib/profile";
-import { MIN_SLOT_MIN } from "@/lib/engine/plan";
+import { MIN_SLOT_MIN, STANDARD_VERFUEGBAR_MIN } from "@/lib/engine/plan";
+import { radBlock, standardZeit } from "@/lib/engine/rad-plan";
 
 /** GET /api/plan?woche=2026-07-20 — Einheiten + Hinweise der Woche */
 export async function GET(req: NextRequest) {
@@ -31,7 +32,18 @@ export async function GET(req: NextRequest) {
     .where(eq(tables.appSettings.key, `plan_hinweise_${montag}`));
 
   const profil = await ladeProfil();
-  const phase = aktuellePhase(montag, profil.niveau);
+  const radModus = profil.planModus !== "ep";
+  const block = radBlock(montag);
+  const phase = radModus
+    ? { nr: block.woche, name: `Block-Woche ${block.woche}/4 · ${block.name}`, fokus: block.fokus }
+    : aktuellePhase(montag, profil.niveau);
+  // Zeitfenster, die gelten, wenn ein Tag nicht eingetragen ist
+  const standardZeitfenster = Object.fromEntries(
+    Array.from({ length: 7 }, (_, i) => {
+      const d = addTage(montag, i);
+      return [d, radModus ? standardZeit(d) : STANDARD_VERFUEGBAR_MIN];
+    })
+  );
   const zeitfenster = await ladeZeitfenster(montag);
 
   return NextResponse.json({
@@ -41,6 +53,8 @@ export async function GET(req: NextRequest) {
     hinweise: (hinweisRows[0]?.value as string[] | undefined) ?? [],
     anpassungen: await ladeAnpassungen(montag),
     zeitfenster,
+    standardZeitfenster,
+    modus: radModus ? "rad" : "ep",
     rennrad: await ladeRennrad().catch(() => null),
     // abgeleitet für ältere Clients/Demo: Tage mit zu wenig Zeit
     nichtVerfuegbar: Object.entries(zeitfenster)

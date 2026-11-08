@@ -9,7 +9,7 @@ Spezifikation des Originals: `instructions.md`; Jere-Änderungen:
 
 - Nur Boden und Körpergewicht. Übungen mit Gerät (`braucht` ≠ `"keine"` in
   `lib/engine/bodyweight.ts`) nur, wenn im Profil bestätigt (`profil.ausruestung`).
-- Keine Einheit über 45 Min (`MAX_EINHEIT_MIN`, Dauer via `lib/engine/dauer.ts`).
+- Plan-Ausrichtung `profil.planModus`: „rad“ (Standard, `lib/engine/rad-plan.ts`, Dauer = Zeitfenster, keine feste Grenze) oder „ep“ (`lib/engine/plan.ts`, keine Einheit über 45 Min, Taper).
 - Keine fixen Trainingstage; Zeitfenster je Tag (`plan_zeitfenster_<montag>`).
 - Verpasstes nie zusätzlich nachholen; höchstens eine Einheit pro Tag.
 - Selbstangaben (`profil.ausgangswerte`) sind keine Messungen und nie EP-Noten.

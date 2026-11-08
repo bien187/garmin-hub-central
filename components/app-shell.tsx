@@ -7,6 +7,7 @@ import {
   Activity,
   CalendarRange,
   LayoutDashboard,
+  BarChart3,
   Map as MapIcon,
   PersonStanding,
   Settings,
@@ -19,6 +20,7 @@ import { DEMO_BASIS, istDemoPfad, mitBasis, ohneBasis } from "@/lib/demo/pfade";
 
 const TABS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/daten", label: "Daten", icon: BarChart3 },
   { href: "/activities", label: "Aktivitäten", icon: Activity },
   { href: "/map", label: "Karte", icon: MapIcon },
   { href: "/plan", label: "Plan", icon: CalendarRange },
@@ -99,7 +101,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!demo && pathname === "/login") return <>{children}</>;
 
   const fullBleed = pathname === "/map";
-  const aktiverIndex = TABS.findIndex((t) => isActive(pathname, t.href));
+  // Die Datenseite gibt es nur in der App, nicht in der öffentlichen Demo
+  const tabs = demo ? TABS.filter((t) => t.href !== "/daten") : TABS;
+  const aktiverIndex = tabs.findIndex((t) => isActive(pathname, t.href));
 
   // Fester App-Rahmen mit gemessener Höhe (`--app-h`), weil 100dvh im
   // iOS-Standalone die Bildschirmhöhe unterschätzt.
@@ -130,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </Link>
         <nav className="flex flex-1 flex-col gap-1 px-3">
-          {TABS.map(({ href, label, icon: Icon }) => (
+          {tabs.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={ziel(href)}
@@ -188,12 +192,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             als zu hohe Navigationsleiste. */}
         {!tastaturOffen && (
           <nav className="nav-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-sidebar/95 backdrop-blur md:hidden">
-            <div className="relative grid h-full grid-cols-5">
+            <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
               {/* Aktiv-Indikator: fährt per translateX zur aktiven Zelle (§6 Nr.1) */}
               {aktiverIndex >= 0 && (
                 <div
-                  className="pointer-events-none absolute top-0 left-0 h-0.5 w-1/5"
+                  className="pointer-events-none absolute top-0 left-0 h-0.5"
                   style={{
+                    width: `${100 / tabs.length}%`,
                     transform: `translateX(${aktiverIndex * 100}%)`,
                     transition: "transform var(--dur-base) var(--ease-base)",
                   }}
@@ -201,7 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="mx-auto h-full w-8 rounded-full bg-primary" />
                 </div>
               )}
-              {TABS.map(({ href, label, icon: Icon }) => {
+              {tabs.map(({ href, label, icon: Icon }) => {
                 const active = isActive(pathname, href);
                 return (
                   <Link

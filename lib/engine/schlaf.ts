@@ -677,7 +677,7 @@ export function regelBewertung(
 /* Empfehlungen, Warnungen, Fazit                                      */
 /* ------------------------------------------------------------------ */
 
-const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf", "probe_ep"];
+const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf", "probe_ep", "rad_intervalle"];
 const BEIN_TYPEN = ["lastlauf", "kraft", "huegel_intervalle", "langer_lauf"];
 
 export function phaseKontext(datum: string): SchlafAnalyse["phaseKontext"] {

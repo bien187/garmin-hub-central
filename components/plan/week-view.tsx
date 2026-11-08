@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { taperRegelFuerTag } from "@/lib/engine/taper";
 import { istEpTag, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
 import { einheitDauerMin, uebungDauerS } from "@/lib/engine/dauer";
-import { ZEITFENSTER_OPTIONEN } from "@/lib/engine/verfuegbarkeit";
+import { Slider } from "@/components/ui/slider";
 import type { KraftUebung, WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 interface PlanEinheit {
@@ -70,6 +70,10 @@ interface PlanDaten {
   nichtVerfuegbar: string[];
   /** verfügbare Minuten je Tag (fehlt ein Tag → flexibel, 45 Min) */
   zeitfenster?: Record<string, number>;
+  /** Zeitfenster, die ohne Eintrag gelten (Rennrad: Mo–Fr 60, Sa/So 120) */
+  standardZeitfenster?: Record<string, number>;
+  /** Plan-Ausrichtung */
+  modus?: "rad" | "ep";
   /** Rennrad: Schalter + aus Garmin-Fahrten erkannte Tage */
   rennrad?: {
     aktiv: boolean;
@@ -112,7 +116,47 @@ const TYP_FARBEN: Record<string, string> = {
   ruhe: "border-l-muted",
   ep: "border-l-ep",
   rennrad: "border-l-chart-3",
+  rad_intervalle: "border-l-status-red",
 };
+
+/** „–", „45′", „1:30 h" */
+function zeitText(min: number): string {
+  if (min <= 0) return "–";
+  if (min < 60) return `${min}′`;
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h`;
+}
+
+/** Slider fürs Zeitfenster eines Tages — speichert erst beim Loslassen */
+function ZeitfensterRegler({
+  wert,
+  label,
+  disabled,
+  onCommit,
+}: {
+  wert: number;
+  label: string;
+  disabled: boolean;
+  onCommit: (min: number) => void;
+}) {
+  const [lokal, setLokal] = useState(wert);
+  useEffect(() => setLokal(wert), [wert]);
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <Slider
+        aria-label={label}
+        min={0}
+        max={240}
+        step={15}
+        value={[lokal]}
+        disabled={disabled}
+        onValueChange={(v) => setLokal(v[0])}
+        onValueCommit={(v) => v[0] !== wert && onCommit(v[0])}
+        className="min-h-11 flex-1"
+      />
+      <span className="stat-mono w-14 shrink-0 text-right text-xs">{zeitText(lokal)}</span>
+    </div>
+  );
+}
 
 /** Erledigt/Zurücksetzen für einen Plan-Eintrag (aufgeklappte Ansicht und EP-Sheet) */
 function StatusKnopf({
@@ -320,7 +364,7 @@ export function WeekView() {
           </div>
           {daten && (
             <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-primary">
-              Phase {daten.phase.nr}: {daten.phase.name}
+              {daten.modus === "rad" ? daten.phase.name : <>Phase {daten.phase.nr}: {daten.phase.name}</>}
               {daten.phase.nr === 3 && TAPER_START > woche && TAPER_START <= addTage(woche, 6) && (
                 <> · Taper ab {formatDatum(TAPER_START)}</>
               )}
@@ -348,7 +392,9 @@ export function WeekView() {
                   {(() => {
                     const gesperrt = WOCHENTAGE.filter((_, i) => daten.nichtVerfuegbar.includes(addTage(woche, i))).length;
                     return gesperrt === 0
-                      ? "Alle Tage flexibel (bis 45 Min) · zum Anpassen öffnen"
+                      ? daten.modus === "rad"
+                        ? "Standard: Mo–Fr 1 h, Sa/So 2 h · zum Anpassen öffnen"
+                        : "Alle Tage flexibel (bis 45 Min) · zum Anpassen öffnen"
                       : `${gesperrt} ${gesperrt === 1 ? "Tag" : "Tage"} ohne Zeit · zum Anpassen öffnen`;
                   })()}
                 </span>
@@ -359,18 +405,20 @@ export function WeekView() {
           {tageOffen && (
           <div id="trainingstage-liste" className="space-y-2 px-3 pb-3">
           <p className="text-xs text-muted-foreground">
-            Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. 45 Min).
+            {daten.modus === "rad"
+              ? "Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und füllt dein Zeitfenster — ohne Eintrag Mo–Fr 1 h, Sa/So 2 h."
+              : "Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. 45 Min)."}
           </p>
           {daten.rennrad && (
             <div className="rounded-lg bg-muted px-3 py-2">
               <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
                 <span>
-                  <span className="block">Rennradfahren einplanen</span>
+                  <span className="block">{daten.modus === "rad" ? "An meinen üblichen Rad-Tagen planen" : "Rennradfahren einplanen"}</span>
                   <span className="block text-[10px] text-muted-foreground">
                     {daten.rennrad.muster
                       ? `Erkannt aus ${daten.rennrad.muster.fahrten} Fahrten (${daten.rennrad.muster.wochen} Wochen): ${daten.rennrad.muster.tage
                           .map((t) => `${WOCHENTAGE[t.wochentag]} Ø ${t.dauerMin}′`)
-                          .join(" · ")} — ersetzt lockere Läufe.`
+                          .join(" · ")}${daten.modus === "rad" ? " — Rad-Einheiten bevorzugt dort, lange Ausfahrt am längsten Tag." : " — ersetzt lockere Läufe."}`
                       : "Noch keine regelmässigen Rennradfahrten erkannt (mind. 2 am selben Wochentag)."}
                   </span>
                 </span>
@@ -391,32 +439,18 @@ export function WeekView() {
                 ? daten.rennrad.muster?.tage.find((t) => t.wochentag === i)
                 : undefined;
             const aktuell = daten.zeitfenster?.[datum] ?? (daten.nichtVerfuegbar.includes(datum) ? 0 : null);
-            return <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-              <span className="shrink-0">
+            return <div key={datum} className="flex min-h-11 items-center justify-between gap-4 text-sm">
+              <span className="w-28 shrink-0">
                 {tag} · {formatDatum(datum)}
                 {radTag && <span className="block text-[10px] text-chart-3">Rennrad Ø {radTag.dauerMin}′</span>}
               </span>
               {ep ? <span className="text-xs font-medium text-ep">EP · fix</span> :
-                <div className="flex gap-1" role="group" aria-label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}>
-                  {ZEITFENSTER_OPTIONEN.map((min) => {
-                    const aktiv = aktuell === min || (aktuell == null && min === 45);
-                    return (
-                      <button
-                        key={min}
-                        type="button"
-                        aria-pressed={aktiv}
-                        disabled={demo || laedt || pushProgress != null || datum < heute}
-                        onClick={() => setzeZeitfenster(datum, min)}
-                        className={cn(
-                          "stat-mono min-h-11 min-w-11 rounded-lg px-1.5 text-[11px] disabled:opacity-50",
-                          aktiv ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                        )}
-                      >
-                        {min === 0 ? "–" : `${min}′`}
-                      </button>
-                    );
-                  })}
-                </div>}
+                <ZeitfensterRegler
+                  wert={aktuell ?? daten.standardZeitfenster?.[datum] ?? 45}
+                  label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}
+                  disabled={demo || laedt || pushProgress != null || datum < heute}
+                  onCommit={(min) => setzeZeitfenster(datum, min)}
+                />}
             </div>;
           })}
           </div>

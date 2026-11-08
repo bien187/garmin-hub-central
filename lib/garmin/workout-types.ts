@@ -15,6 +15,13 @@ export interface PaceZiel {
   bisSproKm: number;
 }
 
+/** Leistungsziel (Watt) — nur mit bekannter FTP */
+export interface WattZiel {
+  typ: "watt";
+  vonW: number;
+  bisW: number;
+}
+
 export interface HrZiel {
   typ: "hr";
   vonBpm: number;
@@ -26,7 +33,7 @@ export interface WorkoutSchritt {
   dauerTyp: "zeit" | "distanz" | "offen";
   /** Sekunden bzw. Meter */
   dauerWert?: number;
-  ziel?: PaceZiel | HrZiel;
+  ziel?: PaceZiel | HrZiel | WattZiel;
   wiederholungen?: number;
   schritte?: WorkoutSchritt[];
   notiz?: string;

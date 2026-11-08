@@ -64,6 +64,13 @@ export interface Profil {
   ausgangswerte: Ausgangswerte;
   /** true, sobald Gewicht/HFmax in den Einstellungen bestätigt wurden */
   profilBestaetigt: boolean;
+  /**
+   * Plan-Ausrichtung: „rad" = geführter Plan mit Rennrad-Schwerpunkt
+   * (Standard), „ep" = EP-Vorbereitung (Taper, EP-Disziplinen).
+   */
+  planModus: "rad" | "ep";
+  /** Functional Threshold Power in Watt — nur selbst eingetragen, nie geschätzt */
+  ftpW: number | null;
 }
 
 /**
@@ -80,11 +87,13 @@ export const PROFIL_DEFAULTS: Profil = {
   hfMax: 195,
   lastZuschlagSproKmPro10kg: 8.5, // ~7–10 s/km pro 10 kg, Literatur-Startwert, auto-kalibriert
   stiefelMalusSproKm: 10,
-  wochenBudgetH: 4.5, // ~6 Einheiten à 30–45 Min
+  wochenBudgetH: 7, // Rennrad-Schwerpunkt: ~6 Einheiten, lange Ausfahrt am Wochenende
   niveau: "sehr_fit",
   ausruestung: AUSRUESTUNG_KEINE,
   ausgangswerte: AUSGANGSWERTE_JERE,
   profilBestaetigt: false,
+  planModus: "rad",
+  ftpW: null,
 };
 
 /** Karvonen-Herzfrequenzzonen aus Profil */

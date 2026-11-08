@@ -6,10 +6,14 @@ import { ProbeEp } from "@/components/plan/probe-ep";
 import { BenchmarkListe } from "@/components/plan/benchmark-liste";
 import { Leistungsanalyse } from "@/components/plan/leistungsanalyse";
 
-export const PLAN_TABS = ["woche", "generator", "benchmarks", "probe"] as const;
+export const PLAN_TABS = ["woche", "generator", "ep"] as const;
 
-/** Tab-Wert aus `?tab=` prüfen (unbekannt → Woche) */
+/**
+ * Tab-Wert aus `?tab=` prüfen (unbekannt → Woche). Ältere Links auf
+ * „benchmarks" und „probe" landen im EP-Tab (EP liegt im Hintergrund).
+ */
 export function planStartTab(tab: string | undefined): string {
+  if (tab === "benchmarks" || tab === "probe") return "ep";
   return PLAN_TABS.includes(tab as (typeof PLAN_TABS)[number]) ? (tab as string) : "woche";
 }
 
@@ -25,11 +29,8 @@ export function PlanAnsicht({ start }: { start: string }) {
           <TabsTrigger value="generator" className="min-h-10 flex-1">
             Generator
           </TabsTrigger>
-          <TabsTrigger value="benchmarks" className="min-h-10 flex-1">
-            Benchmarks
-          </TabsTrigger>
-          <TabsTrigger value="probe" className="min-h-10 flex-1">
-            Probe-EP
+          <TabsTrigger value="ep" className="min-h-10 flex-1">
+            EP
           </TabsTrigger>
         </TabsList>
         <TabsContent value="woche" className="mt-4">
@@ -38,12 +39,14 @@ export function PlanAnsicht({ start }: { start: string }) {
         <TabsContent value="generator" className="mt-4">
           <WorkoutGenerator />
         </TabsContent>
-        <TabsContent value="benchmarks" className="mt-4 space-y-6">
+        <TabsContent value="ep" className="mt-4 space-y-6">
+          <p className="text-xs text-muted-foreground">
+            Eignungsprüfung 14./15. Januar 2027 — im Hintergrund: Benchmarks, Notenstand, Leistungsanalyse und
+            Probe-EP. Die Plan-Ausrichtung lässt sich in den Einstellungen auf „EP-Vorbereitung“ umstellen.
+          </p>
           <Leistungsanalyse />
           <BenchmarkForm />
           <BenchmarkListe />
-        </TabsContent>
-        <TabsContent value="probe" className="mt-4">
           <ProbeEp />
         </TabsContent>
       </Tabs>

@@ -15,6 +15,8 @@ import { aktuellePhase, epCountdown } from "@/lib/ep/phasen";
 import { EP_DATUM } from "@/lib/ep/konstanten";
 import { formatDatumLang, formatDauer, formatKm } from "@/lib/format";
 import { tsbZone } from "@/lib/engine/fitness";
+import { radBlock } from "@/lib/engine/rad-plan";
+import { montagVon } from "@/lib/format";
 
 /**
  * Dashboard-Ansicht ohne Datenzugriff. Die reguläre Startseite (app/page.tsx)
@@ -42,6 +44,9 @@ export function DashboardAnsicht({
 }) {
   const countdown = epCountdown(heute);
   const phase = aktuellePhase(heute);
+  // Rennrad-Ausrichtung: EP im Hintergrund (ältere Demo-Daten ohne Feld → EP-Ansicht)
+  const radModus = d.profil?.planModus === "rad";
+  const block = radBlock(montagVon(heute));
 
   const tsbInfo =
     d.tsbHeute == null
@@ -67,6 +72,14 @@ export function DashboardAnsicht({
           phaseName={phase.name}
           epDatumLang={formatDatumLang(EP_DATUM)}
           titelZusatz={titelZusatz}
+          trainingsWoche={
+            radModus
+              ? {
+                  stunden: d.konsistenz?.wochen.at(-1)?.stunden ?? 0,
+                  block: `Block-Woche ${block.woche}/4 · ${block.name}`,
+                }
+              : undefined
+          }
         />
         {kopfAktion}
       </div>
@@ -93,8 +106,8 @@ export function DashboardAnsicht({
           </CardContent>
         </Card>
 
-        {/* EP-Prognose */}
-        <Card className="lg:col-span-2">
+        {/* EP-Prognose — in der Rennrad-Ausrichtung im EP-Tab des Plans */}
+        {!radModus && <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               EP-Noten · aktueller Stand
@@ -103,7 +116,7 @@ export function DashboardAnsicht({
           <CardContent>
             <EpWidget prognose={d.epPrognose} />
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Schlaf letzte Nacht — eigene Suspense-Grenze, blockiert das Dashboard nicht */}
         {schlafKachel}

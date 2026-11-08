@@ -20,6 +20,7 @@ import { addTage, heuteIso, isoDatum, montagVon, tageDiff } from "@/lib/format";
 import { ladeLaufModell, lastlaufModellSekunden } from "./ep-service";
 import type { DisziplinId } from "@/lib/ep/disziplinen";
 import { erkenneRennradMuster, istRennrad, type RennradMuster } from "@/lib/engine/rennrad";
+import { generiereRadWoche, radBlock } from "@/lib/engine/rad-plan";
 
 import { istKraft, istLauf } from "./compute";
 import { standardSyncToGarmin } from "./plan-sync";
@@ -240,8 +241,10 @@ export async function generiereUndSpeichereWoche(
     // Zone 2, die die Uhr später in der Aktivität ausweist.
     const zonen = await ladeZonen("running");
     const rennrad = await ladeRennrad();
-    const radZonen = rennrad.aktiv && rennrad.muster ? await ladeZonen("road_biking") : null;
-    let plan = generiereWochenplan({
+    const radModus = profil.planModus !== "ep";
+    const radZonen = radModus || (rennrad.aktiv && rennrad.muster) ? await ladeZonen("road_biking") : null;
+    const generator = radModus ? generiereRadWoche : generiereWochenplan;
+    let plan = generator({
       wochenstart: montag,
       phaseNr: phase.nr,
       restwochen: restwochen(montag),
@@ -273,6 +276,8 @@ export async function generiereUndSpeichereWoche(
       entlastung: istEntlastungswoche(montag, profil.niveau),
       marschSchaetzungS,
       rennrad: rennrad.aktiv && rennrad.muster && radZonen ? { muster: rennrad.muster, z2: radZonen.z2 } : null,
+      radZonen: radZonen ?? undefined,
+      ftpW: profil.ftpW,
     });
 
     // Vollständige, Taper-konforme Woche (auch für belegte Tage) — Quelle für
@@ -280,8 +285,10 @@ export async function generiereUndSpeichereWoche(
     const generiert = plan.einheiten;
     const fix = new Set(belegt);
     plan = { ...plan, einheiten: plan.einheiten.filter((e) => e.datum >= ab && !fix.has(e.datum)) };
-    // Taper-Tagesregeln erneut durchsetzen (idempotent)
-    plan = { ...plan, einheiten: erzwingeTaperGrenzen(plan.einheiten, { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 }) };
+    // Taper-Tagesregeln erneut durchsetzen (idempotent) — nur EP-Ausrichtung
+    if (!radModus) {
+      plan = { ...plan, einheiten: erzwingeTaperGrenzen(plan.einheiten, { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 }) };
+    }
     const bestand = planeBestand({
       bestehende: bestehende.map((b) => ({
         id: b.id,
@@ -297,6 +304,7 @@ export async function generiereUndSpeichereWoche(
       heute: ab,
       gesperrt,
       belegt,
+      taper: !radModus,
     });
     plan = { ...plan, einheiten: bestand.einfuegen, hinweise: [...plan.hinweise, ...bestand.hinweise] };
     for (const id of bestand.loeschen) {
@@ -313,7 +321,9 @@ export async function generiereUndSpeichereWoche(
       await db.insert(tables.plannedWorkouts).values({
         id: randomUUID(),
         datum: e.datum,
-        phase: e.datum >= TAPER_START ? 4 : aktuellePhase(e.datum, profil.niveau).nr,
+        phase: radModus
+          ? radBlock(montagVon(e.datum)).woche
+          : e.datum >= TAPER_START ? 4 : aktuellePhase(e.datum, profil.niveau).nr,
         typ: e.typ,
         titel: e.titel,
         beschreibung: e.beschreibung,
@@ -327,7 +337,7 @@ export async function generiereUndSpeichereWoche(
     /* Nach der EP gibt es keinen Plan (RS): Wird die EP-Woche (oder später)
        neu generiert, verschwinden auch veraltete, nie übertragene Einheiten
        nach der Regeneration samt ihren Wochenhinweisen. */
-    if (wochenende >= EP_TAG_2) {
+    if (!radModus && wochenende >= EP_TAG_2) {
       const bis = wochenende > REGENERATION_BIS ? wochenende : REGENERATION_BIS;
       await db
         .delete(tables.plannedWorkouts)
@@ -387,7 +397,9 @@ export async function bewerteWocheNeu(): Promise<boolean> {
     .from(tables.plannedWorkouts)
     .where(and(gte(tables.plannedWorkouts.datum, montag), lte(tables.plannedWorkouts.datum, addTage(montag, 6))))
     .limit(1);
-  if (vorhanden.length === 0 || heute > REGENERATION_BIS) return false;
+  if (vorhanden.length === 0) return false;
+  // EP-Ausrichtung: nach der Regeneration gibt es keinen Plan mehr
+  if ((await ladeProfil()).planModus === "ep" && heute > REGENERATION_BIS) return false;
   await generiereUndSpeichereWoche(montag);
   return true;
 }

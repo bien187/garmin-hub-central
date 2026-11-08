@@ -75,6 +75,27 @@ höchstens 45 Minuten pro Einheit.
 - Readiness-Ampel heute (Training Readiness, Body Battery, HRV, Schlaf): rot heisst heute keine Einheit, gelb heisst heute nichts Hartes.
 - Nach jedem Sync wird die Restwoche neu verteilt. Übertragene, erledigte und vergangene Einträge bleiben unangetastet.
 
+### Rennrad-Ausrichtung (Standard seit 08.11.2026)
+
+Auf Wunsch: weniger EP-spezifisch, mehr Datenseite und geführter Plan mit Rennrad-Schwerpunkt.
+
+- **Plan-Ausrichtung** (Einstellungen): „Rennrad“ (Standard) oder „EP-Vorbereitung“ (bisheriger Plan mit Taper und 45-Min-Grenze, unverändert). `profil.planModus`, Auswahl des Generators in `lib/server/plan-service.ts`.
+- **Rennrad-Plan** (`lib/engine/rad-plan.ts`): 4-Wochen-Blöcke ab PLAN_START (3 Aufbau, 1 Entlastung). Pro Woche 2 Qualitätseinheiten Rad (VO2max/Sprints bzw. Schwelle/Sweet Spot im Wochenwechsel), lange Ausfahrt, Grundlage (in der Entlastung Erholungsfahrt), Bodyweight für Beine/Rumpf und Oberkörper, 1 lockerer Lauf. 6 Einheiten, Entlastung 4. Gleiche Schutzregeln wie der EP-Plan; die Neubewertung mitten in der Woche plant für die restlichen Tage nie mehr Einheiten als ein frischer Plan. Rad-Einheiten bevorzugt an Jeres üblichen Rad-Tagen, die lange Ausfahrt am längsten üblichen Tag.
+- **Keine feste Dauergrenze:** Die Dauer folgt dem Zeitfenster pro Tag, gesetzt per **Slider** (0–4 h, 15-Min-Schritte; ohne Eintrag Mo–Fr 1 h, Sa/So 2 h).
+- **Rad-Trainingsbibliothek** (`lib/engine/rad-training.ts`): Grundlage, lange Ausfahrt, Erholung, Sweet Spot, Schwelle, VO2max, Sprints. Ziele nach Garmins Rad-Pulszonen; mit eingetragener **FTP** zusätzlich Watt-Ziele (Garmin `power.zone`). Die FTP wird nie geschätzt. Intervallzahl und Grundlagenblock passen sich der Zeit an; ist zu wenig Zeit, entfällt die Einheit.
+- **EP im Hintergrund:** kein Taper. Die EP-Tage bleiben fixe Termine, an den 2 Tagen davor und am Tag danach nichts Hartes. Der Plan läuft nach der EP weiter. Benchmarks, Leistungsanalyse und Probe-EP liegen im Plan-Tab „EP“.
+- **Dashboard:** Kopfzeile „Trainingswoche“ (Stunden dieser Woche, Block-Woche, EP klein daneben, Easter Egg neben dem Titel); die EP-Noten-Karte ist ausgeblendet.
+- **Generator „Heute frei Schnauze“:** neuer Rad-Modus (Einheitstyp + Dauer 20–240 Min).
+
+### Datenseite (`/daten`)
+
+`lib/engine/daten.ts` (rein, getestet), `lib/server/daten-service.ts`, `app/api/daten`, `components/daten/daten-ansicht.tsx`; neuer Tab „Daten“ (nicht in der Demo).
+
+- Umfang pro Woche (Stunden, gestapelt nach Rad/Lauf/Kraft/Sonstiges, 12 Wochen), Summen je Sportart für 30 Tage, 90 Tage und 1 Jahr (Anzahl, Stunden, km, Hm).
+- Rad-Bestwerte (längste Fahrt/Dauer, meiste Hm, schnellster Schnitt ab 30 km, höchste NP/Ø Watt) und Lauf-Bestwerte (längster Lauf, schnellster Schnitt ab 5/10 km, Hm, 5-km-Schätzung aus dem Laufmodell, als Schätzung markiert). Jede Kachel verlinkt auf ihre Aktivität.
+- VO2max der Uhr je Woche (Rad und Lauf, 26 Wochen) und Gesundheit über 28 Tage: Ruhepuls, HRV, Schlafscore, Body Battery, Stress, Schritte, jeweils mit Ø 7 Tage gegen die 21 Tage davor.
+- Farben: die App-Tokens `--chart-1…4` in fester Sportart-Reihenfolge. Geprüft mit dem Palette-Validator: Farbsehschwäche-Abstand ΔE ≥ 12.6, Kontrast ≥ 3:1. Alle Diagramme haben Legenden bzw. Tabellen.
+
 ### Rennrad an Jeres üblichen Tagen
 
 - `lib/engine/rennrad.ts` wertet die Garmin-Fahrten (`road_biking`, `cycling`, `gravel_cycling`) der letzten 12 Wochen aus (bei zu wenig Daten 26 Wochen). Ein Wochentag gilt als Rad-Tag, wenn dort mindestens 2 Fahrten liegen und mindestens 25 % der Wochen mit Fahrten eine Fahrt an diesem Tag hatten. Die Dauer ist der Schnitt dieses Wochentags, auf 5 Min gerundet. Ohne genug Fahrten gibt es kein Muster.

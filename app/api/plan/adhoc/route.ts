@@ -24,12 +24,17 @@ import { rumpfZielzeit } from "@/lib/engine/plan";
 import { EP_DISZIPLINEN } from "@/lib/ep/disziplinen";
 import { restwochen } from "@/lib/ep/phasen";
 import { MUSKEL_NAME } from "@/lib/engine/muscle";
+import { radEinheit, type RadEinheitTyp } from "@/lib/engine/rad-training";
+
+const RAD_TYPEN: RadEinheitTyp[] = ["grundlage", "lang", "erholung", "sweetspot", "schwelle", "vo2max", "sprints"];
 
 export const maxDuration = 30;
 
 interface AdhocWunsch {
-  /** „laufen" (Standard) oder „bodyweight" */
-  sport?: "laufen" | "bodyweight";
+  /** „laufen" (Standard), „bodyweight" oder „rad" */
+  sport?: "laufen" | "bodyweight" | "rad";
+  /** Rad-Einheitstyp */
+  radTyp?: RadEinheitTyp;
   /** Bodyweight-Fokus */
   fokus?: "liegestuetze" | "rumpf" | "beine" | "ruecken";
   distanzM?: number;
@@ -49,6 +54,7 @@ export async function POST(req: NextRequest) {
   if (nichtAuth) return nichtAuth;
   const wunsch = (await req.json().catch(() => null)) as AdhocWunsch | null;
   if (wunsch?.sport === "bodyweight") return bodyweight(wunsch);
+  if (wunsch?.sport === "rad") return rad(wunsch);
   if (!wunsch || (!wunsch.distanzM && !wunsch.dauerMin)) {
     return NextResponse.json(
       { error: "distanzM oder dauerMin erforderlich" },
@@ -295,6 +301,57 @@ async function bodyweight(wunsch: AdhocWunsch) {
     tsbMorgen,
     tsbHeute: fitnessHeute?.tsb ?? null,
     hinweis: `Dauer ca. ${min} Min · belastet ${muskeln.join(", ")}.`,
+    routenVorschlaege: [],
+  });
+}
+
+/**
+ * Rad-Variante: Einheitstyp + Dauer → Rad-Workout mit Rad-Pulszonen (und
+ * Watt-Zielen, wenn eine FTP eingetragen ist). Keine feste Dauergrenze.
+ */
+async function rad(wunsch: AdhocWunsch) {
+  const typ = RAD_TYPEN.includes(wunsch.radTyp as RadEinheitTyp) ? (wunsch.radTyp as RadEinheitTyp) : "grundlage";
+  const dauer = Math.min(240, Math.max(20, Math.round(wunsch.dauerMin ?? 60)));
+  const db = getDb();
+  const profil = await ladeProfil();
+  const z = await ladeZonen("road_biking");
+  const e = radEinheit(typ, dauer, { zonen: { z1: z.z1, z2: z.z2, z3: z.z3, z4: z.z4, z5: z.z5 }, ftpW: profil.ftpW });
+  if (!e) {
+    return NextResponse.json({ error: `Zu wenig Zeit für diese Einheit — Dauer erhöhen.` }, { status: 400 });
+  }
+  const erwarteterTrimp = Math.round(e.dauerMin * (e.hart ? 1.4 : typ === "erholung" ? 0.5 : 0.9));
+  const [fitnessHeute] = await db.select().from(tables.computedDaily).orderBy(desc(tables.computedDaily.datum)).limit(1);
+  let tsbMorgen: number | null = null;
+  if (fitnessHeute) {
+    const kCtl = 1 - Math.exp(-1 / 42);
+    const kAtl = 1 - Math.exp(-1 / 7);
+    tsbMorgen =
+      Math.round((fitnessHeute.ctl + kCtl * (erwarteterTrimp - fitnessHeute.ctl) - (fitnessHeute.atl + kAtl * (erwarteterTrimp - fitnessHeute.atl))) * 10) / 10;
+  }
+  let planId: string | null = null;
+  if (wunsch.speichern) {
+    planId = randomUUID();
+    const heute = heuteIso();
+    await db.insert(tables.plannedWorkouts).values({
+      id: planId,
+      datum: heute,
+      phase: aktuellePhase(heute, profil.niveau).nr,
+      typ: e.hart ? "rad_intervalle" : "rennrad",
+      titel: e.titel,
+      beschreibung: `Frei-Schnauze-Rad: ${e.beschreibung} Dauer ca. ${e.dauerMin} Min.`,
+      struktur: e.struktur,
+      erwarteterTrimp,
+      status: "geplant",
+    });
+  }
+  return NextResponse.json({
+    ok: true,
+    planId,
+    struktur: e.struktur,
+    erwarteterTrimp,
+    tsbMorgen,
+    tsbHeute: fitnessHeute?.tsb ?? null,
+    hinweis: `${e.beschreibung}${profil.ftpW ? "" : " Ohne FTP nach Puls gesteuert."}`,
     routenVorschlaege: [],
   });
 }
