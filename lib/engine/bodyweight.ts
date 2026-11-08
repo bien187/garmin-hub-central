@@ -2,7 +2,7 @@
  * Bodyweight-Training ohne Geräte — Übungsbibliothek und Einheiten-Bausteine.
  * Reine, deterministische Funktionen, client-sicher.
  *
- * Grundsätze (Jere-Edition):
+ * Grundsätze (Generator ep-bodyweight):
  *  - Jede Übung braucht nur Boden und Körpergewicht (`braucht: "keine"`).
  *    Übungen mit Erhöhung oder Klimmzugstange erscheinen NUR, wenn diese
  *    Ausrüstung im Profil bestätigt ist.

@@ -1,20 +1,33 @@
-# CLAUDE.md — garmin-hub-jere (Jere-Edition)
+# CLAUDE.md — garmin-hub-central
 
-Single-User-Trainings-Webapp für Jeres EP (Do 14./Fr 15.01.2027). Eigenständige
-Instanz von `bien187/garmin-hub` (Remote `upstream`, Push gesperrt).
-Spezifikation des Originals: `instructions.md`; Jere-Änderungen:
-`docs/JERE-EDITION.md`; Deployment: `docs/DEPLOYMENT.md`.
+Zentrales Repository für drei Garmin-Hub-Instanzen (Ben `me`, Joël `joel`,
+Jere `jere`). Eine Codebasis, Verhalten je Athlet über `config/athletes/<id>.ts`.
+Überblick: `README.md`, `docs/ABSCHLUSS.md`; Workflow: `docs/ENTWICKLUNG.md`.
 
-## Jere-Regeln (verbindlich)
+## Athleten-Regeln (verbindlich)
 
-- Nur Boden und Körpergewicht. Übungen mit Gerät (`braucht` ≠ `"keine"` in
-  `lib/engine/bodyweight.ts`) nur, wenn im Profil bestätigt (`profil.ausruestung`).
-- Keine Einheit über 45 Min (`MAX_EINHEIT_MIN`, Dauer via `lib/engine/dauer.ts`).
-- Keine fixen Trainingstage; Zeitfenster je Tag (`plan_zeitfenster_<montag>`).
-- Verpasstes nie zusätzlich nachholen; höchstens eine Einheit pro Tag.
-- Selbstangaben (`profil.ausgangswerte`) sind keine Messungen und nie EP-Noten.
+- Code nur auf `main` bzw. `feature/*` ändern. `athlete/<id>` unterscheidet sich
+  nur durch `config/athlete.lock` — nie Code dort ändern, nie nach `main` mergen.
+- App-Code liest den Athleten NUR über `@/config/athlet` (`athlet`, `feature()`),
+  nie `config/athletes/index.ts` oder eine Athletendatei (sonst fremde Daten im Bundle).
+- Kein `if (athlet.id === …)`: Unterschiede als Feature-Schalter, Konfigurationswert
+  oder Generator (`lib/engine/generatoren/`, Helfer in `lib/engine/variante.ts`).
+- Keine persönlichen Daten (Termine, Namen, Messwerte, Domains) im gemeinsamen Code.
+- Neue Feature-Schalter in `schema.ts` UND allen drei Konfigurationen setzen,
+  Begründung in `docs/athleten/<ID>.md`; Routen mit `nurMitFeature()` absichern.
+- Tests: `*.test.ts` laufen für alle drei Athleten, `*.<id>.test.ts` nur für einen.
+  Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
+- Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
+
+### Generator-Regeln
+
+- `ep-gym` (Ben): Original-Logik, Gymtage fix (`trainingstage.feste`).
+- `ep-bodyweight` (Jere): nur Körpergewicht, Geräte nur nach Bestätigung
+  (`profil.ausruestung`), ≤ `maxEinheitMin`, keine fixen Tage, Zeitfenster
+  (`plan_zeitfenster_<montag>`), Verpasstes nie zusätzlich nachholen,
+  Selbstangaben sind keine Messungen.
+- `rs-gym` (Joël): kein EP-Modul, kein Taper, Phasen aus den Restwochen.
 - Taper-Stichtage nur relativ zu `EP_DATUM` (`lib/ep/konstanten.ts`).
-- Easter Egg „Jere du Sigma“ nur auf `/` (`lib/jere.ts`, Test in `lib/__tests__/easter-egg.test.ts`).
 
 ## Stack
 
@@ -26,12 +39,13 @@ Spezifikation des Originals: `instructions.md`; Jere-Änderungen:
 ## Befehle
 
 ```bash
-pnpm dev            # Next.js lokal (ohne Python-Bridge)
+ATHLETE_ID=me pnpm dev   # Next.js lokal (ohne Python-Bridge)
 vercel dev          # inkl. Python-Functions
-pnpm test           # Vitest
+pnpm test           # Vitest, alle drei Athleten (--project <id> für einen)
 npx tsc --noEmit    # Typecheck
 pnpm lint           # ESLint
-pnpm build          # Produktions-Build
+ATHLETE_ID=me pnpm build  # Deploy-Guard + Produktions-Build
+ATHLETE_ID=me pnpm test:isolation  # keine fremden Daten im Build
 pnpm db:generate    # Drizzle-Migration aus schema.ts erzeugen
 ```
 
@@ -53,7 +67,7 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - Engine (`lib/engine/`, `lib/ep/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
 - Server-Zugriff in `lib/server/*-service.ts`, Route Handler in `app/api/**/route.ts` (Session-Prüfung im Handler zusätzlich zur `middleware.ts`).
 - Design-Tokens in `app/globals.css` (`--primary`, `--status-green/yellow/orange/red`, `--muted-foreground`, `--border`). Kachel-Titel: `text-[11px] uppercase tracking-[0.08em]`, Zahlen mit `stat-display` / `stat-mono`. Dark-first, ein Akzent, Ampelfarben nur für Status. Touch-Ziele ≥ 44 px, kein horizontales Scrollen auf 390 px.
-- Öffentliche Demo unter `/demo` nur mit `DEMO_AKTIV=1` (Jere-Edition: Standard aus, Middleware antwortet 404) (ohne Login, nur fiktive Daten aus `public/demo/daten/`, erzeugt mit `pnpm demo:daten`). Geteilte Komponenten verlinken intern über `AppLink`/`useAppPfad()` (`components/basis-pfad.tsx`), „jetzt" über `jetztMs()`/`heuteIso()` — nie `Date.now()` direkt in Komponenten. Die Demo ist nur lesend: neue GET-Aufrufe der UI in `lib/demo/api.ts` beantworten, schreibende Aktionen mit `useIstDemo()` sperren.
+- Öffentliche Demo unter `/demo` nur mit `features.demo` (Ben) oder `DEMO_AKTIV=1` (sonst antwortet die Middleware 404) (ohne Login, nur fiktive Daten aus `public/demo/daten/`, erzeugt mit `pnpm demo:daten`). Geteilte Komponenten verlinken intern über `AppLink`/`useAppPfad()` (`components/basis-pfad.tsx`), „jetzt" über `jetztMs()`/`heuteIso()` — nie `Date.now()` direkt in Komponenten. Die Demo ist nur lesend: neue GET-Aufrufe der UI in `lib/demo/api.ts` beantworten, schreibende Aktionen mit `useIstDemo()` sperren.
 - Fehlende Daten als `null` behandeln und im UI als „nicht verfügbar" zeigen, nie als 0 oder geraten.
 
 ## Garmin-Hinweise

@@ -1,0 +1,91 @@
+# Analyse der drei Ausgangs-Apps
+
+Stand der Analyse: 08.11.2026. Quellen: `bien187/garmin-hub` (main, `ba32716`),
+`bien187/garmin-hub-jere` (main, `dee42c6`), `bien187/garmin-hub-joel`
+(`feature/schlaf-tracking`, `ac8d3c5`; `main` = `96d49f8`).
+
+## Herkunft
+
+- **Ben (garmin-hub)** ist das Original: 73 Commits, aktuellster Stand.
+- **Jere** ist ein echter Git-Fork von Ben (gemeinsame Historie bis `8365f95`)
+  mit 8 eigenen Commits; seither hat Ben einen weiteren Commit (`ba32716`,
+  Flyover).
+- **Joël** ist eine **ohne Git-Historie kopierte, ältere Fassung** von Bens App
+  (4 eigene Commits ab 10.08.2026). Ihm fehlen 289 Dateien von Bens heutigem
+  Stand; 105 Dateien sind identisch, 81 abweichend, 23 nur bei Joël.
+
+## Vergleichsmatrix
+
+| Bereich | Ben (`me`) | Jere (`jere`) | Joël (`joel`) |
+|---|---|---|---|
+| Ziel | EP Grenadier 18./19.11.2026 | EP Grenadier 14./15.01.2027 | RS Stingersoldat 15.02.2027, keine benotete Prüfung |
+| Stack | Next.js 15.5, React 19, Tailwind v4, Drizzle, Python-Bridge | identisch (+ `db:migrate`) | Next.js 15 (älter), gleiche Grundbausteine |
+| Python-Bridge | 1 Function `api/bridge/index.py` (`?aktion=`) | identisch | 7 Einzel-Functions (`sync.py`, `mfa.py`, `push_*.py` …) |
+| Trainingsplan | festes Skelett: Gym Mo/Do/So, Lastläufe, Probe-EP, Kalender-Phasen | Einheiten-Pool, flexible Tage mit Zeitfenstern, ≤ 45 Min, Bodyweight, Rennrad, Neubewertung nach Sync | Gym Mo/Do + Rumpf Mi + 2 Läufe, Run-Walk, Rucksackmärsche, Phasen aus Restwochen, Budget-Prüfung |
+| Phasen | fest (Aerobe Basis, Last & Hügel, Spezifisch, Taper) | aus Zeitraum + Niveau abgeleitet | aus Restwochen (Basis, Aufbau, Militärspezifisch, Einrücken) |
+| Taper | ab EP − 13, feste Daten | relativ zum EP-Datum, Bodyweight-Texte | keiner |
+| Benchmarks | EP-Disziplinen mit Notentabelle (`ep_benchmarks`) | gleich, eigene Zielwerte | Werte-Tab ohne Noten (`benchmarks`): Globaltest, Plank, Liegestütze, Gewicht, Befinden |
+| Ausrüstung | Gym, Stange, Weste, Rucksack | keine (Bestätigung in den Einstellungen) | Gym |
+| Zusatzfeatures | öffentliche Demo `/demo` | Leistungsanalyse, Rad-Analyse, Rennrad-Planung, Ausrüstungs-Formular, Easter Egg „Jere du Sigma" | Rekrutierungs-Ausgangslage |
+| Datenbank | Supabase, Migrationen 0000–0002 | Neon (Vercel Storage), 0000–0002, Migration beim Build | Supabase, eigenes älteres Schema (0000, 0001_schlaf), u. a. `activity_metrics`, `benchmarks`, ohne `ep_benchmarks` und 7 neuere Spalten |
+| Deployment | Vercel `garmin-hub` | Vercel `garmin-hub-jere`, `buildCommand` mit Migration | Vercel `garmin-hub-joel` |
+| Design | Dark-first, Tokens in `globals.css` | identisch | ältere Fassung desselben Designs |
+| Tests (Vitest) | 340 | 387 | Engine/Plan/Schlaf/Countdown |
+| PWA/Offline | Manifest + Service Worker | identisch (eigene Beschreibung) | identisch (`sw.js` gleich) |
+| Abhängigkeiten | Referenz | + `db:migrate`-Skript | ältere Versionen, gleiche Bibliotheken |
+
+## Wie die Unterschiede zusammengeführt wurden
+
+| Unterschied | Lösung in der gemeinsamen Codebasis |
+|---|---|
+| EP-Termine, Taper-Stichtage | `config/athletes/<id>.ts → ziel.*`, Stichtage relativ (`lib/ep/konstanten.ts`) |
+| Phasenmodelle | `training.phasenModell` (fest/abgeleitet) bzw. RS-Phasen (`lib/ep/phasen.ts`) |
+| Drei Plan-Logiken | `training.generator` → `lib/engine/generatoren/{ep-gym,ep-bodyweight,rs-gym}.ts`, Original-Code je Athlet unverändert |
+| Wochenplanung | Gym-Varianten: `lib/server/plan-woche-gym.ts` (Bens Original); Bodyweight: `plan-service.ts` |
+| Zusatzfeatures | `features.*` (Schalter je Athlet), Routen liefern 404, wenn aus |
+| Persönliche Texte/Werte | `design.*`, `profil.*`, `training.zielwerte`, `training.rekrutierung` |
+| Joëls älteres Schema | additive Migration `drizzle/angleichen.sql` |
+| Joëls 7 Bridge-Functions | ersetzt durch die gemeinsame Bridge (gleiche Aktionen) |
+
+## Vollständige Feature-Liste
+
+Alle Features sind in der gemeinsamen Codebasis vorhanden. Spalten: wo das
+Feature ursprünglich existierte → für wen es heute aktiv ist.
+
+| Feature | Ursprung | Aktiv für |
+|---|---|---|
+| Dashboard: Countdown mit Phase | alle | alle (Titel aus `ziel.titel`) |
+| Pace bei gleichem Puls | alle | alle |
+| Konsistenz-Tracker (12 Wochen, Streak, Budget) | alle | alle |
+| Readiness-Ampel mit Handlungssatz | alle | alle |
+| CTL/ATL/TSB-Kurve, ACWR-Warnung | alle | alle |
+| Mini-Body-Map, Wochenvergleich, Summen | alle | alle |
+| Korrelations-Insights (|r| ≥ 0.3, n ≥ 15) | alle | alle |
+| EP-Noten-Widget, EP-Prognose | Ben, Jere | `features.epModul` (Ben, Jere) |
+| Schlaf: Score-Ring, Hypnogramm, Phasen, HF/SpO2/Atmung/HRV/Stress/Body Battery, 7/30-Tage, Analyse, 365-Nächte-Backfill | alle (Joël: Feature-Branch) | alle |
+| Aktivitäten: Liste, Filter, Infinite Scroll, Minikarten, Intensitäts-Ampel | alle | alle |
+| Aktivitätsdetail: 3D-Flyover (Satellit), Höhenprofil, Splits, Zonen, GAP, EF, Entkopplung, Satz-Tabelle | alle | alle |
+| Radspezifische Auswertung (km/h, Anstiege, Watt, 5-km-Abschnitte) | Jere | `features.radAnalyse` (Jere) |
+| Löschen (Soft-Delete, Swipe, Undo), Aktualisieren (Resync) | alle | alle |
+| Muskel-Template für Gym-Einheiten | alle | alle |
+| Karte: Routen-Builder (BRouter), Undo/Redo, Rückweg, Rundkurs, 2D/3D, Kartentypen, Heatmap, GPX, Course-Push | alle | alle |
+| Wochenplan (adaptiv), Anpassungsprotokoll nach Sync | alle | alle (Generator je Athlet) |
+| Feste Gym-Tage + Tage sperren | Ben, Joël | Athleten mit `trainingstage.feste` (Ben, Joël) |
+| Zeitfenster je Tag, flexible Tagesauswahl, Neubewertung nach Sync | Jere | `trainingstage.flexibel`, `features.wocheNachSyncNeuBewerten` (Jere) |
+| Rennrad an üblichen Tagen | Jere | `features.rennrad` (Jere) |
+| Bodyweight-Übungsbibliothek, Dauerberechnung, ≤ 45 Min | Jere | Generator `ep-bodyweight` (Jere) |
+| Run-Walk, Rucksackmärsche, Budget-Hinweis | Joël | Generator `rs-gym` (Joël) |
+| Workout-Push, Sammel-Push mit Vorschau, Rückgängig | alle | alle (Standard je Generator) |
+| „Heute frei Schnauze" (Lauf) | alle | alle |
+| „Heute frei Schnauze" Bodyweight-Modus | Jere | Generator `ep-bodyweight` |
+| EP-Benchmarks mit Notentabelle, Probe-EP mit Metronom, EP-Checkliste, Taper | Ben, Jere | `features.epModul` |
+| Leistungsanalyse | Jere | `features.leistungsanalyse` (Jere) |
+| RS-Werte-Tab + Rekrutierungs-Ausgangslage | Joël | `features.rsMesswerte` (Joël) |
+| Ausrüstung & Ausgangslage (Einstellungen) | Jere | `features.ausruestungEinstellungen` (Jere) |
+| Profil-Einstellungen, Garmin-Zonen, MFA, Garmin-Verbindung | alle | alle |
+| Öffentliche Demo `/demo` | Ben (Jere: aus) | `features.demo` (Ben) |
+| Easter Egg „Jere du Sigma" | Jere | `design.easterEgg` (Jere) |
+| PWA, Offline-Fallback, Dark-first | alle | alle |
+| Sicherheit: CSP, HSTS, Login, Rate-Limits, AES-GCM-Token | alle | alle |
+| Sync-Fixes (langsame Garmin-Antwort, Bridge hinter Deployment Protection) | Jere/Joël | alle |
+| Neon-Unterstützung, `db:migrate` | Jere | alle |

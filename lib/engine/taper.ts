@@ -1,18 +1,18 @@
 /**
  * Taper-Regeln bis zur EP — reine Funktionen, client-sicher (kein DB-Import).
  *
- * Jere-Edition: Statt fixer Kalenderdaten werden alle Stichtage relativ zum
- * EP-Datum abgeleitet (lib/ep/konstanten.ts). Ab TAPER_START (EP − 13 Tage)
+ * Alle Stichtage werden relativ zum EP-Datum der Athletenkonfiguration
+ * abgeleitet (lib/ep/konstanten.ts) — für jeden Athleten mit gleichem Abstand. Ab TAPER_START (EP − 13 Tage)
  * gilt für jeden Tag eine explizite Regel. Der Generator (lib/engine/plan.ts)
  * erzeugt bzw. schwächt die Einheiten danach ab, die Plan-Anpassung
  * verschärft nie darüber hinaus, und der Wochenplan zeigt die Begründung
  * pro Tag an.
  *
  * Annahmen (docs/EP-UND-TAPER.md):
- *  - EP Tag 1 = Do 14.01.2027, Tag 2 = Fr 15.01.2027.
- *  - Die letzte Beineinheit ist eine Körpergewichts-Einheit, OHNE Lastmarsch:
- *    Lastmärsche sind im Taper ausgeschlossen.
- *  - Nach der EP 2 Tage Regeneration, danach kein Plan (RS-Start).
+ *  - Termine und Regenerationsdauer aus config/athletes/<id>.ts (ziel.*).
+ *  - Lastläufe/-märsche sind im Taper ausgeschlossen; Texte je Generator
+ *    (Gym: „schwere Beineinheit", Bodyweight: Körpergewicht).
+ *  - Ziele ohne EP-Modul (RS) haben keinen Taper.
  */
 
 import type { PlanTyp } from "./plan";
@@ -60,9 +60,9 @@ export interface TaperRegel {
 }
 
 /**
- * Lauf-Typen. Jere-Edition: `probe_ep` ist hier Teil 1 der Probe-EP
- * (Kraftdisziplinen am Boden) und deshalb KEIN Lauf; Teil 2 ist ein
- * `intervalle`- bzw. `lastlauf`-Eintrag.
+ * Lauf-Typen. Bodyweight: `probe_ep` ist Teil 1 der Probe-EP (Kraft am
+ * Boden) und deshalb KEIN Lauf; Teil 2 ist ein `intervalle`-/`lastlauf`-
+ * Eintrag. Gym-Varianten: die Probe-EP enthält den Lastlauf.
  */
 export const LAUF_TYPEN: readonly string[] = [
   "lauf_z2",

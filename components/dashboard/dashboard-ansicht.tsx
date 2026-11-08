@@ -6,6 +6,10 @@ import { ReadinessCard } from "@/components/dashboard/readiness-card";
 import { FitnessChart } from "@/components/dashboard/fitness-chart";
 import { EpWidget } from "@/components/dashboard/ep-widget";
 import { athlet } from "@/config/athlet";
+import type { DashboardKachel } from "@/config/athletes/schema";
+
+/** Kacheln, die dieser Athlet ausblendet (config: dashboard.ausgeblendet) */
+const zeig = (id: DashboardKachel) => !athlet.dashboard.ausgeblendet.includes(id);
 import { InsightCards } from "@/components/dashboard/insight-cards";
 import { PaceHrChart } from "@/components/dashboard/pace-hr-chart";
 import { KonsistenzKachel } from "@/components/dashboard/konsistenz-kachel";
@@ -83,6 +87,7 @@ export function DashboardAnsicht({
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Readiness */}
+        {zeig("readiness") && (<>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -93,8 +98,10 @@ export function DashboardAnsicht({
             <ReadinessCard daten={d.heuteHealth} />
           </CardContent>
         </Card>
+        </>)}
 
         {/* EP-Prognose (nur Ziele mit benoteter Prüfung) */}
+        {zeig("ep-noten") && (<>
         {athlet.features.epModul && (
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
@@ -107,11 +114,15 @@ export function DashboardAnsicht({
           </CardContent>
         </Card>
         )}
+        </>)}
 
         {/* Schlaf letzte Nacht — eigene Suspense-Grenze, blockiert das Dashboard nicht */}
+        {zeig("schlaf") && (<>
         {schlafKachel}
+        </>)}
 
         {/* Fitness-Kurve — Titel folgt dem Zeitraum-Umschalter im Chart */}
+        {zeig("fitness") && (<>
         <ZeitraumBereich>
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between pb-2">
@@ -144,8 +155,10 @@ export function DashboardAnsicht({
           </CardContent>
         </Card>
         </ZeitraumBereich>
+        </>)}
 
         {/* Fortschritt: Pace bei gleichem Puls */}
+        {zeig("pace-bei-puls") && (<>
         <ZeitraumBereich>
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
@@ -174,8 +187,10 @@ export function DashboardAnsicht({
           </CardContent>
         </Card>
         </ZeitraumBereich>
+        </>)}
 
         {/* Konsistenz: Trainingsstunden je Woche gegen Budget */}
+        {zeig("konsistenz") && (<>
         {d.konsistenz && (
           <Card>
             <CardHeader className="pb-2">
@@ -188,8 +203,10 @@ export function DashboardAnsicht({
             </CardContent>
           </Card>
         )}
+        </>)}
 
         {/* Mini-Body-Map */}
+        {zeig("body-map") && (<>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -208,8 +225,10 @@ export function DashboardAnsicht({
             </Link>
           </CardContent>
         </Card>
+        </>)}
 
         {/* Woche + letzte Aktivität + nächstes Training */}
+        {zeig("woche") && (<>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -282,8 +301,10 @@ export function DashboardAnsicht({
             )}
           </CardContent>
         </Card>
+        </>)}
 
         {/* All-Time-Stats */}
+        {zeig("all-time") && (<>
         <Card className="lg:col-span-3">
           <CardHeader className="pb-2">
             <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -310,9 +331,11 @@ export function DashboardAnsicht({
             </div>
           </CardContent>
         </Card>
+        </>)}
       </div>
 
       {/* Insights */}
+      {zeig("insights") && (<>
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -323,6 +346,7 @@ export function DashboardAnsicht({
           <InsightCards />
         </CardContent>
       </Card>
+      </>)}
     </div>
   );
 }

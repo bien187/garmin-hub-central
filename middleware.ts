@@ -56,7 +56,7 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const weiter = () => NextResponse.next({ request: { headers: ohneDemoHeader(req) } });
 
-  // Demo standardmässig aus (Jere-Edition): /demo existiert dann nicht
+  // Demo laut Athletenkonfiguration (features.demo) aus: /demo existiert dann nicht
   if (istDemoPfad(pathname) && !demoAktiv()) {
     return mitCsp(new NextResponse("Not Found", { status: 404 }));
   }

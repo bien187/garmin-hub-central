@@ -117,7 +117,7 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
   }
 
   const schritte = (w.schritte ?? []).map((s) => schrittZuGarmin(s, zaehler));
-  // Rennrad (Jere-Edition) als Garmin-Radworkout, sonst Laufen
+  // Rennrad (ep-bodyweight) als Garmin-Radworkout, sonst Laufen
   const sportType =
     w.sport === "rad"
       ? { sportTypeId: 2, sportTypeKey: "cycling" }

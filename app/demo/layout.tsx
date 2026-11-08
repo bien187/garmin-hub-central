@@ -16,7 +16,7 @@ export const metadata: Metadata = {
  * public/demo/daten/ und werden im Browser beantwortet (lib/demo/api.ts).
  */
 export default function DemoLayout({ children }: { children: React.ReactNode }) {
-  // Jere-Edition: Demo nur mit DEMO_AKTIV=1 (zusätzlich zur Middleware)
+  // Demo nur mit features.demo bzw. DEMO_AKTIV=1 (zusätzlich zur Middleware)
   if (!demoAktiv()) notFound();
   return <DemoRahmen>{children}</DemoRahmen>;
 }

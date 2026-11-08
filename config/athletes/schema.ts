@@ -25,6 +25,21 @@ const fingerprint = z
   .string()
   .regex(/^[0-9a-f]{16}$/, "Fingerprint: 16 Hex-Zeichen (sha256-Präfix, siehe config/athletes/fingerprint.ts)");
 
+/** Dashboard-Kacheln (components/dashboard/dashboard-ansicht.tsx) */
+export const DASHBOARD_KACHELN = [
+  "readiness",
+  "ep-noten",
+  "schlaf",
+  "fitness",
+  "pace-bei-puls",
+  "konsistenz",
+  "body-map",
+  "woche",
+  "all-time",
+  "insights",
+] as const;
+export type DashboardKachel = (typeof DASHBOARD_KACHELN)[number];
+
 export const DISZIPLIN_IDS = ["lastlauf", "klimmzuege", "liegestuetze", "rumpf_seitlich", "rumpf_dorsal"] as const;
 
 const phaseSchema = z.object({
@@ -191,8 +206,8 @@ export const athletenSchema = z
     training: trainingSchema,
     features: featuresSchema,
     dashboard: z.object({
-      /** Kacheln, die dieser Athlet ausblendet (IDs aus components/dashboard) */
-      ausgeblendet: z.array(z.string()),
+      /** Kacheln, die dieser Athlet ausblendet (Countdown ist immer sichtbar) */
+      ausgeblendet: z.array(z.enum(DASHBOARD_KACHELN)),
     }),
     design: designSchema,
     garmin: garminSchema,

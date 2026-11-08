@@ -1,129 +1,95 @@
-# Deployment der Jere-Edition
+# Deployment
 
-Die Jere-Edition läuft als **vollständig eigene Instanz**: eigenes
-Repository, eigenes Vercel-Projekt, eigene Supabase-Datenbank, eigene Domain,
-eigene Secrets und Jeres eigenes Garmin-Konto. Nichts davon wird mit der
-Original-Instanz geteilt.
+Jeder Athlet hat eine **vollständig eigene Instanz**: eigenes Vercel-Projekt,
+eigene Datenbank, eigene Secrets, eigenes Garmin-Konto, eigene Domain.
+Gemeinsam ist nur der Code.
 
-> [!IMPORTANT]
-> Keine Werte aus der Original-Instanz übernehmen: weder `.env.local` noch
-> `DATABASE_URL`, Token, Schlüssel, Backups oder Datenbank-Dumps. Die neue
-> Datenbank startet leer; Jeres Daten kommen ausschliesslich über seinen
-> eigenen Garmin-Sync und seine eigenen Benchmarks.
+| Athlet | Branch | Vercel-Projekt | Domain | Datenbank | Migration beim Build |
+|---|---|---|---|---|---|
+| `me` | `athlete/me` | `garmin-hub` (`prj_B5oU…`) | garmin-hub.vercel.app | Supabase | nein |
+| `joel` | `athlete/joel` | `garmin-hub-joel` (`prj_MT9d…`) | garmin-hub-joel.vercel.app | Supabase | nein (erst nach geprüfter Migration) |
+| `jere` | `athlete/jere` | `garmin-hub-jere` (`prj_SqAD…`) | garmin-hub-jere.vercel.app | Neon | ja |
 
-## Benötigte Umgebungsvariablen
+Die Werte stehen in `config/athletes/<id>.ts → deployment`.
+
+## Deploy-Guard
+
+`vercel.json` setzt `buildCommand: node scripts/athlet/pruefe.ts --deploy && pnpm build`
+(und `pnpm build` prüft noch einmal). Der Build bricht ab, wenn:
+
+- weder `config/athlete.lock` noch `ATHLETE_ID` den Athleten festlegen, oder beide sich widersprechen,
+- ein **Produktions**-Build nicht vom Branch `athlete/<id>` kommt oder die Lock-Datei fehlt,
+- die Produktions-Domain des Vercel-Projekts nicht zu diesem Athleten gehört (falsches Projekt verknüpft),
+- Pflichtvariablen fehlen (`APP_PASSWORD`, `SESSION_SECRET`, `INTERNAL_API_KEY`, `DATABASE_URL`, `TOKEN_ENC_KEY` (64 Hex), `CRON_SECRET`, `GARMIN_EMAIL`, `GARMIN_PASSWORD`),
+- die Datenbank oder das Garmin-Konto (SHA-256-Fingerprint) **einem anderen Athleten gehört** oder nicht zum hinterlegten Fingerprint passt.
+
+Fehlt ein Fingerprint noch (Jere: Werte nur als Sensitive-Variablen in Vercel),
+gibt der Guard eine Warnung mit dem berechneten Wert aus — diesen in
+`config/athletes/jere.ts` eintragen (PR nach `main`). Fremde Daten sind auch
+ohne eigenen Fingerprint gesperrt. Der Guard gibt nie Zugangsdaten aus.
+
+## Vercel-Projekte auf das zentrale Repository umstellen
+
+**Noch nicht erledigt** — die drei Projekte deployen weiterhin aus den alten
+Repositories, bis du sie umstellst. Pro Projekt:
+
+1. *Settings → Git*: Repository trennen und `bien187/garmin-hub-central` verbinden.
+2. *Settings → Git → Production Branch*: `athlete/<id>`.
+3. *Settings → Git → Ignored Build Step* → *Custom*:
+   `[[ "$VERCEL_GIT_COMMIT_REF" != "athlete/<id>" ]]`
+   (sonst baut jedes Projekt auch die Branches der anderen — der Guard würde
+   das zwar abbrechen, es spart aber Builds).
+4. *Settings → Environment Variables*: `ATHLETE_ID=<id>` für alle Umgebungen
+   ergänzen (zweite, unabhängige Absicherung neben der Lock-Datei). Alle
+   bestehenden Variablen bleiben unverändert.
+5. *Settings → Build & Development*: Build Command leer lassen (kommt aus
+   `vercel.json`), Node.js 24.x (Jere: 26.x geht ebenfalls).
+6. *Deployments → Redeploy* bzw. den nächsten Push auf `athlete/<id>`
+   abwarten und im Build-Log prüfen: `✓ Athlet: …`, `✓ Datenbank: … ✓`,
+   `✓ Garmin-Konto: … ✓`, `Deploy-Guard: OK`.
+7. App öffnen, einloggen, Sync auslösen, Plan ansehen.
+
+Empfohlene Reihenfolge: **Jere** (Code entspricht seiner Edition am
+genauesten) → **Ben nach der EP** (ab 20.11.2026; während des Tapers kein
+Risiko eingehen) → **Joël** zuletzt, erst nach der Datenbank-Migration
+(siehe [MIGRATION.md](MIGRATION.md) → „Joël").
+
+Deployment Protection für Preview-Deploys bleibt in jedem Projekt aktiv.
+
+## Ablauf nach der Umstellung
+
+Push auf `athlete/<id>` (durch den Athleten-Sync oder manuell) → Vercel baut
+→ Guard → ggf. Migration (`deployment.migrationBeimBuild`) → `next build` →
+produktiv. Schlägt der Guard oder der Build fehl, bleibt das bisherige
+Deployment live.
+
+Der Athleten-Sync pusht nur nach grünen Tests, grünem Build und bestandener
+Bundle-Isolation; produktive Deployments werden also nie von fehlerhaftem
+Code ausgelöst.
+
+## Rückgängig machen
+
+- **Sofort:** Vercel → *Deployments* → letztes gutes Deployment →
+  *Instant Rollback* (bzw. *Promote to Production*).
+- **Im Code:** auf dem Athleten-Branch den Sync-Merge zurücknehmen und pushen:
+  `git switch athlete/<id> && git revert -m 1 <merge-commit> && git push`.
+  Danach den Fehler auf `main` beheben; der nächste Sync bringt beides zusammen.
+- Jeder Sync-Merge heisst `merge: main (<sha>) → athlete/<id>` und ist in der
+  Zusammenfassung des Workflow-Laufs protokolliert.
+
+## Umgebungsvariablen
 
 | Variable | Pflicht | Zweck | Erzeugen |
-| --- | --- | --- | --- |
-| `GARMIN_EMAIL`, `GARMIN_PASSWORD` | ja | Jeres Garmin-Connect-Login (nur Python-Bridge, nie im Browser) | Jeres Konto |
-| `APP_PASSWORD` | ja | Login in die App | starkes, neues Passwort |
+|---|---|---|---|
+| `ATHLETE_ID` | empfohlen | muss zu `config/athlete.lock` passen | `me` / `joel` / `jere` |
+| `GARMIN_EMAIL`, `GARMIN_PASSWORD` | ja | Garmin-Login des Athleten (nur Python-Bridge) | Konto des Athleten |
+| `APP_PASSWORD` | ja | Login in die App | eigenes Passwort je Instanz |
 | `SESSION_SECRET` | ja | Signatur des Session-Cookies | `openssl rand -hex 32` |
 | `INTERNAL_API_KEY` | ja | Shared Secret Next.js ↔ Bridge | `openssl rand -hex 32` |
-| `DATABASE_URL` | ja | eigene DB: Neon (über Vercel Storage automatisch gesetzt) oder Supabase Transaction Pooler (6543) | Vercel Storage bzw. Supabase |
-| `DATABASE_URL_UNPOOLED` | bei Neon | direkte Verbindung für die Python-Bridge | Vercel Storage setzt sie automatisch |
-| `TOKEN_ENC_KEY` | ja | AES-GCM-Schlüssel für Jeres Garmin-Token (genau 64 Hex-Zeichen) | `openssl rand -hex 32` |
+| `DATABASE_URL` | ja | eigene DB (Supabase Pooler 6543 oder Neon) | Supabase / Vercel Storage |
+| `DATABASE_URL_UNPOOLED` | bei Neon | direkte Verbindung (Bridge, Migration) | Vercel Storage |
+| `TOKEN_ENC_KEY` | ja | AES-GCM-Schlüssel für Garmin-Token (64 Hex) | `openssl rand -hex 32` |
 | `CRON_SECRET` | ja | schützt `/api/cron/daily` | `openssl rand -hex 16` |
-| `BRIDGE_URL` | nein | nur lokal, wenn die Bridge woanders läuft | – |
-| `DEMO_AKTIV` | nein | `1` schaltet die öffentliche Demo `/demo` ein (Standard: aus) | – |
-| `NEXT_PUBLIC_PORTFOLIO_URL` | nein | Link im Demo-Banner | – |
+| `DEMO_AKTIV` | nein | `1` schaltet `/demo` zusätzlich ein | – |
 
-Vorlage mit Platzhaltern: [`.env.example`](../.env.example). Echte Werte nur
-in `.env.local` (lokal, per `.gitignore` ausgeschlossen) und in den
-Vercel-Umgebungsvariablen.
-
-## Schritt für Schritt
-
-1. **Datenbank — empfohlen: Neon über Vercel Storage** (gratis, keine
-   Supabase-Projektgrenze):
-   - Zuerst das Vercel-Projekt anlegen (Schritt 2), dann im Projekt
-     *Storage → Create Database → Neon (Postgres)*, Region Frankfurt
-     (`eu-central-1`), Free Plan, mit dem Projekt verbinden (alle Umgebungen).
-   - Vercel setzt damit automatisch `DATABASE_URL` (Pooler, für Next.js) und
-     `DATABASE_URL_UNPOOLED` (direkt, nutzt die Python-Bridge) — nicht
-     selbst eintragen.
-   - Tabellen: legt **jedes Deployment automatisch an** (`buildCommand` in
-     `vercel.json` führt `pnpm db:migrate` vor dem Build aus; idempotent).
-     Im Build-Log steht „Fertig: 16 Tabellen in der Datenbank.“
-     Hinweis: `vercel env pull` liefert die Neon-URLs leer (Sensitive), lokal
-     funktioniert `pnpm db:migrate` nur mit selbst eingetragener URL.
-
-   - Free Plan: 0.5 GB Speicher — reicht für eine Person (Aktivitäten,
-     Streams, Schlaf). Die Compute pausiert bei Inaktivität; der erste Aufruf
-     danach dauert ~1 s länger.
-
-   *Alternative Supabase:* eigenes Projekt, Migrationen im SQL Editor,
-   `DATABASE_URL` = Transaction Pooler (Port 6543).
-
-2. **Vercel-Projekt:** Im Vercel-Dashboard *Add New → Project* →
-   `bien187/garmin-hub-jere` importieren (oder `vercel link` → **neues**
-   Projekt `garmin-hub-jere`, nicht das Original verknüpfen). Die Variablen
-   oben (ausser den DB-URLs bei Neon) für *Production* setzen.
-
-3. **Deployen:** `vercel --prod`. Der Cron (`0 5 * * *` auf `/api/cron/daily`)
-   kommt aus `vercel.json`.
-
-4. **Schutz:** In Vercel unter *Deployment Protection* die Vercel
-   Authentication für Preview-Deployments aktivieren. Sonst sind Preview-URLs
-   öffentlich erreichbar. Die App selbst ist ohne Login ohnehin vollständig
-   gesperrt; `/demo` ist standardmässig aus.
-
-5. **Erster Login:** App öffnen, mit `APP_PASSWORD` anmelden. Danach
-   **Einstellungen → Profil** prüfen (Gewicht und HFmax sind Platzhalter) und
-   unter **Ausrüstung & Ausgangslage** nur bestätigen, was wirklich vorhanden
-   ist.
-
-## Garmin-Verbindung für Jere
-
-1. `GARMIN_EMAIL` und `GARMIN_PASSWORD` von **Jeres** Konto in Vercel setzen.
-   Die Uhr muss mit diesem Konto gekoppelt sein.
-2. Auf dem Dashboard **Sync** drücken. Der erste Login erzeugt garth-Token;
-   die Bridge speichert sie AES-GCM-verschlüsselt mit `TOKEN_ENC_KEY` in
-   `garmin_tokens` (nur in Jeres Datenbank).
-3. Verlangt Garmin einen **MFA-Code**, erscheint ein Hinweis. Der Code wird
-   unter **Einstellungen → Garmin-Verbindung** eingegeben.
-4. Der Erst-Import holt die komplette Aktivitätshistorie, 365 Tage
-   Gesundheitsdaten und 365 Nächte Schlaf in Chunks (der Knopf ruft weiter auf,
-   bis alles da ist). Danach berechnet die App Fitness, Muskelstatus,
-   Laufmodell und Leistungsanalyse.
-5. **Plan → Woche generieren.** Ab dann wird der Plan nach jedem Sync und
-   täglich per Cron neu bewertet.
-6. Workouts gehen per „Auf die Uhr laden“ bzw. „Alle an Garmin senden“ in
-   Jeres Garmin-Kalender.
-
-Sicherheit: Zugangsdaten liegen nur serverseitig. Der Browser spricht nie mit
-Garmin, Token werden verschlüsselt gespeichert, Rate-Limits begrenzen Sync,
-Push und Login, Schlaf- und Gesundheitswerte erscheinen nicht in Logs und
-Fehlermeldungen.
-
-## Domain-Konfiguration
-
-1. Domain wählen (z. B. `jere.example.ch` oder eine Subdomain einer eigenen
-   Domain). Eine Domain ist im Auftrag noch nicht festgelegt.
-2. Vercel → Projekt `garmin-hub-jere` → *Settings → Domains* → Domain
-   hinzufügen.
-3. Beim DNS-Anbieter den angezeigten Eintrag setzen: bei einer Subdomain ein
-   `CNAME` auf `cname.vercel-dns.com`, bei einer Apex-Domain einen `A`-Record
-   auf die von Vercel genannte IP.
-4. Vercel stellt das TLS-Zertifikat automatisch aus. HTTPS ist Pflicht für die
-   PWA-Installation, HSTS ist im Code bereits gesetzt.
-5. Die App braucht keine Domain-Variable: Die Bridge wird über dieselbe Domain
-   angesprochen (`VERCEL_URL`). Die Vercel-Standard-URL bleibt zusätzlich
-   gültig.
-6. Optional: In *Settings → Domains* die `*.vercel.app`-URL auf die eigene
-   Domain umleiten.
-
-## Lokal starten
-
-```sh
-pnpm install
-cp .env.example .env.local   # eigene Werte eintragen
-pnpm dev                     # ohne Garmin-Bridge
-vercel dev                   # inkl. Python-Bridge (braucht uv)
-```
-
-## Vercel-Grenzen (Hobby)
-
-Höchstens 12 Serverless Functions. Die Jere-Edition fügt **keine** neue
-`maxDuration`-Gruppe und keine neue Python-Datei hinzu (`/api/analyse` läuft in
-der Standardgruppe). Neue Bridge-Aktionen gehören weiterhin in `AKTIONEN` in
-`api/_lib/bridge_aktionen.py`.
+Secrets nie zwischen Instanzen wiederverwenden. Vorlage: [`.env.example`](../.env.example).

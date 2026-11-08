@@ -57,6 +57,8 @@ export default function RootLayout({
     <html
       lang="de-CH"
       className={`dark ${sans.variable} ${mono.variable} ${display.variable}`}
+      // Eigene Akzentfarbe nur, wenn konfiguriert (design.akzent); sonst Tokens aus globals.css
+      style={athlet.design.akzent ? ({ "--primary": athlet.design.akzent } as React.CSSProperties) : undefined}
     >
       <body className="antialiased">
         <AppShell>{children}</AppShell>

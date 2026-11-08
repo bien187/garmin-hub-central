@@ -1,3 +1,15 @@
+> **Zentrales Repository:** Die Jere-Edition lebt jetzt auf `athlete/jere` in
+> `bien187/garmin-hub-central`. Alle Abweichungen unten sind über
+> [`config/athletes/jere.ts`](../../config/athletes/jere.ts) geschaltet:
+> Generator `ep-bodyweight`, `trainingstage.flexibel`, `maxEinheitMin: 45`,
+> `features.{rennrad, radAnalyse, leistungsanalyse, ausruestungEinstellungen,
+> wocheNachSyncNeuBewerten}`, `design.easterEgg`, `features.demo: false`.
+> Begründung je Feature: Jeres Vorgaben (nur Körpergewicht, keine festen Tage,
+> ≤ 45 Min, Rennrad an seinen üblichen Tagen). Jeres Original-Tests laufen als
+> `*.jere.test.ts`. Pfadangaben unten beziehen sich auf den Stand vor der
+> Zusammenführung (z. B. `lib/engine/plan.ts` → heute
+> `lib/engine/generatoren/ep-bodyweight.ts`, `lib/jere.ts` → `design.easterEgg`).
+
 # Garmin Hub – Jere-Edition: Abschlussdokumentation
 
 Stand: 7. November 2026. Basis: `bien187/garmin-hub` (Commit `8365f95`). Das

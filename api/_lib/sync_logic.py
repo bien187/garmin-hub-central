@@ -19,7 +19,7 @@ PAUSE_S = 0.35
 ZEIT_BUDGET_S = 40
 # Nach so vielen Sekunden keine NEUE Aktivität mehr anfangen: eine einzelne
 # langsame Garmin-Antwort (3 × 10 s Read-Timeout mit Retries) muss noch in
-# das 55-s-Fenster des Next-Aufrufs passen (Jere-Edition, Sync-Abbruch 07.11.2026).
+# das 55-s-Fenster des Next-Aufrufs passen (Fix aus der Jere-Edition, Sync-Abbruch 07.11.2026).
 AKTIVITAET_START_BIS_S = 20
 
 
@@ -344,7 +344,7 @@ def _health_tag(con, garmin, datum: str) -> bool:
     except Exception:
         readiness_score = None
     _pause()
-    # Trainingsstatus (Jere-Edition): Rohantwort nur für die Leistungsanalyse,
+    # Trainingsstatus (für die Leistungsanalyse, features.leistungsanalyse): Rohantwort nur für die Leistungsanalyse,
     # Feldnamen werden in TS defensiv gelesen (lib/engine/leistungsanalyse.ts).
     try:
         holen = getattr(garmin, "get_training_status", None)
