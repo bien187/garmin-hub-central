@@ -27,6 +27,7 @@ import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
 import { bereiteSchlafAuf } from "./sleep-service";
 import { einheitDauerS } from "@/lib/engine/dauer";
 import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
+import { istRennrad } from "@/lib/engine/rennrad";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
@@ -589,6 +590,7 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
       // Probe-EP Teil 1 und alle Bodyweight-Einheiten sind Kraft (Struktur entscheidet)
       const sport = (p.struktur as { sport?: string } | null)?.sport;
+      if (sport === "rad") return istRennrad(a.typ);
       const brauchtLauf = sport ? sport === "laufen" : laufPlanTypen.includes(p.typ);
       return brauchtLauf ? istLauf(a.typ) : istKraft(a.typ);
     });
@@ -603,7 +605,11 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       continue;
     }
     // Dauer-Toleranz, wenn erwartete Dauer bekannt
-    const erwartetS = erwarteteDauerS(p.struktur as Record<string, unknown> | null);
+    // Rennrad: Dauer schwankt naturgemäss stark — Datum + Sportart reichen
+    const erwartetS =
+      (p.struktur as { sport?: string } | null)?.sport === "rad"
+        ? null
+        : erwarteteDauerS(p.struktur as Record<string, unknown> | null);
     let bester = kandidaten[0];
     if (erwartetS != null) {
       bester = kandidaten.reduce((b, k) =>

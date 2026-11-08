@@ -62,6 +62,7 @@ import {
   type Ausruestung,
 } from "@/lib/profil-typen";
 import type { Ampel } from "./readiness";
+import { rennradDauerAm, WOCHENTAG_KURZ, type RennradMuster } from "./rennrad";
 
 export interface HrZonenInput {
   z2: { von: number; bis: number };
@@ -128,6 +129,11 @@ export interface PlanInput {
   entlastung?: boolean;
   /** Schätzung 5 km mit 20 kg aus dem Laufmodell (s) — nur zur Priorisierung */
   marschSchaetzungS?: number | null;
+  /**
+   * Rennrad-Gewohnheit (erkannt aus vergangenen Fahrten, lib/engine/rennrad.ts).
+   * null/fehlend = kein Rennrad im Plan (Schalter aus oder kein Muster).
+   */
+  rennrad?: { muster: RennradMuster; z2: { von: number; bis: number } } | null;
 }
 
 export type PlanTyp =
@@ -144,7 +150,9 @@ export type PlanTyp =
   | "probe_ep"
   | "ruhe"
   /** fixer EP-Tag, nie an Garmin, nie vom Generator überschrieben */
-  | "ep";
+  | "ep"
+  /** Rennradfahrt an Jeres üblichen Tagen (ersetzt eine lockere Laufeinheit) */
+  | "rennrad";
 
 export interface PlanEinheit {
   datum: string;
@@ -341,7 +349,7 @@ function lastmarsch(kg: number, minMitLast: number): WorkoutStruktur {
 /* ------------------------------------------------------------------ */
 
 /** Fokus für Abstandsregeln */
-type Fokus = "push" | "rumpf" | "beine" | "ruecken" | "lauf" | "test";
+type Fokus = "push" | "rumpf" | "beine" | "ruecken" | "lauf" | "test" | "rad";
 
 export type Schluessel =
   | "benchmark"
@@ -764,7 +772,7 @@ function fokusVon(e: { typ: string; titel: string }): Fokus | null {
 }
 
 function fokusKonflikt(a: Fokus, b: Fokus): boolean {
-  if (a === "lauf" || b === "lauf") return false;
+  if (a === "lauf" || b === "lauf" || a === "rad" || b === "rad") return false;
   if (a === b) return true;
   const testPaar = (x: Fokus, y: Fokus) => x === "test" && (y === "push" || y === "rumpf");
   return testPaar(a, b) || testPaar(b, a);
@@ -777,7 +785,38 @@ const MUSKELN_FOKUS: Record<Fokus, MuskelId[]> = {
   beine: ["quadrizeps", "gesaess"],
   ruecken: ["oberer_ruecken_lat", "unterer_ruecken"],
   lauf: ["quadrizeps", "waden"],
+  rad: ["quadrizeps", "gesaess"],
 };
+
+/** Rennrad-Einheit: eine Fahrt in Z2–Z3 mit der üblichen Dauer */
+export function rennradEinheit(
+  datum: string,
+  min: number,
+  z2: { von: number; bis: number },
+  basis: string
+): PlanEinheit {
+  return {
+    datum,
+    typ: "rennrad",
+    titel: `Rennrad ${min} Min`,
+    beschreibung: `Deine übliche Rennradfahrt (${basis}). Locker bis mittel, überwiegend Z2 (${z2.von}–${z2.bis} bpm, Rad-Zonen) — aerobe Grundlage für den Marsch, ersetzt den lockeren Lauf. Als deine Gewohnheit von der 45-Min-Grenze ausgenommen.`,
+    struktur: {
+      name: `Rennrad ${min} Min`,
+      sport: "rad",
+      dauerMin: min,
+      schritte: [
+        {
+          art: "intervall",
+          dauerTyp: "zeit",
+          dauerWert: min * 60,
+          ziel: { typ: "hr", vonBpm: z2.von, bisBpm: z2.bis },
+          notiz: "Überwiegend Z2, Anstiege ruhig fahren",
+        },
+      ],
+    },
+    erwarteterTrimp: Math.round(min * 0.9),
+  };
+}
 
 export function generiereWochenplan(inp: PlanInput): Wochenplan {
   const hinweise: string[] = [];
@@ -834,6 +873,43 @@ export function generiereWochenplan(inp: PlanInput): Wochenplan {
     .filter((b) => !(extraRuhe && b.hart && (b.schluessel === "lauf_hart" || b.schluessel === "lastmarsch")))
     .sort((x, y) => y.prio - x.prio);
   const auswahl = kandidaten.slice(0, Math.max(2, anzahl));
+
+  /* ---- Rennrad an Jeres üblichen Tagen (ersetzt lockere Läufe) ---- */
+  const radGeplant: { datum: string; min: number }[] = [];
+  const rad = inp.rennrad ?? null;
+  if (rad) {
+    for (let i = 0; i < 7; i++) {
+      const d = tag(i);
+      const ueblich = rennradDauerAm(rad.muster, d);
+      if (ueblich == null || d < heute || d >= TAPER_START || belegt.has(d) || istEpTag(d)) continue;
+      if (bisher.some((e) => e.datum === d)) continue;
+      if (d === heute && inp.readinessAmpel === "rot") continue;
+      // Ein eingetragenes Zeitfenster gilt auch fürs Rad (0 = keine Fahrt)
+      const gesetzt = inp.verfuegbarMin?.[d];
+      const min = gesetzt != null ? Math.min(ueblich, gesetzt) : ueblich;
+      if (min < MIN_SLOT_MIN) continue;
+      radGeplant.push({ datum: d, min });
+    }
+    // Jede Fahrt (geplant oder diese Woche schon gefahren) ersetzt eine
+    // lockere Laufeinheit — Rennrad kommt nicht obendrauf.
+    const radBisher = bisher.filter((e) => e.typ === "rennrad" && e.status !== "verpasst").length;
+    let ersetzt = 0;
+    for (let n = 0; n < radGeplant.length + radBisher; n++) {
+      const locker = auswahl
+        .filter((b) => b.schluessel === "lauf_z2" || b.schluessel === "lauf_lang")
+        .sort((x, y) => x.prio - y.prio)[0];
+      if (!locker) break;
+      auswahl.splice(auswahl.indexOf(locker), 1);
+      ersetzt++;
+    }
+    if (radGeplant.length > 0) {
+      hinweise.push(
+        `Rennrad an ${radGeplant.map((x) => `${WOCHENTAG_KURZ[(new Date(x.datum + "T12:00:00").getDay() + 6) % 7]} (${x.min} Min)`).join(", ")} — erkannt aus ${rad.muster.fahrten} Fahrten der letzten ${rad.muster.wochen} Wochen. ${
+          ersetzt > 0 ? `Ersetzt ${ersetzt === 1 ? "eine lockere Laufeinheit" : `${ersetzt} lockere Laufeinheiten`}. ` : ""
+        }Als deine Gewohnheit von der 45-Min-Grenze ausgenommen.`
+      );
+    }
+  }
 
   /* ---- Erledigtes, Verpasstes, Ungeplantes verrechnen ---- */
   const verbraucht: Schluessel[] = [];
@@ -904,6 +980,7 @@ export function generiereWochenplan(inp: PlanInput): Wochenplan {
     const d = tag(i);
     if (d === LETZTE_INTENSITAET) merke(d, "lauf", true);
   }
+  for (const x of radGeplant) merke(x.datum, "rad", false);
 
   const freieTage = Array.from({ length: 7 }, (_, i) => tag(i)).filter(
     (d) =>
@@ -979,6 +1056,15 @@ export function generiereWochenplan(inp: PlanInput): Wochenplan {
   }
 
   const einheiten: PlanEinheit[] = zuteilung.map(({ b, datum }) => b.baue(datum, verfuegbar(datum)));
+  if (rad) {
+    for (const x of radGeplant) {
+      const wt = (new Date(x.datum + "T12:00:00").getDay() + 6) % 7;
+      const t = rad.muster.tage.find((y) => y.wochentag === wt);
+      einheiten.push(
+        rennradEinheit(x.datum, x.min, rad.z2, `Ø ${t?.dauerMin ?? x.min} Min aus ${t?.anzahl ?? "?"} Fahrten an diesem Wochentag`)
+      );
+    }
+  }
 
   /* ---- Grease the Groove (Liegestütze; Klimmzüge nur mit Stange) ---- */
   const oberkoerperFrisch = Math.max(inp.muscleState.brust ?? 0, inp.muscleState.trizeps ?? 0) < 40;
@@ -1064,7 +1150,8 @@ export function generiereWochenplan(inp: PlanInput): Wochenplan {
   /* ---- Harte Obergrenze 45 Min für jede Einheit, Dauer festhalten ---- */
   const fp = fallbackPace(inp.paces);
   ergebnis = ergebnis.map((e) => {
-    if (!e.struktur) return e;
+    // Rennrad behält die übliche Dauer (ausdrücklich gewünscht)
+    if (!e.struktur || e.typ === "rennrad") return e;
     let struktur = e.struktur;
     const min = einheitDauerMin(struktur, fp);
     if (min != null && min > MAX_EINHEIT_MIN) struktur = kuerzeAuf(struktur, MAX_EINHEIT_MIN, fp);

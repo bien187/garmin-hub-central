@@ -3,7 +3,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
 import { addTage, heuteIso, montagVon } from "@/lib/format";
 import { aktuellePhase } from "@/lib/ep/phasen";
-import { ladeAnpassungen, ladeZeitfenster } from "@/lib/server/plan-service";
+import { ladeAnpassungen, ladeRennrad, ladeZeitfenster } from "@/lib/server/plan-service";
 import { ladeProfil } from "@/lib/profile";
 import { MIN_SLOT_MIN } from "@/lib/engine/plan";
 
@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
     hinweise: (hinweisRows[0]?.value as string[] | undefined) ?? [],
     anpassungen: await ladeAnpassungen(montag),
     zeitfenster,
+    rennrad: await ladeRennrad().catch(() => null),
     // abgeleitet für ältere Clients/Demo: Tage mit zu wenig Zeit
     nichtVerfuegbar: Object.entries(zeitfenster)
       .filter(([, min]) => min < MIN_SLOT_MIN)

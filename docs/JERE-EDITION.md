@@ -75,6 +75,14 @@ höchstens 45 Minuten pro Einheit.
 - Readiness-Ampel heute (Training Readiness, Body Battery, HRV, Schlaf): rot heisst heute keine Einheit, gelb heisst heute nichts Hartes.
 - Nach jedem Sync wird die Restwoche neu verteilt. Übertragene, erledigte und vergangene Einträge bleiben unangetastet.
 
+### Rennrad an Jeres üblichen Tagen
+
+- `lib/engine/rennrad.ts` wertet die Garmin-Fahrten (`road_biking`, `cycling`, `gravel_cycling`) der letzten 12 Wochen aus (bei zu wenig Daten 26 Wochen). Ein Wochentag gilt als Rad-Tag, wenn dort mindestens 2 Fahrten liegen und mindestens 25 % der Wochen mit Fahrten eine Fahrt an diesem Tag hatten. Die Dauer ist der Schnitt dieses Wochentags, auf 5 Min gerundet. Ohne genug Fahrten gibt es kein Muster.
+- Der Plan setzt an diesen Tagen „Rennrad X Min“ (Z2 nach Garmins Rad-Zonen, als Radworkout an die Uhr sendbar). Jede Fahrt, auch eine schon gefahrene der Woche, **ersetzt eine lockere Laufeinheit**; es entstehen nie mehr Einheiten als ohne Rad. Pro Tag gibt es nur die Fahrt; die Rad-Tage zählen für „max. 3 Tage am Stück“.
+- Ein Zeitfenster „–“ heisst keine Fahrt, ein kürzeres Zeitfenster kürzt sie. Bei roter Ampel heute und im Taper wird keine Fahrt eingeplant.
+- Ausnahme: Rennrad ist **nicht** an die 45-Min-Grenze gebunden, weil es Jeres übliche Dauer übernehmen soll (Wunsch vom 08.11.2026). Der Plan nennt das im Hinweis.
+- Schalter „Rennradfahren einplanen“ unter Plan → Deine Trainingstage (Standard an, `app_settings.plan_rennrad`), mit den erkannten Tagen und Dauern. Erledigte Fahrten werden automatisch abgehakt (Datum + Rad-Aktivität, ohne Dauertoleranz).
+
 ### Leistungsanalyse (Plan → Benchmarks)
 
 Sie beantwortet die acht Fragen des Auftrags: Ausdauer (Laufmodell, VO2max,

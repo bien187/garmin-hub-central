@@ -53,7 +53,7 @@ export interface KraftUebung {
 
 export interface WorkoutStruktur {
   name: string;
-  sport: "laufen" | "kraft";
+  sport: "laufen" | "kraft" | "rad";
   schritte?: WorkoutSchritt[];
   uebungen?: KraftUebung[];
   /** Für Rumpf-Einheiten: Metronom in der App nutzen */

@@ -19,6 +19,7 @@ import {
 import { addTage, heuteIso, isoDatum, montagVon, tageDiff } from "@/lib/format";
 import { ladeLaufModell, lastlaufModellSekunden } from "./ep-service";
 import type { DisziplinId } from "@/lib/ep/disziplinen";
+import { erkenneRennradMuster, istRennrad, type RennradMuster } from "@/lib/engine/rennrad";
 
 import { istKraft, istLauf } from "./compute";
 import { standardSyncToGarmin } from "./plan-sync";
@@ -26,6 +27,43 @@ import { standardSyncToGarmin } from "./plan-sync";
 export { standardSyncToGarmin } from "./plan-sync";
 
 const zeitfensterKey = (montag: string) => "plan_zeitfenster_" + montag;
+const RENNRAD_KEY = "plan_rennrad";
+
+export interface RennradEinstellung {
+  /** Schalter „Rennrad einplanen" (Standard: an) */
+  aktiv: boolean;
+  /** aus den vergangenen Fahrten erkanntes Muster, null = keins */
+  muster: RennradMuster | null;
+}
+
+/** Schalter + erkanntes Muster aus den Garmin-Fahrten der letzten 26 Wochen */
+export async function ladeRennrad(): Promise<RennradEinstellung> {
+  const db = getDb();
+  const heute = heuteIso();
+  const [einstellung] = await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, RENNRAD_KEY));
+  const aktiv = (einstellung?.value as { aktiv?: boolean } | undefined)?.aktiv ?? true;
+  const fahrten = await db
+    .select({ typ: tables.activities.typ, startZeit: tables.activities.startZeit, dauerS: tables.activities.dauerS })
+    .from(tables.activities)
+    .where(
+      and(
+        gte(tables.activities.startZeit, new Date(addTage(heute, -7 * 27) + "T00:00:00")),
+        isNull(tables.activities.deletedAt)
+      )
+    );
+  const muster = erkenneRennradMuster(
+    fahrten.filter((f) => istRennrad(f.typ)).map((f) => ({ datum: isoDatum(new Date(f.startZeit)), dauerS: f.dauerS })),
+    heute
+  );
+  return { aktiv, muster };
+}
+
+export async function speichereRennradAktiv(aktiv: boolean): Promise<void> {
+  await getDb()
+    .insert(tables.appSettings)
+    .values({ key: RENNRAD_KEY, value: { aktiv } })
+    .onConflictDoUpdate({ target: tables.appSettings.key, set: { value: { aktiv } } });
+}
 const altSperrKey = (montag: string) => "plan_verfuegbarkeit_" + montag;
 
 /**
@@ -201,6 +239,8 @@ export async function generiereUndSpeichereWoche(
     // Laufzonen wie auf der Uhr: nur so trifft ein „Zone 2"-Plan auch die
     // Zone 2, die die Uhr später in der Aktivität ausweist.
     const zonen = await ladeZonen("running");
+    const rennrad = await ladeRennrad();
+    const radZonen = rennrad.aktiv && rennrad.muster ? await ladeZonen("road_biking") : null;
     let plan = generiereWochenplan({
       wochenstart: montag,
       phaseNr: phase.nr,
@@ -232,6 +272,7 @@ export async function generiereUndSpeichereWoche(
       readinessAmpel: montag <= heute ? ampel : "unbekannt",
       entlastung: istEntlastungswoche(montag, profil.niveau),
       marschSchaetzungS,
+      rennrad: rennrad.aktiv && rennrad.muster && radZonen ? { muster: rennrad.muster, z2: radZonen.z2 } : null,
     });
 
     // Vollständige, Taper-konforme Woche (auch für belegte Tage) — Quelle für

@@ -70,6 +70,11 @@ interface PlanDaten {
   nichtVerfuegbar: string[];
   /** verfügbare Minuten je Tag (fehlt ein Tag → flexibel, 45 Min) */
   zeitfenster?: Record<string, number>;
+  /** Rennrad: Schalter + aus Garmin-Fahrten erkannte Tage */
+  rennrad?: {
+    aktiv: boolean;
+    muster: { tage: { wochentag: number; anzahl: number; dauerMin: number }[]; fahrten: number; wochen: number } | null;
+  } | null;
 }
 
 /** Dauer einer Einheit in Minuten (gespeichert oder aus der Struktur berechnet) */
@@ -106,6 +111,7 @@ const TYP_FARBEN: Record<string, string> = {
   gtg: "border-l-muted-foreground",
   ruhe: "border-l-muted",
   ep: "border-l-ep",
+  rennrad: "border-l-chart-3",
 };
 
 /** Erledigt/Zurücksetzen für einen Plan-Eintrag (aufgeklappte Ansicht und EP-Sheet) */
@@ -174,6 +180,24 @@ export function WeekView() {
       toast({message:'Zeitfenster gespeichert und Woche neu verteilt.'});
     } catch (e) {
       toast({message:e instanceof Error ? e.message : 'Speichern fehlgeschlagen.', variant:'error'});
+    } finally { setLaedt(false); }
+  }
+
+  /** Schalter „Rennrad einplanen" — danach die angezeigte Woche neu verteilen */
+  async function setzeRennrad(aktiv: boolean) {
+    if (!daten) return;
+    setLaedt(true);
+    try {
+      const res = await fetch('/api/plan/rennrad', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({aktiv})});
+      if (!res.ok) throw new Error(fehlerText(await res.json().catch(() => ({})), 'Speichern fehlgeschlagen.'));
+      if (daten.einheiten.length > 0) {
+        const gen = await fetch('/api/plan/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wochenstart:woche, ...(daten.zeitfenster ? {zeitfenster:daten.zeitfenster} : {})})});
+        if (!gen.ok) throw new Error(fehlerText(await gen.json().catch(() => ({})), 'Plan konnte nicht angepasst werden.'));
+      }
+      await lade();
+      toast({message: aktiv ? 'Rennrad wird an deinen üblichen Tagen eingeplant.' : 'Rennrad wird nicht mehr eingeplant.'});
+    } catch (e) {
+      toast({message: e instanceof Error ? e.message : 'Speichern fehlgeschlagen.', variant:'error'});
     } finally { setLaedt(false); }
   }
 
@@ -337,12 +361,41 @@ export function WeekView() {
           <p className="text-xs text-muted-foreground">
             Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. 45 Min).
           </p>
+          {daten.rennrad && (
+            <div className="rounded-lg bg-muted px-3 py-2">
+              <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span>
+                  <span className="block">Rennradfahren einplanen</span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    {daten.rennrad.muster
+                      ? `Erkannt aus ${daten.rennrad.muster.fahrten} Fahrten (${daten.rennrad.muster.wochen} Wochen): ${daten.rennrad.muster.tage
+                          .map((t) => `${WOCHENTAGE[t.wochentag]} Ø ${t.dauerMin}′`)
+                          .join(" · ")} — ersetzt lockere Läufe.`
+                      : "Noch keine regelmässigen Rennradfahrten erkannt (mind. 2 am selben Wochentag)."}
+                  </span>
+                </span>
+                <Switch
+                  aria-label="Rennradfahren einplanen"
+                  checked={daten.rennrad.aktiv}
+                  disabled={demo || laedt || pushProgress != null}
+                  onCheckedChange={setzeRennrad}
+                />
+              </label>
+            </div>
+          )}
           {WOCHENTAGE.map((tag, i) => {
             const datum = addTage(woche, i);
             const ep = istEpTag(datum);
+            const radTag =
+              daten.rennrad?.aktiv && datum < TAPER_START
+                ? daten.rennrad.muster?.tage.find((t) => t.wochentag === i)
+                : undefined;
             const aktuell = daten.zeitfenster?.[datum] ?? (daten.nichtVerfuegbar.includes(datum) ? 0 : null);
             return <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-              <span className="shrink-0">{tag} · {formatDatum(datum)}</span>
+              <span className="shrink-0">
+                {tag} · {formatDatum(datum)}
+                {radTag && <span className="block text-[10px] text-chart-3">Rennrad Ø {radTag.dauerMin}′</span>}
+              </span>
               {ep ? <span className="text-xs font-medium text-ep">EP · fix</span> :
                 <div className="flex gap-1" role="group" aria-label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}>
                   {ZEITFENSTER_OPTIONEN.map((min) => {
