@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { athlet } from "@/config/athlet";
 import { Inter, JetBrains_Mono, Saira_Condensed } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
     template: "%s · Garmin Hub",
   },
   description:
-    "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
+    athlet.design.beschreibung,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

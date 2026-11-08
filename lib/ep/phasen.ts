@@ -1,5 +1,6 @@
 import { addTage, montagVon, tageDiff } from "@/lib/format";
 import { EP_DATUM, EP_TAG_2, LETZTE_BEINEINHEIT, LETZTE_INTENSITAET, PLAN_START, TAPER_START } from "./konstanten";
+import { athlet } from "@/config/athlet";
 
 export interface Phase {
   nr: 1 | 2 | 3 | 4;
@@ -11,6 +12,9 @@ export interface Phase {
 
 /** Selbsteinschätzung des Ausgangsniveaus — steuert die Länge der Grundlagenphase */
 export type Leistungsniveau = "sehr_fit" | "fit" | "einsteiger";
+
+/** Standardniveau aus der Athletenkonfiguration (im Profil überschreibbar) */
+const NIVEAU_STANDARD: Leistungsniveau = athlet.training.niveau;
 
 /**
  * Anteil der Wochen vor dem Taper, der auf Grundlage bzw. spezifische
@@ -30,7 +34,7 @@ const ANTEILE: Record<Leistungsniveau, { grundlage: number; spezifisch: number }
  * jeden Tag dieselben Phasen (der Plan „springt" nicht).
  */
 export function phasenGrenzen(
-  niveau: Leistungsniveau = "sehr_fit",
+  niveau: Leistungsniveau = NIVEAU_STANDARD,
   start: string = PLAN_START
 ): { grundlageBis: string; aufbauBis: string; spezifischBis: string; wochenVorTaper: number } {
   const wochen = Math.max(0, tageDiff(start, TAPER_START)) / 7;
@@ -50,11 +54,22 @@ export function phasenGrenzen(
 }
 
 /**
- * 4-Phasen-Rahmenplan bis zur EP (Jere-Edition: nur Körpergewicht, Läufe,
- * flexible Trainingstage, Einheiten ≤ 45 Min). Die Tagesregeln des Tapers
- * stehen in `lib/engine/taper.ts` (`taperRegelFuerTag`).
+ * 4-Phasen-Rahmenplan bis zum Ziel. Zwei Modelle (config: training.phasenModell):
+ *  - „fest": Kalendergrenzen und Fokus stehen in der Athletenkonfiguration
+ *    (Ben: Phase 3 endet am Vortag des Tapers, Taper bis EP-Tag 2).
+ *  - „abgeleitet": Grenzen aus Zeitraum und Niveau (`phasenGrenzen`), Fokus
+ *    für Körpergewicht, Läufe, flexible Tage, Einheiten ≤ 45 Min (Jere).
+ * Die Tagesregeln des Tapers stehen in `lib/engine/taper.ts`.
  */
-export function berechnePhasen(niveau: Leistungsniveau = "sehr_fit"): Phase[] {
+export function berechnePhasen(niveau: Leistungsniveau = NIVEAU_STANDARD): Phase[] {
+  const fest = athlet.training.phasen;
+  if (athlet.training.phasenModell === "fest" && fest) {
+    return fest.map((p) => ({ ...p, fokus: [...p.fokus] }));
+  }
+  return abgeleitetePhasen(niveau);
+}
+
+function abgeleitetePhasen(niveau: Leistungsniveau): Phase[] {
   const g = phasenGrenzen(niveau);
   return [
     {
@@ -119,7 +134,7 @@ function kurzdatum(iso: string): string {
  * es bei Phase 4 (RS-Start, der Plan liefert dann Regeneration bzw. keinen
  * Plan, der Countdown meldet „EP absolviert").
  */
-export function aktuellePhase(heute: string, niveau: Leistungsniveau = "sehr_fit"): Phase {
+export function aktuellePhase(heute: string, niveau: Leistungsniveau = NIVEAU_STANDARD): Phase {
   const phasen = berechnePhasen(niveau);
   for (const p of phasen) {
     if (heute >= p.von && heute <= p.bis) return p;
@@ -128,7 +143,7 @@ export function aktuellePhase(heute: string, niveau: Leistungsniveau = "sehr_fit
 }
 
 /** Ist die Woche ab `montag` die Entlastungswoche (letzte Aufbauwoche, Aufbau ≥ 3 Wochen)? */
-export function istEntlastungswoche(montag: string, niveau: Leistungsniveau = "sehr_fit"): boolean {
+export function istEntlastungswoche(montag: string, niveau: Leistungsniveau = NIVEAU_STANDARD): boolean {
   const p = berechnePhasen(niveau)[1];
   const aufbauWochen = Math.round((tageDiff(p.von, p.bis) + 1) / 7);
   if (aufbauWochen < 3) return false;

@@ -2,12 +2,13 @@ import { addTage, tageDiff } from '@/lib/format';
 import type { PlanEinheit, Wochenplan } from './plan';
 import { istEpTag } from '@/lib/ep/konstanten';
 import { istLaufTyp } from './taper';
+import { athlet } from '@/config/athlet';
 
 /**
- * Jere-Edition: keine fixen Trainingstage. Die Liste bleibt als (leere)
- * Konfiguration bestehen, damit fixe Tage bei Bedarf wieder eintragbar sind.
+ * Feste Gym-/Krafttage (0 = Mo) aus der Athletenkonfiguration
+ * (training.trainingstage.feste). Leer = keine festen Tage (flexibel).
  */
-export const GYM_TAGE: number[] = [];
+export const GYM_TAGE: readonly number[] = athlet.training.trainingstage.feste;
 export function istGymTag(datum: string): boolean {
   return GYM_TAGE.includes((new Date(datum + 'T12:00:00').getDay() + 6) % 7);
 }
@@ -72,6 +73,10 @@ export function planeVerfuegbarkeit(plan: Wochenplan, gesperrt: string[], ab: st
     if (datum < ab || datum < plan.wochenstart || datum > addTage(plan.wochenstart,6) || fix.has(datum)) continue;
     neu.push({datum, typ:'ruhe', titel:'Kein Training möglich', beschreibung:'Durch deinen Terminplan gesperrt.', erwarteterTrimp:0});
   }
-  hinweise.push('Deine gesperrten Tage gelten auch für Grease the Groove. Fehlende Einheiten werden nicht zusätzlich auf andere Tage gepackt.');
+  hinweise.push(
+    GYM_TAGE.length > 0
+      ? 'Deine gesperrten Tage gelten auch für Grease the Groove. Gymtage bleiben fix; fehlende Einheiten werden nicht zusätzlich auf Gymtage gepackt.'
+      : 'Deine gesperrten Tage gelten auch für Grease the Groove. Fehlende Einheiten werden nicht zusätzlich auf andere Tage gepackt.'
+  );
   return {...plan, einheiten: neu.sort((a,b) => a.datum.localeCompare(b.datum)), hinweise};
 }

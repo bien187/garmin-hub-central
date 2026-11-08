@@ -29,9 +29,11 @@ import { einheitDauerS } from "@/lib/engine/dauer";
 import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
 import { istRennrad } from "@/lib/engine/rennrad";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
+import { BODYWEIGHT } from "@/lib/engine/variante";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
-const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", "hiit"];
+// Bodyweight: HIIT-Aufzeichnungen sind meist Körpergewichts-Einheiten aus dem Plan
+const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", ...(BODYWEIGHT ? ["hiit"] : [])];
 
 export function istLauf(typ: string): boolean {
   return LAUF_TYPEN.includes(typ) || typ.includes("running");
@@ -581,7 +583,8 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       )
     );
 
-  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf"];
+  // Gym-Varianten: die Probe-EP enthält den Lastlauf und wird gegen einen Lauf gematcht
+  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", ...(BODYWEIGHT ? [] : ["probe_ep"])];
 
   for (const p of offene) {
     // EP-Tage werden nicht automatisch abgehakt oder als verpasst markiert
@@ -630,5 +633,21 @@ function erwarteteDauerS(struktur: Record<string, unknown> | null): number | nul
   // Nur Läufe: Bodyweight-Einheiten werden in Garmin oft kürzer/länger
   // aufgezeichnet als geplant — dort entscheidet Datum + Sportart.
   if (!struktur || !Array.isArray(struktur.schritte)) return null;
-  return einheitDauerS(struktur as unknown as WorkoutStruktur);
+  if (BODYWEIGHT) return einheitDauerS(struktur as unknown as WorkoutStruktur);
+  // Gym-Varianten: grobe 6:00/km-Annahme für Distanzschritte (Original-Verhalten)
+  let summe = 0;
+  const addiere = (schritte: unknown[]): void => {
+    for (const s of schritte as Record<string, unknown>[]) {
+      const wdh = typeof s.wiederholungen === "number" ? s.wiederholungen : 1;
+      if (Array.isArray(s.schritte)) {
+        for (let i = 0; i < wdh; i++) addiere(s.schritte);
+      } else if (s.dauerTyp === "zeit" && typeof s.dauerWert === "number") {
+        summe += s.dauerWert;
+      } else if (s.dauerTyp === "distanz" && typeof s.dauerWert === "number") {
+        summe += (s.dauerWert / 1000) * 360;
+      }
+    }
+  };
+  addiere(struktur.schritte);
+  return summe > 0 ? summe : null;
 }

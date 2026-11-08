@@ -1,3 +1,4 @@
+import { athlet } from "@/config/athlet";
 /**
  * Pfad-Hilfen für die öffentliche Demo unter `/demo`. Client- und
  * server-sicher, keine Imports.
@@ -30,11 +31,14 @@ export function mitBasis(basis: string, href: string): string {
 }
 
 /**
- * Ist die öffentliche Demo eingeschaltet? Jere-Edition: standardmässig AUS
- * (private Instanz, kein öffentlicher Pfad). Mit `DEMO_AKTIV=1` lässt sie sich
- * wie im Original betreiben. Der Snapshot unter public/demo/daten/ stammt
- * unverändert aus dem Original (fiktive Person, alter Zeitraum).
+ * Ist die öffentliche Demo eingeschaltet? Standard aus der Athletenkonfiguration
+ * (features.demo: Ben an, Jere/Joel aus). `DEMO_AKTIV=1` schaltet sie
+ * zusätzlich ein. Der Snapshot unter public/demo/daten/ zeigt eine fiktive
+ * Person (Original-Zeitraum), nie Daten eines Athleten.
  */
-export function demoAktiv(env: Record<string, string | undefined> = process.env): boolean {
-  return env.DEMO_AKTIV === "1";
+export function demoAktiv(
+  env: Record<string, string | undefined> = process.env,
+  standard: boolean = athlet.features.demo
+): boolean {
+  return standard || env.DEMO_AKTIV === "1";
 }

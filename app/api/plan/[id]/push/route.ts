@@ -1,3 +1,4 @@
+import { athlet } from "@/config/athlet";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
@@ -77,7 +78,7 @@ export async function POST(
       ok: true,
       workoutId: result.workoutId,
       hinweis:
-        "Workout liegt im Garmin-Kalender. Uhr synchronisieren, dann erscheint es am Plandatum auf deiner Uhr.",
+        `Workout liegt im Garmin-Kalender. Uhr synchronisieren, dann erscheint es am Plandatum ${athlet.design.uhr ? `auf der ${athlet.design.uhr}` : "auf deiner Uhr"}.`,
     });
   } catch (e) {
     if (e instanceof BridgeError) {

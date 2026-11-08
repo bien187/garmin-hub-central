@@ -22,7 +22,7 @@
 import { MuskelId } from "./muscle";
 import { addTage } from "@/lib/format";
 import { istLaufTyp, minutenAusTitel, taperRegelFuerTag } from "./taper";
-import { MAX_EINHEIT_MIN } from "./dauer";
+import { BODYWEIGHT, MAX_EINHEIT } from "./variante";
 
 export interface AnpassungsEinheit {
   id: string;
@@ -76,14 +76,15 @@ export interface Anpassung {
 const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf"];
 
 export function istHarterLauf(typ: string): boolean {
-  // probe_ep ist in der Jere-Edition ein Krafttest am Boden, kein Lauf
-  return HARTE_LAEUFE.includes(typ);
+  // Bodyweight: probe_ep ist ein Krafttest am Boden (kein Lauf); in den
+  // Gym-Varianten enthält die Probe-EP den 5-km-Lastlauf und ist hart.
+  return HARTE_LAEUFE.includes(typ) || (!BODYWEIGHT && typ === "probe_ep");
 }
 
-/** Minuten aus dem Titel („Z2-Lauf 40 Min"), auf 20–45 geklemmt — Ersatz bleibt ≤ 45 Min */
+/** Minuten aus dem Titel („Z2-Lauf 40 Min"), auf 20–Obergrenze geklemmt (maxEinheitMin bzw. 90) */
 function ersatzMinuten(titel: string, standard: number): number {
   const wert = minutenAusTitel(titel);
-  return wert != null ? Math.min(MAX_EINHEIT_MIN, Math.max(20, wert)) : standard;
+  return wert != null ? Math.min(MAX_EINHEIT ?? 90, Math.max(20, wert)) : standard;
 }
 
 export function berechneAnpassungen(inp: AnpassungsInput): Anpassung[] {

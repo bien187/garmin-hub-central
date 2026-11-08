@@ -1,11 +1,12 @@
 /** Pure Profil-Typen/Helfer — client-sicher (kein DB-Import) */
 
 import type { Leistungsniveau } from "@/lib/ep/phasen";
+import { athlet } from "@/config/athlet";
 
 /**
- * Vorhandene Ausrüstung. Jere-Edition: standardmässig NICHTS ausser Boden und
- * Körpergewicht. Nichts davon wird stillschweigend vorausgesetzt — erst wenn
- * hier etwas bestätigt ist, plant der Generator Übungen damit.
+ * Vorhandene Ausrüstung (für den Bodyweight-Generator). Nichts davon wird
+ * stillschweigend vorausgesetzt — erst wenn hier etwas bestätigt ist, plant
+ * der Generator Übungen damit.
  */
 export interface Ausruestung {
   /** Klimmzugstange (auch Reck im Park), bestätigt verfügbar */
@@ -22,11 +23,13 @@ export const AUSRUESTUNG_KEINE: Ausruestung = {
   marschgewichtKg: null,
 };
 
-/**
- * Selbst angegebene Ausgangswerte — KEINE Messungen. Sie dienen nur als
- * Startpunkt für Trainingsumfänge, bis echte Benchmarks erfasst sind, und
- * werden nie als EP-Note oder aktueller Messwert angezeigt.
- */
+/** Ausrüstung laut Athletenkonfiguration (Startwert, in den Einstellungen änderbar) */
+export const AUSRUESTUNG_STANDARD: Ausruestung = {
+  klimmzugstange: athlet.training.ausruestung.klimmzugstange,
+  erhoehung: athlet.training.ausruestung.erhoehung,
+  marschgewichtKg: athlet.training.ausruestung.marschgewichtKg,
+};
+
 export interface Ausgangswerte {
   /** „über 15 saubere Klimmzüge" → untere Grenze 15 */
   klimmzuegeMin: number | null;
@@ -37,16 +40,21 @@ export interface Ausgangswerte {
   quelle: string;
 }
 
-export const AUSGANGSWERTE_JERE: Ausgangswerte = {
-  klimmzuegeMin: 15,
-  liegestuetzeVon: 30,
-  liegestuetzeBis: 40,
-  quelle: "Selbstangabe beim Projektstart (nicht gemessen)",
+export const AUSGANGSWERTE_LEER: Ausgangswerte = {
+  klimmzuegeMin: null,
+  liegestuetzeVon: null,
+  liegestuetzeBis: null,
+  quelle: "keine Angabe",
 };
+
+/** Selbstangaben laut Athletenkonfiguration (keine Messungen) */
+export const AUSGANGSWERTE_STANDARD: Ausgangswerte = athlet.training.ausgangswerte
+  ? { ...athlet.training.ausgangswerte }
+  : AUSGANGSWERTE_LEER;
 
 export interface Profil {
   name: string;
-  /** Platzhalter, bis Jere sein Gewicht einträgt (wird in der UI als unbestätigt markiert) */
+  /** ggf. Platzhalter, bis der Athlet sein Gewicht einträgt (UI markiert es als unbestätigt) */
   gewichtKg: number;
   groesseCm: number;
   /** wird bei Sync live aus Garmin überschrieben (7-Tage-Median) */
@@ -67,24 +75,23 @@ export interface Profil {
 }
 
 /**
- * Standardprofil der Jere-Edition. Gewicht, Grösse, Ruhepuls und HFmax sind
- * neutrale Platzhalter (keine Daten von Jere, keine Daten aus der
- * Original-Instanz): Ruhepuls und Herzfrequenzzonen übernimmt der erste
- * Garmin-Sync, Gewicht und HFmax bestätigt Jere in den Einstellungen.
+ * Standardprofil aus der Athletenkonfiguration (config/athletes/<id>.ts).
+ * Gespeicherte Werte aus den Einstellungen überschreiben es (lib/profile.ts).
+ * Ist `profil.platzhalter` gesetzt, markiert die UI die Werte als unbestätigt.
  */
 export const PROFIL_DEFAULTS: Profil = {
-  name: "Jere",
-  gewichtKg: 75,
-  groesseCm: 180,
-  ruhepuls: 60,
-  hfMax: 195,
-  lastZuschlagSproKmPro10kg: 8.5, // ~7–10 s/km pro 10 kg, Literatur-Startwert, auto-kalibriert
-  stiefelMalusSproKm: 10,
-  wochenBudgetH: 4.5, // ~6 Einheiten à 30–45 Min
-  niveau: "sehr_fit",
-  ausruestung: AUSRUESTUNG_KEINE,
-  ausgangswerte: AUSGANGSWERTE_JERE,
-  profilBestaetigt: false,
+  name: athlet.profil.name,
+  gewichtKg: athlet.profil.gewichtKg,
+  groesseCm: athlet.profil.groesseCm,
+  ruhepuls: athlet.profil.ruhepuls,
+  hfMax: athlet.profil.hfMax,
+  lastZuschlagSproKmPro10kg: athlet.profil.lastZuschlagSproKmPro10kg,
+  stiefelMalusSproKm: athlet.profil.stiefelMalusSproKm,
+  wochenBudgetH: athlet.profil.wochenBudgetH,
+  niveau: athlet.training.niveau,
+  ausruestung: AUSRUESTUNG_STANDARD,
+  ausgangswerte: AUSGANGSWERTE_STANDARD,
+  profilBestaetigt: !athlet.profil.platzhalter,
 };
 
 /** Karvonen-Herzfrequenzzonen aus Profil */

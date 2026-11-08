@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { analysiereLeistung, erholungszeitAus, trainingsstatusAus, type AnalyseInput } from "../leistungsanalyse";
-import { AUSGANGSWERTE_JERE, AUSRUESTUNG_KEINE } from "@/lib/profil-typen";
+import { AUSRUESTUNG_KEINE, type Ausgangswerte } from "@/lib/profil-typen";
+import jere from "@/config/athletes/jere";
+
+// Fixture: Selbstangaben wie in Jeres Konfiguration (unabhängig vom aktiven Athleten)
+const AUSGANGSWERTE_STANDARD: Ausgangswerte = { ...jere.training.ausgangswerte! };
 
 const leer: AnalyseInput = {
   heute: "2026-11-07",
@@ -12,7 +16,7 @@ const leer: AnalyseInput = {
   gesundheit: [],
   fitness: { ctl: null, ctlVor28: null, atl: null, tsb: null, acwr: null },
   benchmarks: {},
-  ausgangswerte: AUSGANGSWERTE_JERE,
+  ausgangswerte: AUSGANGSWERTE_STANDARD,
   ausruestung: AUSRUESTUNG_KEINE,
 };
 

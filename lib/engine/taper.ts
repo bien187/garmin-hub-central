@@ -16,6 +16,8 @@
  */
 
 import type { PlanTyp } from "./plan";
+import { BODYWEIGHT, jeVariante } from "./variante";
+import { athlet } from "@/config/athlet";
 import {
   EP_DATUM,
   EP_TAG_2,
@@ -68,6 +70,8 @@ export const LAUF_TYPEN: readonly string[] = [
   "huegel_intervalle",
   "langer_lauf",
   "lastlauf",
+  // Gym-Varianten: die Probe-EP enthält den 5-km-Lastlauf und zählt als Lauf
+  ...(BODYWEIGHT ? [] : ["probe_ep"]),
 ];
 
 export function istLaufTyp(typ: string): boolean {
@@ -107,7 +111,10 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Taper beginnt: Umfang ca. −40 %, keine Steigerung. Die Form ist aufgebaut — jetzt wird Ermüdung abgebaut. Kein Lastmarsch, keine Probe-EP, keine Einheit über 45 Min.",
+        jeVariante(
+          "Taper beginnt: Umfang ca. −40 %, keine Steigerung. Die Form ist aufgebaut — jetzt wird Ermüdung abgebaut. Kein Lastlauf, keine Probe-EP, kein Lauf über 45 Min.",
+          "Taper beginnt: Umfang ca. −40 %, keine Steigerung. Die Form ist aufgebaut — jetzt wird Ermüdung abgebaut. Kein Lastmarsch, keine Probe-EP, keine Einheit über 45 Min."
+        ),
     });
   }
   if (datum === LETZTE_INTENSITAET) {
@@ -120,7 +127,10 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Letzte Intensitätseinheit vor der EP: Intervalle bzw. Hügel kurz, Umfang −40 %. Keine Probe-EP und kein Lastmarsch mehr — die kosten jetzt mehr Frische, als sie bringen.",
+        jeVariante(
+          "Letzte Intensitätseinheit vor der EP: Intervalle bzw. Hügel kurz, Umfang −40 %. Keine Probe-EP und kein Lastlauf mehr — die kosten jetzt mehr Frische, als sie bringen.",
+          "Letzte Intensitätseinheit vor der EP: Intervalle bzw. Hügel kurz, Umfang −40 %. Keine Probe-EP und kein Lastmarsch mehr — die kosten jetzt mehr Frische, als sie bringen."
+        ),
     });
   }
   if (datum < LETZTE_BEINEINHEIT) {
@@ -133,12 +143,18 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Nach der letzten Intensität nur locker, Umfang −40 %. Beine schonen — die letzte Beineinheit folgt in zwei Tagen.",
+        jeVariante(
+          "Nach der letzten Intensität nur locker, Umfang −40 %. Beine schonen — die letzte schwere Beineinheit folgt am Montag.",
+          "Nach der letzten Intensität nur locker, Umfang −40 %. Beine schonen — die letzte Beineinheit folgt in zwei Tagen."
+        ),
     });
   }
   if (datum === LETZTE_BEINEINHEIT) {
     return regel({
-      label: "Letzte Beineinheit",
+      label: jeVariante(
+          "Letzte schwere Beineinheit",
+          "Letzte Beineinheit"
+        ),
       maxIntensitaet: "keine",
       erlaubt: ["kraft", "liegestuetze", "gtg", "ruhe"],
       umfangFaktor: 0.7,
@@ -146,7 +162,10 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: false,
       keineBeinkraft: false,
       begruendung:
-        "Letzte Beineinheit: Körpergewicht mit Beinen, moderat, nie bis zum Versagen. Danach keine Kraft mehr für die Beine. Kein Lastmarsch im Taper.",
+        jeVariante(
+          "Letzte schwere Beineinheit: Ganzkörper mit Beinen, moderat schwer, nie bis zum Versagen. Danach keine Kraft mehr für die Beine. Kein Lastlauf im Taper.",
+          "Letzte Beineinheit: Körpergewicht mit Beinen, moderat, nie bis zum Versagen. Danach keine Kraft mehr für die Beine. Kein Lastmarsch im Taper."
+        ),
     });
   }
   if (datum === LETZTER_ZIELTEMPO_LAUF) {
@@ -175,7 +194,10 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: true,
       keineBeinkraft: true,
       begruendung:
-        "Nur Z2, max. 30 Min, flach — kein Bergablauf, kein Lastmarsch, keine neuen Übungen. Liegestütze nur submaximal" +
+        jeVariante(
+          "Nur Z2, max. 30 Min, flach — kein Bergablauf, kein Lastlauf, keine neuen Übungen. Klimmzüge und Liegestütze nur submaximal",
+          "Nur Z2, max. 30 Min, flach — kein Bergablauf, kein Lastmarsch, keine neuen Übungen. Liegestütze nur submaximal"
+        ) +
         (rumpfTag ? ", Rumpf heute leicht (einziger Rumpftag der Woche)." : ", kein Rumpf."),
     });
   }
@@ -230,7 +252,9 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
       nurSubmaximal: true,
       keineBeinkraft: true,
       begruendung:
-        "Nach der EP: Regeneration, Spazieren 20–30 Min. Die RS beginnt unmittelbar danach — frisch einrücken.",
+        athlet.ziel.rsDirektDanach
+        ? "Nach der EP: Regeneration, Spazieren 20–30 Min. Die RS beginnt unmittelbar danach — frisch einrücken."
+        : "Nach der EP: Regeneration, Spazieren 20–30 Min. Kein Training, bis die Beine wieder frisch sind.",
     });
   }
   return regel({
@@ -241,7 +265,9 @@ export function taperRegelFuerTag(datum: string): TaperRegel | null {
     maxDauerMin: 0,
     nurSubmaximal: true,
     keineBeinkraft: true,
-    begruendung: "Kein Trainingsplan nach der EP — die RS beginnt.",
+    begruendung: athlet.ziel.rsDirektDanach
+      ? "Kein Trainingsplan nach der EP — die RS beginnt."
+      : "Kein Trainingsplan nach der EP, bis neue Ziele gesetzt sind.",
   });
 }
 
@@ -289,7 +315,7 @@ export function passtZurRegel(
   if (!regel) return { ok: true };
   if (!(regel.erlaubt as string[]).includes(e.typ)) {
     if (e.typ === "probe_ep") return { ok: false, grund: "keine Probe-EP im Taper" };
-    if (e.typ === "lastlauf") return { ok: false, grund: "kein Lastmarsch im Taper" };
+    if (e.typ === "lastlauf") return { ok: false, grund: jeVariante("kein Lastlauf im Taper", "kein Lastmarsch im Taper") };
     if (regel.erlaubt.includes("ep")) return { ok: false, grund: "am EP-Tag kein Training" };
     return { ok: false, grund: `an diesem Tag nicht vorgesehen (${regel.label})` };
   }
@@ -310,7 +336,7 @@ export function passtZurRegel(
   ) {
     return { ok: false, grund: "nur noch submaximal" };
   }
-  if (regel.keineBeinkraft && e.typ === "kraft" && /bein|ganzkörper|squat|lunge/i.test(e.titel)) {
+  if (regel.keineBeinkraft && e.typ === "kraft" && (BODYWEIGHT ? /bein|ganzkörper|squat|lunge/i : /bein|ganzkörper/i).test(e.titel)) {
     return { ok: false, grund: "keine Beinkraft mehr" };
   }
   return { ok: true };

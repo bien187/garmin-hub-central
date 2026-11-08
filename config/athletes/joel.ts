@@ -1,0 +1,77 @@
+/**
+ * Athlet „joel" — Joël (ursprünglich bien187/garmin-hub-joel).
+ *
+ * Ziel: Einrücken in die Rekrutenschule als Stingersoldat am 15.02.2027.
+ * KEINE benotete Prüfung → kein EP-Modul (keine Notentabelle, kein Taper,
+ * keine Probe-EP). Gym-Tage Mo/Do, Rumpf-Tag Mi zuhause, 2 Läufe, 5–6 h
+ * pro Woche. Phasen aus den Restwochen (Basis/Aufbau/Militärspezifisch/
+ * Einrücken). Begründung: docs/athleten/JOEL.md.
+ */
+import { definiereAthlet } from "./schema.ts";
+
+export default definiereAthlet({
+  id: "joel",
+  anzeigename: "Joël",
+  ziel: {
+    art: "rs",
+    titel: "Rekrutenschule Stingersoldat",
+    kurz: "RS",
+    datum: "2027-02-15",
+    datumTag2: null,
+    vorbereitungAb: "2026-08-10",
+    regenerationTage: 0,
+    rsDirektDanach: false,
+  },
+  profil: {
+    name: "Joël",
+    gewichtKg: 110,
+    groesseCm: 188,
+    ruhepuls: 60,
+    hfMax: 195,
+    wochenBudgetH: 5.5,
+    lastZuschlagSproKmPro10kg: 8.5,
+    stiefelMalusSproKm: 10,
+    platzhalter: false,
+  },
+  training: {
+    generator: "rs-gym",
+    niveau: "fit",
+    phasenModell: "abgeleitet",
+    phasen: null,
+    trainingstage: { feste: [0, 3], rumpfTag: 2, flexibel: false },
+    maxEinheitMin: null,
+    ausruestung: { gym: true, klimmzugstange: false, erhoehung: true, gewichtsweste: false, marschgewichtKg: 15 },
+    prioritaeten: ["Rumpfkraft-Ausdauer (Globaltest 46 s)", "Cardio (Pendellauf 5:25)", "Kraft im Gym"],
+    zielwerte: null,
+    ausgangswerte: null,
+  },
+  features: {
+    demo: false,
+    epModul: false,
+    rsMesswerte: true,
+    rennrad: false,
+    radAnalyse: false,
+    leistungsanalyse: false,
+    ausruestungEinstellungen: false,
+    wocheNachSyncNeuBewerten: false,
+  },
+  dashboard: { ausgeblendet: [] },
+  design: {
+    beschreibung: "Persönliches Trainings-HQ für die Vorbereitung auf die Rekrutenschule als Stingersoldat.",
+    easterEgg: null,
+    akzent: null,
+    uhr: null,
+    hinweisHmWaden: "Höhenmeter schlagen direkt auf die Waden durch — bei viel Hm die nächste Laufeinheit lockerer halten.",
+  },
+  garmin: { kontoFingerprint: "caa480fbe0ab843d" },
+  deployment: {
+    branch: "athlete/joel",
+    vercelProjekt: "garmin-hub-joel",
+    vercelProjektId: "prj_MT9dWs26ygVZqLY6iJoBL3EGLbxT",
+    domains: ["garmin-hub-joel.vercel.app"],
+    datenbank: { anbieter: "supabase", fingerprint: "7b3bb61a76eda570" },
+    // Joels Datenbank braucht vor dem Umstieg eine geprüfte Migration
+    // (docs/MIGRATION.md → „Joel"). Erst danach auf true stellen.
+    migrationBeimBuild: false,
+  },
+});

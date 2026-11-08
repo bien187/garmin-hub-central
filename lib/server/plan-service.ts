@@ -23,6 +23,9 @@ import { erkenneRennradMuster, istRennrad, type RennradMuster } from "@/lib/engi
 
 import { istKraft, istLauf } from "./compute";
 import { standardSyncToGarmin } from "./plan-sync";
+import { generiereWocheGym } from "./plan-woche-gym";
+import { BODYWEIGHT } from "@/lib/engine/variante";
+import { feature } from "@/config/athlet";
 
 export { standardSyncToGarmin } from "./plan-sync";
 
@@ -38,6 +41,8 @@ export interface RennradEinstellung {
 
 /** Schalter + erkanntes Muster aus den Garmin-Fahrten der letzten 26 Wochen */
 export async function ladeRennrad(): Promise<RennradEinstellung> {
+  // Feature nur für Athleten mit features.rennrad (Jere)
+  if (!feature("rennrad")) return { aktiv: false, muster: null };
   const db = getDb();
   const heute = heuteIso();
   const [einstellung] = await db.select().from(tables.appSettings).where(eq(tables.appSettings.key, RENNRAD_KEY));
@@ -88,6 +93,28 @@ export async function ladeZeitfenster(montag: string): Promise<Zeitfenster> {
  * @param nichtVerfuegbar  ältere API: gesperrte Tage (= 0 Min)
  */
 export async function generiereUndSpeichereWoche(
+  wochenstart?: string,
+  nichtVerfuegbar?: string[],
+  zeitfensterNeu?: Zeitfenster
+): Promise<Wochenplan> {
+  // Gym-Varianten planen mit festen Gym-Tagen und gesperrten Tagen
+  // (Original-Logik, ./plan-woche-gym.ts); Zeitfenster werden dort als
+  // „gesperrt, wenn < MIN_SLOT_MIN" gelesen.
+  if (!BODYWEIGHT) {
+    const gesperrt =
+      nichtVerfuegbar ??
+      (zeitfensterNeu
+        ? Object.entries(zeitfensterNeu)
+            .filter(([, min]) => min < MIN_SLOT_MIN)
+            .map(([d]) => d)
+        : undefined);
+    return generiereWocheGym(wochenstart, gesperrt);
+  }
+  return generiereWocheBodyweight(wochenstart, nichtVerfuegbar, zeitfensterNeu);
+}
+
+/** Bodyweight-Variante: Zeitfenster je Tag, Restwoche ab heute neu verteilen */
+async function generiereWocheBodyweight(
   wochenstart?: string,
   nichtVerfuegbar?: string[],
   zeitfensterNeu?: Zeitfenster
@@ -379,6 +406,8 @@ export async function generiereUndSpeichereWoche(
  * nichts — der Plan entsteht erst auf Wunsch bzw. durch den Wochen-Cron.
  */
 export async function bewerteWocheNeu(): Promise<boolean> {
+  // Nur mit features.wocheNachSyncNeuBewerten (flexible Planung)
+  if (!feature("wocheNachSyncNeuBewerten")) return false;
   const db = getDb();
   const heute = heuteIso();
   const montag = montagVon(heute);

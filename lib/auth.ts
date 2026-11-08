@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { athlet } from "@/config/athlet";
 
 const COOKIE_NAME = "ghq_session";
 const SESSION_DAYS = 30;
@@ -10,7 +11,7 @@ function secret(): Uint8Array {
 }
 
 export async function createSessionToken(): Promise<string> {
-  return new SignJWT({ sub: "jere" })
+  return new SignJWT({ sub: athlet.id })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_DAYS}d`)

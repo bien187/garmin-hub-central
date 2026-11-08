@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { generiereUndSpeichereWoche } from '@/lib/server/plan-service';
 import { addTage, heuteIso, montagVon } from '@/lib/format';
 import { istEpTag } from '@/lib/ep/konstanten';
+import { istGymTag } from '@/lib/engine/verfuegbarkeit';
 import { requireSession } from '@/lib/api';
 
 export const maxDuration = 60;
@@ -22,8 +23,10 @@ export async function POST(req: NextRequest) {
   const ausserhalb = (d: string) => d < montag || d > addTage(montag, 6);
   const sperren = body.data.nichtVerfuegbar;
   const fenster = body.data.zeitfenster;
-  if (sperren?.some(d => ausserhalb(d) || istEpTag(d)) || (fenster && Object.keys(fenster).some(d => ausserhalb(d) || istEpTag(d)))) {
-    return NextResponse.json({error:'Nur Tage dieser Woche (ohne EP-Tage) können angepasst werden.'},{status:400});
+  // Feste Gym-Tage (falls konfiguriert) und EP-Tage lassen sich nicht sperren
+  const fix = (d: string) => ausserhalb(d) || istEpTag(d) || istGymTag(d);
+  if (sperren?.some(fix) || (fenster && Object.keys(fenster).some(fix))) {
+    return NextResponse.json({error: istGymTag(montag) || sperren?.some(istGymTag) ? 'Nur freie Tage dieser Woche können gesperrt werden.' : 'Nur Tage dieser Woche (ohne EP-Tage) können angepasst werden.'},{status:400});
   }
   try {
     const plan = await generiereUndSpeichereWoche(montag, sperren, fenster);

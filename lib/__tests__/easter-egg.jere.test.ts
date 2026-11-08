@@ -4,7 +4,9 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CountdownHero } from "@/components/dashboard/countdown-hero";
-import { DASHBOARD_EASTER_EGG } from "@/lib/jere";
+import { athlet } from "@/config/athlet";
+
+const DASHBOARD_EASTER_EGG = athlet.design.easterEgg ?? undefined;
 
 /** Easter Egg „Jere du Sigma": klein im Header, nur auf der Dashboard-Seite */
 const hero = (titelZusatz?: string) =>
@@ -53,7 +55,7 @@ describe("Dashboard-Easter-Egg", () => {
   it("nur die Dashboard-Seite setzt es — keine andere Seite, auch nicht die Demo", () => {
     const wurzel = path.resolve(__dirname, "../..");
     const nutzer = [...dateien(path.join(wurzel, "app")), ...dateien(path.join(wurzel, "components"))]
-      .filter((f) => /DASHBOARD_EASTER_EGG|Jere du Sigma/.test(readFileSync(f, "utf8")))
+      .filter((f) => /design\.easterEgg|Jere du Sigma/.test(readFileSync(f, "utf8")))
       .map((f) => path.relative(wurzel, f));
     expect(nutzer).toEqual(["app/page.tsx"]);
   });

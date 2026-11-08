@@ -1,3 +1,4 @@
+import { athlet } from "@/config/athlet";
 /**
  * Korrelations-Insights: Pearson-r über Metrik-Paare der gesamten Historie
  * seit Trainingsstart (Tagesreihe aus app/api/insights/route.ts).
@@ -150,7 +151,7 @@ const PAARE: {
     xLabel: "Hm/Tag",
     yLabel: "Waden-Erschöpfung %",
     deutung: () =>
-      "Höhenmeter schlagen direkt auf die Waden durch — bei viel Hm die nächste Laufeinheit lockerer halten.",
+      athlet.design.hinweisHmWaden,
   },
   {
     id: "ruhepuls_ctl",

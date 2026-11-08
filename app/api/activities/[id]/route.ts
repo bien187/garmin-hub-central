@@ -12,6 +12,7 @@ import { mappeUebung, MUSKEL_TEMPLATES } from "@/lib/engine/muscle";
 import { requireSession } from "@/lib/api";
 import { recomputeAll } from "@/lib/server/compute";
 import { analysiereRadfahrt, istRadTyp } from "@/lib/engine/rad-analyse";
+import { feature } from "@/config/athlet";
 
 /** GET /api/activities/[id] — Detail inkl. Streams + berechneter Metriken */
 export async function GET(
@@ -50,7 +51,7 @@ export async function GET(
   const zonen = await ladeZonen(aktivitaet.typ);
 
   // Radfahrten: radspezifische Analyse statt Laufmetriken (GAP, km-Pace)
-  const istRad = istRadTyp(aktivitaet.typ);
+  const istRad = feature("radAnalyse") && istRadTyp(aktivitaet.typ);
   const rad = istRad
     ? analysiereRadfahrt(
         streams ? { zeitS: streams.zeitS, distanzM: streams.distanzM, ele: streams.ele, hr: streams.hr } : null,

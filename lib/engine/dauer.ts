@@ -8,10 +8,11 @@
  *
  * Die Planung nutzt diese Werte als harte Grenze (max. 45 Min pro Einheit).
  */
+import { athlet } from "@/config/athlet";
 import type { KraftUebung, WorkoutSchritt, WorkoutStruktur } from "@/lib/garmin/workout-types";
 
-/** Obergrenze jeder generierten Einheit (Vorgabe Jere) */
-export const MAX_EINHEIT_MIN = 45;
+/** Obergrenze jeder generierten Bodyweight-Einheit (config: training.maxEinheitMin, Standard 45) */
+export const MAX_EINHEIT_MIN = athlet.training.maxEinheitMin ?? 45;
 /** Bevorzugter Bereich */
 export const ZIEL_EINHEIT_MIN = { von: 30, bis: 45 } as const;
 

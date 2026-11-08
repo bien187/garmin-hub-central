@@ -1,3 +1,4 @@
+import { athlet } from "@/config/athlet";
 /**
  * Eignungsprüfung (EP) Schweizer Armee-Grenadiere — Domänendaten.
  *
@@ -7,8 +8,8 @@
  * (Stufen, keine Interpolation). Zeiten in Sekunden, Wiederholungen als Anzahl.
  * Durchführung laut „Sporttest an der Eignungsprüfung für Grenadiere" (KSK).
  *
- * `ziel` = Jeres persönliches Ziel („möglichst gut": sehr gut bis 5.0) —
- * die offiziellen Stufen bleiben unverändert.
+ * `ziel` und `beschreibung` sind persönlich und kommen aus der
+ * Athletenkonfiguration; die offiziellen Stufen bleiben unverändert.
  *
  * Bestanden ist die EP, wenn der Durchschnitt aller Disziplinen mindestens
  * „genügend" ist (≥ 3.60).
@@ -46,7 +47,7 @@ export interface Disziplin {
   stolperkante?: { vonWert: number; nachWert: number; hinweis: string };
 }
 
-export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
+const OFFIZIELL: Record<DisziplinId, Disziplin> = {
   lastlauf: {
     id: "lastlauf",
     reihenfolge: 5,
@@ -174,6 +175,24 @@ export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = {
       "Oberkörper im Sekundentakt senken und heben (Metronom 60 bpm), maximal 150 s. Ziel: 150 s (Note 5.0).",
   },
 };
+
+/**
+ * Offizielle Stufen + persönliches Ziel und Beschreibung des Athleten
+ * (config/athletes/<id>.ts → training.zielwerte). Die Stufen sind für alle
+ * gleich und werden nie überschrieben.
+ */
+export const EP_DISZIPLINEN: Record<DisziplinId, Disziplin> = Object.fromEntries(
+  (Object.keys(OFFIZIELL) as DisziplinId[]).map((id) => {
+    const persoenlich = athlet.training.zielwerte?.[id];
+    const d = OFFIZIELL[id];
+    return [
+      id,
+      persoenlich
+        ? { ...d, ziel: { von: persoenlich.von, bis: persoenlich.bis }, beschreibung: persoenlich.beschreibung }
+        : d,
+    ];
+  })
+) as Record<DisziplinId, Disziplin>;
 
 export const EP_REIHENFOLGE: DisziplinId[] = Object.values(EP_DISZIPLINEN)
   .sort((a, b) => a.reihenfolge - b.reihenfolge)
