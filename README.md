@@ -16,7 +16,7 @@ Deployments bleiben strikt getrennt.
 | `main` | – | gemeinsame Basis, nie produktiv | – | – |
 | `athlete/me` | Ben | EP Grenadier 18./19.11.2026 | Gym, feste Gym-Tage (`ep-gym`) | garmin-hub.vercel.app |
 | `athlete/joel` | Joël | RS Stingersoldat 15.02.2027 | Gym + Rumpf-Tag + 2 Läufe (`rs-gym`) | garmin-hub-joel.vercel.app |
-| `athlete/jere` | Jere | EP 14./15.01.2027 | nur Körpergewicht, ≤ 45 Min (`ep-bodyweight`) | garmin-hub-jere.vercel.app |
+| `athlete/jere` | Jere | EP Grenadier 14./15.01.2027 | nur Körpergewicht, ≤ 45 Min (`ep-bodyweight`) | garmin-hub-jere.vercel.app |
 
 Die Athleten-Branches unterscheiden sich von `main` nur durch die Datei
 `config/athlete.lock` (die Athleten-ID). Alles Individuelle steht in
