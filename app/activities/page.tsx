@@ -1,13 +1,13 @@
-import { ActivityList } from "@/components/activities/activity-list";
+import { ActivitiesTabs } from "@/components/activities/activities-tabs";
 
 export const metadata = { title: "Aktivitäten" };
 
 export default function ActivitiesPage() {
-  // Kein h1 (dupliziert das Tab-Label) und kein Seiten-Padding — die Liste
-  // bringt ihre eigenen 16px-Ränder und die Filterzeile als Kopf mit.
+  // Kein h1 (dupliziert das Tab-Label) und kein Seiten-Padding — die Bereiche
+  // (Aktivitäten, Tagebuch, Beschwerden) bringen ihre eigenen 16px-Ränder mit.
   return (
     <div className="mx-auto max-w-3xl">
-      <ActivityList />
+      <ActivitiesTabs />
     </div>
   );
 }

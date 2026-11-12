@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (typeof body.ruhepuls === "number" && body.ruhepuls > 25 && body.ruhepuls < 100) {
     patch.ruhepuls = body.ruhepuls;
   }
-  if (typeof body.gewichtKg === "number" && body.gewichtKg > 40 && body.gewichtKg < 160) {
+  if (typeof body.gewichtKg === "number" && body.gewichtKg > 40 && body.gewichtKg < 250) {
     patch.gewichtKg = body.gewichtKg;
   }
   if (typeof body.groesseCm === "number" && body.groesseCm > 120 && body.groesseCm < 230) {
@@ -60,6 +60,13 @@ export async function POST(req: NextRequest) {
     body.lastZuschlagSproKmPro10kg <= 20
   ) {
     patch.lastZuschlagSproKmPro10kg = body.lastZuschlagSproKmPro10kg;
+  }
+
+  const gewichtOk = (v: unknown): v is number => typeof v === "number" && v > 40 && v < 250;
+  if (gewichtOk(body.startGewichtKg)) patch.startGewichtKg = body.startGewichtKg;
+  if (gewichtOk(body.zielGewichtKg)) patch.zielGewichtKg = body.zielGewichtKg;
+  if (typeof body.geburtsjahr === "number" && body.geburtsjahr > 1940 && body.geburtsjahr < 2020) {
+    patch.geburtsjahr = Math.round(body.geburtsjahr);
   }
 
   const profil = await speichereProfil(patch);

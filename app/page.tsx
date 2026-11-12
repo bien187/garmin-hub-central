@@ -8,6 +8,8 @@ import { FitnessChart } from "@/components/dashboard/fitness-chart";
 import { PaceHfChart } from "@/components/dashboard/pace-hf-chart";
 import { KonsistenzCard } from "@/components/dashboard/konsistenz-card";
 import { SyncButton } from "@/components/dashboard/sync-button";
+import { EmpfehlungCard } from "@/components/dashboard/empfehlung-card";
+import { TagebuchErinnerung } from "@/components/dashboard/tagebuch-erinnerung";
 import { InsightCards } from "@/components/dashboard/insight-cards";
 import { SchlafKachel, SchlafKachelSkeleton } from "@/components/dashboard/schlaf-kachel";
 import { BodyMap } from "@/components/body/body-map";
@@ -56,6 +58,12 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-3 lg:grid-flow-dense">
+        {/* Tagesempfehlung: Vorschlag, nie automatische Änderung */}
+        <EmpfehlungCard />
+
+        {/* Erinnerung an offene Tagebucheinträge (nur wenn welche offen sind) */}
+        <TagebuchErinnerung />
+
         {/* Readiness */}
         <Card>
           <CardHeader className="pb-2">

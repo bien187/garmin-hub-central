@@ -73,15 +73,27 @@ function schrittZuGarmin(s: WorkoutSchritt, zaehler: { n: number }): GarminStep 
   return step;
 }
 
+/** Garmin-Sporttyp je interner Sportart (Kraft 5, Cardio 6, Laufen 1) */
+const SPORT_TYPE: Record<string, { sportTypeId: number; sportTypeKey: string }> = {
+  laufen: { sportTypeId: 1, sportTypeKey: "running" },
+  kraft: { sportTypeId: 5, sportTypeKey: "strength_training" },
+  mobility: { sportTypeId: 5, sportTypeKey: "strength_training" },
+  ausdauer: { sportTypeId: 6, sportTypeKey: "cardio_training" },
+  wandern: { sportTypeId: 6, sportTypeKey: "cardio_training" },
+};
+
 export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
   const zaehler = { n: 0 };
+  const sport = SPORT_TYPE[w.sport] ?? SPORT_TYPE.laufen;
 
-  if (w.sport === "kraft") {
-    // Kraft: Übungen als Schritte mit Beschreibung — das inoffizielle Format
-    // bildet nicht jede Übung als echte Satzstruktur ab, die Anleitung
-    // erscheint aber auf der Uhr im Schritt-Text.
-    const schritte: GarminStep[] = (w.uebungen ?? []).map((u) => {
+  if (w.uebungen && w.uebungen.length > 0) {
+    // Kraft/Mobility: Übungen als Schritte mit Beschreibung — das
+    // inoffizielle Format bildet nicht jede Übung als echte Satzstruktur ab,
+    // die Anleitung erscheint aber auf der Uhr im Schritt-Text.
+    const schritte: GarminStep[] = w.uebungen.map((u) => {
       zaehler.n += 1;
+      const wdh =
+        u.wdhVon && u.wdhBis ? `à ${u.wdhVon}–${u.wdhBis} Wdh` : u.wdh ? `à ${u.wdh} Wdh` : null;
       return {
         type: "ExecutableStepDTO",
         stepOrder: zaehler.n,
@@ -89,12 +101,13 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
         description: [
           u.name,
           u.saetze ? `${u.saetze} Sätze` : null,
-          u.wdh ? `à ${u.wdh} Wdh` : null,
+          wdh,
           u.dauerS ? `${u.dauerS}s` : null,
           u.gewichtKg ? `${u.gewichtKg} kg` : null,
+          u.bestehend ? "wie gewohnt" : null,
           u.notiz,
         ]
-          .filter(Boolean)
+          .filter((x, i, alle) => !!x && alle.indexOf(x) === i)
           .join(" · "),
         endCondition: u.dauerS
           ? { conditionTypeId: 2, conditionTypeKey: "time" }
@@ -105,27 +118,15 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
     });
     return {
       workoutName: w.name,
-      sportType: { sportTypeId: 5, sportTypeKey: "strength_training" },
-      workoutSegments: [
-        {
-          segmentOrder: 1,
-          sportType: { sportTypeId: 5, sportTypeKey: "strength_training" },
-          workoutSteps: schritte,
-        },
-      ],
+      sportType: sport,
+      workoutSegments: [{ segmentOrder: 1, sportType: sport, workoutSteps: schritte }],
     };
   }
 
   const schritte = (w.schritte ?? []).map((s) => schrittZuGarmin(s, zaehler));
   return {
     workoutName: w.name,
-    sportType: { sportTypeId: 1, sportTypeKey: "running" },
-    workoutSegments: [
-      {
-        segmentOrder: 1,
-        sportType: { sportTypeId: 1, sportTypeKey: "running" },
-        workoutSteps: schritte,
-      },
-    ],
+    sportType: sport,
+    workoutSegments: [{ segmentOrder: 1, sportType: sport, workoutSteps: schritte }],
   };
 }

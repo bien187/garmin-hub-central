@@ -12,6 +12,7 @@ import { FlyoverGraph } from "./flyover-graph";
 import { ElevationChart } from "./elevation-chart";
 import { FLYOVER_DAUER_S } from "@/lib/engine/flyover";
 import { BodyMap } from "@/components/body/body-map";
+import { AktivitaetTagebuch } from "@/components/tagebuch/aktivitaet-tagebuch";
 import {
   lastenAusKraft,
   lastenAusTemplate,
@@ -258,6 +259,9 @@ export function ActivityDetail({ id }: { id: string }) {
         )}
         {a.vo2maxWert != null && <Stat label="VO₂max" wert={formatNote(a.vo2maxWert)} />}
       </div>
+
+      {/* Tagebuch + Beschwerden zu dieser Aktivität */}
+      <AktivitaetTagebuch activityId={a.id} />
 
       {/* 3D-Flyover */}
       {daten.streams && (

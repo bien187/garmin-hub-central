@@ -55,13 +55,28 @@ export async function SchlafKachel({ heute }: { heute: string }) {
     detail = null; // kein Fehlerschreck: Leerzustand (z. B. Migration fehlt)
   }
   if (!detail) {
+    // Auch ohne Daten verlinken: die Kachel ist der einzige Weg zum Schlaf-Tab.
     return (
-      <Rahmen>
-        <div className="flex items-start gap-3 text-sm text-muted-foreground">
-          <Moon className="mt-0.5 size-4 shrink-0" />
-          <p>Noch keine Schlafdaten. Nach dem nächsten Sync verfügbar.</p>
-        </div>
-      </Rahmen>
+      <Link
+        href="/schlaf"
+        className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-label="Zum Schlaf-Tab"
+      >
+        <Card className="h-full transition-colors group-hover:border-primary/40">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className={TITEL}>Schlaf letzte Nacht</CardTitle>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-start gap-3 text-sm text-muted-foreground">
+              <Moon className="mt-0.5 size-4 shrink-0" />
+              <p>Noch keine Schlafdaten. Nach dem nächsten Sync verfügbar.</p>
+            </div>
+          </CardContent>
+        </Card>
+      </Link>
     );
   }
   const a = detail.analyse;

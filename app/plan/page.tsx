@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WeekView } from "@/components/plan/week-view";
 import { WorkoutGenerator } from "@/components/plan/workout-generator";
 import { Messwerte } from "@/components/plan/messwerte";
+import { Gewicht } from "@/components/plan/gewicht";
 
 export const metadata = { title: "Plan" };
 
@@ -14,6 +15,9 @@ export default function PlanPage() {
           <TabsTrigger value="woche" className="min-h-10 flex-1">
             Woche
           </TabsTrigger>
+          <TabsTrigger value="gewicht" className="min-h-10 flex-1">
+            Gewicht
+          </TabsTrigger>
           <TabsTrigger value="werte" className="min-h-10 flex-1">
             Werte
           </TabsTrigger>
@@ -23,6 +27,9 @@ export default function PlanPage() {
         </TabsList>
         <TabsContent value="woche" className="mt-4">
           <WeekView />
+        </TabsContent>
+        <TabsContent value="gewicht" className="mt-4">
+          <Gewicht />
         </TabsContent>
         <TabsContent value="werte" className="mt-4">
           <Messwerte />

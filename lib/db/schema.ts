@@ -203,8 +203,13 @@ export const plannedWorkouts = pgTable("planned_workouts", {
   // Explizites Flag statt Namens-Matching: false = nicht an Garmin senden
   // (z.B. Gym-Einheiten). Pro Einheit in der UI umschaltbar.
   syncToGarmin: boolean("sync_to_garmin").notNull().default(true),
-  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst
+  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst | ersetzt
   matchedActivityId: bigint("matched_activity_id", { mode: "number" }),
+  // Feste Einheit (bestehendes Oberkörpertraining Mo/Do): wird vom Generator
+  // angelegt, aber nie umgebaut — Übungen, Reihenfolge, Dosis bleiben Joëls.
+  fest: boolean("fest").notNull().default(false),
+  // Ursprüngliches Datum, wenn die Einheit manuell verschoben wurde
+  verschobenVon: date("verschoben_von"),
 });
 
 /** Gespeicherte Routen (Routen-Builder) */
@@ -230,6 +235,61 @@ export const benchmarks = pgTable("benchmarks", {
   typ: text("typ").notNull(),
   wert: doublePrecision("wert").notNull(),
   notiz: text("notiz"),
+  /** Zeitpunkt der Messung (Gewicht: morgens/abends macht einen Unterschied) */
+  erfasstAm: timestamp("erfasst_am", { withTimezone: true }),
+});
+
+/**
+ * Trainingstagebuch: eine Zeile pro absolvierter Einheit. Verknüpft mit der
+ * geplanten Einheit und/oder der Garmin-Aktivität. `antworten` folgt dem
+ * Fragenkatalog des Typs (lib/engine/tagebuch.ts), validiert per zod.
+ */
+export const trainingsTagebuch = pgTable("trainings_tagebuch", {
+  id: text("id").primaryKey(), // uuid
+  plannedWorkoutId: text("planned_workout_id"),
+  activityId: bigint("activity_id", { mode: "number" }),
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(), // lauf | kraft | marsch | mobility | ausdauer
+  antworten: jsonb("antworten").notNull(),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Beschwerden unabhängig von Garmin (Plattfuss, Schienbein, Fussgelenk …).
+ * Treten oft 1–3 Tage nach dem Laufen auf; die Verknüpfung zu vorangegangenen
+ * Einheiten wird beim Lesen berechnet, nicht gespeichert.
+ */
+export const beschwerden = pgTable("beschwerden", {
+  id: text("id").primaryKey(), // uuid
+  zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull(),
+  intensitaet: integer("intensitaet").notNull(), // 0–10
+  lokalisation: text("lokalisation").notNull(), // lib/engine/beschwerden.ts
+  seite: text("seite").notNull(), // links | rechts | beide
+  art: text("art").notNull(), // muskelkater | ziehen | stechen | druck | schwellung | sonstiges
+  dauerTage: doublePrecision("dauer_tage"),
+  alltag: integer("alltag").notNull().default(0), // 0 keine … 3 stark
+  trainingAuswirkung: text("training_auswirkung").notNull().default("keine"), // keine | reduziert | ausgefallen
+  warnsignale: jsonb("warnsignale").$type<string[]>(), // zunehmend | gangbild | schwellung | knochenschmerz
+  notiz: text("notiz"),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Trainingsanpassungen als Vorschlag: die Engine schreibt, der Benutzer
+ * entscheidet. Erst „angenommen" ersetzt die geplante Einheit (Original
+ * bekommt Status `ersetzt`, bleibt erhalten).
+ */
+export const planVorschlaege = pgTable("plan_vorschlaege", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  plannedWorkoutId: text("planned_workout_id").notNull(),
+  art: text("art").notNull(), // reduziert | alternativ | ruhe
+  begruendung: jsonb("begruendung").$type<string[]>().notNull(),
+  ersatz: jsonb("ersatz").notNull(), // PlanEinheit (lib/engine/plan.ts)
+  status: text("status").notNull().default("offen"), // offen | angenommen | abgelehnt
+  vorgeschlagenAm: timestamp("vorgeschlagen_am", { withTimezone: true }).notNull().defaultNow(),
+  entschiedenAm: timestamp("entschieden_am", { withTimezone: true }),
 });
 
 /** Verschlüsselte garth-Token */

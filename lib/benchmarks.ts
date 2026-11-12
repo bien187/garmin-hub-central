@@ -10,13 +10,15 @@ export type BenchmarkTyp =
   | "plank"
   | "liegestuetze"
   | "gewicht"
-  | "befinden";
+  | "befinden"
+  | "kalorien"
+  | "protein";
 
 export interface BenchmarkDef {
   id: BenchmarkTyp;
   name: string;
   kurzname: string;
-  einheit: "sekunden" | "wiederholungen" | "kg" | "skala";
+  einheit: "sekunden" | "wiederholungen" | "kg" | "skala" | "kcal" | "gramm";
   /** true = höherer Wert ist besser */
   hoeherIstBesser: boolean;
   hinweis: string;
@@ -65,13 +67,35 @@ export const BENCHMARK_DEFS: Record<BenchmarkTyp, BenchmarkDef> = {
     hoeherIstBesser: true,
     hinweis: "1 = ausgelaugt, 5 = topfit. Ergänzt die Garmin-Werte.",
   },
+  kalorien: {
+    id: "kalorien",
+    name: "Kalorien (Tagessumme)",
+    kurzname: "Kalorien",
+    einheit: "kcal",
+    hoeherIstBesser: false,
+    hinweis: "Tagessumme aus der Ernährungs-App. Ein Wert pro Tag.",
+  },
+  protein: {
+    id: "protein",
+    name: "Protein (Tagessumme)",
+    kurzname: "Protein",
+    einheit: "gramm",
+    hoeherIstBesser: true,
+    hinweis: "Tagessumme in Gramm. Ein Wert pro Tag.",
+  },
 };
 
+/** Typen mit genau einem Wert pro Tag — erneutes Erfassen ersetzt den Tageswert */
+export const TAGESWERT_TYPEN: BenchmarkTyp[] = ["kalorien", "protein"];
+
+/**
+ * Messwerte im «Werte»-Tab. Gewicht, Kalorien und Protein haben einen eigenen
+ * Bereich (Plan › Gewicht) und tauchen hier bewusst nicht auf.
+ */
 export const BENCHMARK_REIHENFOLGE: BenchmarkTyp[] = [
   "rumpf_global",
   "plank",
   "liegestuetze",
-  "gewicht",
   "befinden",
 ];
 
@@ -105,6 +129,10 @@ export function formatBenchmarkWert(typ: BenchmarkTyp, wert: number): string {
       return `${wert.toFixed(1)} kg`;
     case "skala":
       return `${Math.round(wert)}/5`;
+    case "kcal":
+      return `${Math.round(wert)} kcal`;
+    case "gramm":
+      return `${Math.round(wert)} g`;
   }
 }
 
@@ -121,5 +149,9 @@ export function istPlausibel(typ: BenchmarkTyp, wert: number): boolean {
       return wert >= 40 && wert <= 250;
     case "befinden":
       return wert >= 1 && wert <= 5;
+    case "kalorien":
+      return wert >= 500 && wert <= 8000;
+    case "protein":
+      return wert <= 500;
   }
 }
