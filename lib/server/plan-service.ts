@@ -1,30 +1,101 @@
-import { and, desc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb, tables } from "@/lib/db";
 import { ladeProfil, hrZonen } from "@/lib/profile";
-import { restwochen } from "@/lib/countdown";
-import { generiereWochenplan, Wochenplan } from "@/lib/engine/plan";
-import { trainingsPaces } from "@/lib/engine/paces";
+import { generiereWochenplan, PlanEinheit, Wochenplan, WochentagIndex } from "@/lib/engine/plan";
+import { pruefeVertraeglichkeit, Vertraeglichkeit } from "@/lib/engine/vertraeglichkeit";
+import { schmerzMaxAusAntworten } from "@/lib/engine/tagebuch";
 import { MuskelId } from "@/lib/engine/muscle";
-import { addTage, heuteIso, montagVon, tageDiff } from "@/lib/format";
-import { ladeLaufModell } from "./lauf-modell";
+import { addTage, formatDatum, heuteIso, montagVon } from "@/lib/format";
+import { istGehen, istLauf } from "./compute";
 
 /**
  * Standard, ob eine Einheit an Garmin geht — explizit über den Typ, NICHT
- * über Namens-Matching. Gym-/nicht-pushbare Einheiten werden ausgeschlossen.
- * Pro Einheit in der UI überschreibbar.
+ * über Namens-Matching. Gym-/Mobility-/nicht-pushbare Einheiten werden
+ * ausgeschlossen. Pro Einheit in der UI überschreibbar.
  */
 export function standardSyncToGarmin(typ: string): boolean {
-  return !["kraft_gym", "kraft_core", "ruhe", "alternativ"].includes(typ);
+  return !["kraft_gym", "kraft_core", "beine", "mobility", "ruhe", "alternativ", "ausdauer_ga", "wandern"].includes(typ);
 }
-import { istLauf } from "./compute";
 
-/** Fixer Anker für den Wochenindex (Entlastungsrhythmus, jede 4. Woche) */
-const TRAININGS_START_MONTAG = "2026-08-10";
+const LAUF_PLAN_TYPEN = ["lauf_z2", "run_walk", "langer_lauf", "intervalle"];
+const GEH_PLAN_TYPEN = ["wandern", "marsch"];
 
-export async function generiereUndSpeichereWoche(
-  wochenstart?: string
-): Promise<Wochenplan> {
+/**
+ * Verträglichkeit aus Beschwerden + Tagebuch + Vorwoche. Fehlen die Tabellen
+ * noch (Migration offen), gilt grün mit Hinweis — der Plan bleibt nutzbar.
+ */
+export async function ladeVertraeglichkeit(heute: string, montag: string): Promise<Vertraeglichkeit> {
+  const db = getDb();
+  const vor14 = new Date(addTage(heute, -14) + "T00:00:00");
+  try {
+    const [beschw, tagebuch, vorwochePlan] = await Promise.all([
+      db.select().from(tables.beschwerden).where(gte(tables.beschwerden.zeitpunkt, vor14)),
+      db.select().from(tables.trainingsTagebuch).where(gte(tables.trainingsTagebuch.datum, addTage(heute, -14))),
+      db
+        .select({ typ: tables.plannedWorkouts.typ, status: tables.plannedWorkouts.status })
+        .from(tables.plannedWorkouts)
+        .where(
+          and(
+            gte(tables.plannedWorkouts.datum, addTage(montag, -7)),
+            lte(tables.plannedWorkouts.datum, addTage(montag, -1)),
+            inArray(tables.plannedWorkouts.typ, [...LAUF_PLAN_TYPEN, ...GEH_PLAN_TYPEN])
+          )
+        ),
+    ]);
+    const relevante = vorwochePlan.filter((p) => p.status !== "ersetzt");
+    return pruefeVertraeglichkeit({
+      heute,
+      beschwerden: beschw.map((b) => ({
+        zeitpunkt: b.zeitpunkt.toISOString(),
+        intensitaet: b.intensitaet,
+        lokalisation: b.lokalisation,
+        warnsignale: b.warnsignale ?? [],
+        trainingAuswirkung: b.trainingAuswirkung,
+      })),
+      tagebuch: tagebuch.map((t) => ({
+        datum: t.datum,
+        schmerzMax: schmerzMaxAusAntworten(t.antworten as Record<string, unknown>),
+      })),
+      vorwoche: {
+        geplant: relevante.length,
+        absolviert: relevante.filter((p) => p.status === "absolviert").length,
+      },
+    });
+  } catch {
+    return {
+      stufe: "gruen",
+      steigernErlaubt: true,
+      laufenErlaubt: true,
+      medizinischAbklaeren: false,
+      hinweise: ["Beschwerde- und Tagebuchdaten noch nicht verfügbar (Migration ausstehend) — Plan ohne Verträglichkeitsprüfung."],
+      maxIntensitaet7: 0,
+    };
+  }
+}
+
+/** Median der gemessenen Pace bei Referenzpuls über die letzten 42 Tage */
+async function ladePaceRef(heute: string): Promise<number | null> {
+  const db = getDb();
+  const rows = await db
+    .select({ pace: tables.activityMetrics.paceBeiRefHf, startZeit: tables.activities.startZeit })
+    .from(tables.activityMetrics)
+    .innerJoin(tables.activities, eq(tables.activities.id, tables.activityMetrics.activityId))
+    .where(
+      and(
+        gte(tables.activities.startZeit, new Date(addTage(heute, -42) + "T00:00:00")),
+        isNull(tables.activities.deletedAt)
+      )
+    );
+  const werte = rows
+    .map((r) => r.pace)
+    .filter((p): p is number => p != null && Number.isFinite(p) && p > 180 && p < 1200)
+    .sort((a, b) => a - b);
+  if (werte.length < 2) return null;
+  return werte[Math.floor(werte.length / 2)];
+}
+
+export async function generiereUndSpeichereWoche(wochenstart?: string): Promise<Wochenplan> {
   const db = getDb();
   const heute = heuteIso();
   // Standard: aktuelle Woche; sonntags wird bereits die Folgewoche geplant
@@ -34,11 +105,12 @@ export async function generiereUndSpeichereWoche(
 
   const profil = await ladeProfil();
 
-  /* Vorwochen-Laufminuten aus Aktivitäten */
+  /* Vorwoche: Lauf- und Geh-Minuten aus Aktivitäten */
   const vorwocheVon = addTage(montag, -7);
   const acts = await db
     .select({
       typ: tables.activities.typ,
+      name: tables.activities.name,
       startZeit: tables.activities.startZeit,
       dauerS: tables.activities.dauerS,
     })
@@ -50,28 +122,43 @@ export async function generiereUndSpeichereWoche(
         isNull(tables.activities.deletedAt)
       )
     );
-  const vorwocheLaufMin = Math.round(
-    acts.filter((a) => istLauf(a.typ)).reduce((s, a) => s + a.dauerS / 60, 0)
-  );
+  const vorwocheLaufMin = Math.round(acts.filter((a) => istLauf(a.typ)).reduce((s, a) => s + a.dauerS / 60, 0));
+  const vorwocheGehMin = Math.round(acts.filter((a) => istGehen(a.typ)).reduce((s, a) => s + a.dauerS / 60, 0));
+
+  /* Rucksack der Vorwoche: aus der absolvierten Wander-Einheit */
+  const vorwochePlan = await db
+    .select()
+    .from(tables.plannedWorkouts)
+    .where(
+      and(
+        gte(tables.plannedWorkouts.datum, addTage(montag, -28)),
+        lte(tables.plannedWorkouts.datum, addTage(montag, -1))
+      )
+    );
+  const letzteWanderung = vorwochePlan
+    .filter((p) => GEH_PLAN_TYPEN.includes(p.typ) && p.status === "absolviert" && p.datum >= vorwocheVon)
+    .sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  const vorwocheRucksackKg = Number((letzteWanderung?.titel ?? "").match(/(\d+)\s*kg/)?.[1] ?? 0);
+
+  /* Wie viele Wochen in Folge wurde der Lauf absolviert (bis Vorwoche)? */
+  let laufVertragenWochen = 0;
+  for (let w = 1; w <= 4; w++) {
+    const von = addTage(montag, -7 * w);
+    const bis = addTage(von, 6);
+    const laeufe = vorwochePlan.filter((p) => LAUF_PLAN_TYPEN.includes(p.typ) && p.datum >= von && p.datum <= bis);
+    if (laeufe.length > 0 && laeufe.every((p) => p.status === "absolviert")) laufVertragenWochen++;
+    else break;
+  }
 
   /* TSB/ACWR von heute */
-  const fitnessRows = await db
-    .select()
-    .from(tables.computedDaily)
-    .orderBy(desc(tables.computedDaily.datum))
-    .limit(1);
+  const fitnessRows = await db.select().from(tables.computedDaily).orderBy(desc(tables.computedDaily.datum)).limit(1);
   const tsb = fitnessRows[0]?.tsb ?? null;
   const acwr = fitnessRows[0]?.acwr ?? null;
 
   /* Muskelzustand heute */
-  const muskelRows = await db
-    .select()
-    .from(tables.muscleState)
-    .where(eq(tables.muscleState.datum, heute));
+  const muskelRows = await db.select().from(tables.muscleState).where(eq(tables.muscleState.datum, heute));
   const muscleState: Partial<Record<MuskelId, number>> = {};
-  for (const r of muskelRows) {
-    muscleState[r.muskelId as MuskelId] = r.restbelastungProzent;
-  }
+  for (const r of muskelRows) muscleState[r.muskelId as MuskelId] = r.restbelastungProzent;
 
   /* Readiness heute */
   const healthRows = await db
@@ -79,45 +166,47 @@ export async function generiereUndSpeichereWoche(
     .from(tables.dailyHealth)
     .where(eq(tables.dailyHealth.datum, heute));
 
-  /* Paces aus Lauf-Modell */
-  const modell = await ladeLaufModell();
-  const paces = modell?.fuenfKmS ? trainingsPaces(modell.fuenfKmS) : null;
+  const [vertraeglichkeit, paceRefSKm] = await Promise.all([ladeVertraeglichkeit(heute, montag), ladePaceRef(heute)]);
 
   const zonen = hrZonen(profil);
+  const gymTage = [...profil.gymTage].sort((a, b) => a - b) as WochentagIndex[];
+  // Verträglichkeit mit laufVertragenWochen anreichern: nur Wochen ohne Beschwerden zählen
+  const laufVertragen = vertraeglichkeit.stufe === "gruen" ? laufVertragenWochen : 0;
+
   const plan = generiereWochenplan({
     wochenstart: montag,
-    restwochen: restwochen(montag, profil.rsDatum),
-    wochenIndex: Math.max(0, Math.floor(tageDiff(TRAININGS_START_MONTAG, montag) / 7)),
     vorwocheLaufMin,
+    vorwocheGehMin,
+    vorwocheRucksackKg,
+    laufVertragenWochen: laufVertragen,
     tsb,
     acwr,
     muscleState,
     readiness: healthRows[0]?.readiness ?? null,
-    paces,
-    zonen: { z2: zonen.z2, z4: zonen.z4, z5: zonen.z5 },
-    gymTage: profil.gymTage,
-    coreTag: profil.coreTag,
+    zonen: { z1: zonen.z1, z2: zonen.z2, z3: zonen.z3 },
+    paceRefSKm,
+    vertraeglichkeit,
+    gymTage,
     wochenBudgetMin: profil.wochenBudgetMin,
   });
 
-  /* Persistieren: bestehende, noch nicht absolvierte Einheiten der Woche
-     ersetzen. Absolvierte und gepushte Einheiten bleiben unangetastet. */
+  /* Persistieren: noch nicht absolvierte Einheiten der Woche ersetzen.
+     Absolvierte, gepushte, ersetzte und manuell verschobene bleiben. */
   const wochenende = addTage(montag, 6);
   const bestehende = await db
     .select()
     .from(tables.plannedWorkouts)
-    .where(
-      and(
-        gte(tables.plannedWorkouts.datum, montag),
-        lte(tables.plannedWorkouts.datum, wochenende)
-      )
-    );
+    .where(and(gte(tables.plannedWorkouts.datum, montag), lte(tables.plannedWorkouts.datum, wochenende)));
+  const behalten = new Set<string>(); // Typ+Titel-Schlüssel verschobener/abgeschlossener Einheiten
   for (const b of bestehende) {
-    if (b.status === "geplant") {
+    if (b.status === "geplant" && !b.verschobenVon) {
       await db.delete(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, b.id));
+    } else {
+      behalten.add(`${b.typ}|${b.titel}`);
     }
   }
   for (const e of plan.einheiten) {
+    if (behalten.has(`${e.typ}|${e.titel}`)) continue;
     await db.insert(tables.plannedWorkouts).values({
       id: randomUUID(),
       datum: e.datum,
@@ -129,6 +218,7 @@ export async function generiereUndSpeichereWoche(
       dauerMin: e.dauerMin,
       syncToGarmin: standardSyncToGarmin(e.typ),
       status: "geplant",
+      fest: e.fest ?? false,
     });
   }
 
@@ -136,10 +226,72 @@ export async function generiereUndSpeichereWoche(
   await db
     .insert(tables.appSettings)
     .values({ key: `plan_hinweise_${montag}`, value: plan.hinweise })
-    .onConflictDoUpdate({
-      target: tables.appSettings.key,
-      set: { value: plan.hinweise },
-    });
+    .onConflictDoUpdate({ target: tables.appSettings.key, set: { value: plan.hinweise } });
 
   return plan;
+}
+
+/** Datum einer Einheit manuell verschieben; warnt bei Bein-/Kraftkollision am Folgetag */
+export async function verschiebeEinheit(id: string, neuesDatum: string): Promise<{ ok: true; warnung: string | null }> {
+  const db = getDb();
+  const [e] = await db.select().from(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, id));
+  if (!e) throw new Error("Einheit nicht gefunden");
+  const nachbarn = await db
+    .select({ typ: tables.plannedWorkouts.typ, datum: tables.plannedWorkouts.datum, titel: tables.plannedWorkouts.titel })
+    .from(tables.plannedWorkouts)
+    .where(
+      and(
+        gte(tables.plannedWorkouts.datum, addTage(neuesDatum, -1)),
+        lte(tables.plannedWorkouts.datum, addTage(neuesDatum, 1)),
+        inArray(tables.plannedWorkouts.status, ["geplant", "gepusht"])
+      )
+    );
+  let warnung: string | null = null;
+  const kraft = ["kraft_gym", "beine", "kraft_core"];
+  if (kraft.includes(e.typ)) {
+    const kollision = nachbarn.find((n) => n.datum !== neuesDatum && kraft.includes(n.typ));
+    if (kollision) warnung = `Achtung: «${kollision.titel}» liegt am Nachbartag (${formatDatum(kollision.datum)}) — zwei Krafteinheiten hintereinander vermeiden.`;
+  }
+  if (["lauf_z2", "run_walk", "wandern"].includes(e.typ)) {
+    const kollision = nachbarn.find((n) => n.datum !== neuesDatum && ["lauf_z2", "run_walk", "wandern", "beine"].includes(n.typ));
+    if (kollision) warnung = `Achtung: «${kollision.titel}» liegt am Nachbartag (${formatDatum(kollision.datum)}) — Füsse und Beine bekommen so keine Pause.`;
+  }
+  await db
+    .update(tables.plannedWorkouts)
+    // zurück auf den ursprünglichen Tag → Markierung „verschoben" entfällt
+    .set({ datum: neuesDatum, verschobenVon: (e.verschobenVon ?? e.datum) === neuesDatum ? null : (e.verschobenVon ?? e.datum) })
+    .where(eq(tables.plannedWorkouts.id, id));
+  return { ok: true, warnung };
+}
+
+/**
+ * Geplante Einheit durch eine Alternative ersetzen. Das Original bleibt mit
+ * Status `ersetzt` erhalten (Historie wird nie überschrieben), der Ersatz
+ * wird als neue Einheit am selben Tag angelegt. Nur nach ausdrücklicher
+ * Bestätigung durch den Benutzer aufrufen — nie automatisch.
+ */
+export async function ersetzeEinheit(id: string, ersatz: PlanEinheit): Promise<{ ok: true; neuId: string }> {
+  const db = getDb();
+  const [e] = await db.select().from(tables.plannedWorkouts).where(eq(tables.plannedWorkouts.id, id));
+  if (!e) throw new Error("Einheit nicht gefunden");
+  if (e.status === "absolviert") throw new Error("Absolvierte Einheiten werden nicht ersetzt");
+  if (e.status === "ersetzt") throw new Error("Einheit wurde bereits ersetzt");
+  const neuId = randomUUID();
+  await db.update(tables.plannedWorkouts).set({ status: "ersetzt" }).where(eq(tables.plannedWorkouts.id, id));
+  await db.insert(tables.plannedWorkouts).values({
+    id: neuId,
+    datum: e.datum,
+    typ: ersatz.typ,
+    titel: ersatz.titel,
+    beschreibung: ersatz.beschreibung,
+    struktur: ersatz.struktur ?? null,
+    erwarteterTrimp: ersatz.erwarteterTrimp ?? null,
+    dauerMin: ersatz.dauerMin,
+    syncToGarmin: false,
+    status: "geplant",
+    fest: ersatz.fest ?? false,
+    // markiert die Einheit als manuell gesetzt → übersteht „Woche neu generieren"
+    verschobenVon: e.datum,
+  });
+  return { ok: true, neuId };
 }

@@ -31,11 +31,19 @@ export interface Profil {
   wochenBudgetMin: number;
   /** Zusatzlast-Kalibrierung gewichteter Läufe: s/km Zuschlag pro 10 kg (auto-kalibriert) */
   lastZuschlagSproKmPro10kg: number;
+  /** Jahrgang (für Plausibilitäten; HFmax bleibt bewusst Schätzung/Messung) */
+  geburtsjahr: number;
+  /** ISO, erster Tag des strukturierten Trainingsblocks */
+  trainingsStart: string;
+  /** Gewicht am Trainingsstart (kg) */
+  startGewichtKg: number;
+  /** Zielgewicht bis zum RS-Eintritt (kg) */
+  zielGewichtKg: number;
 }
 
 export const PROFIL_DEFAULTS: Profil = {
   name: "Joël",
-  gewichtKg: 110,
+  gewichtKg: 106,
   groesseCm: 188,
   // Startwert; der Sync überschreibt ihn mit dem 7-Tage-Median aus Garmin.
   // Der Puls von 115 aus der Rekrutierung ist ein Stresswert und taugt nicht.
@@ -46,6 +54,10 @@ export const PROFIL_DEFAULTS: Profil = {
   coreTag: 2, // Mi — gerätefrei zuhause, Schwerpunkt Rumpf
   wochenBudgetMin: 330, // 5.5 h als Mitte von 5–6 h
   lastZuschlagSproKmPro10kg: 8.5, // ~7–10 s/km pro 10 kg, Startwert
+  geburtsjahr: 2007,
+  trainingsStart: "2026-11-11",
+  startGewichtKg: 106,
+  zielGewichtKg: 99.9, // Zwischenziel „unter 100 kg" bis zum RS-Eintritt
 };
 
 /** Karvonen-Herzfrequenzzonen aus Profil */

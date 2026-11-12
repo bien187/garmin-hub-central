@@ -7,83 +7,104 @@ import {
   ChevronRight,
   CircleDashed,
   Info,
+  Lock,
+  NotebookPen,
   RefreshCw,
   Send,
   Watch,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { SheetShell } from "@/components/ui/sheet-confirm";
 import { useToast } from "@/components/ui/toast";
-import { addTage, formatDatum, heuteIso, montagVon } from "@/lib/format";
+import { TagebuchKontext, TagebuchSheet } from "@/components/tagebuch/tagebuch-sheet";
+import { tagebuchTypFuerPlan } from "@/lib/engine/tagebuch";
+import { addTage, formatDatum, heuteIso, montagVon, tageDiff } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fehlerText } from "@/lib/fehler";
+import { EinheitDetail } from "./einheit-detail";
+import { istErsatz, istPushbar, istVerschoben, PlanEinheitDto, TYP_FARBEN, TYP_LABEL, ZonenDto } from "./typen";
 
-interface PlanEinheit {
-  id: string;
-  datum: string;
-  typ: string;
-  titel: string;
-  beschreibung: string | null;
-  struktur: { sport?: string } | null;
-  status: string;
-  garminWorkoutId: number | null;
-  syncToGarmin: boolean;
-  erwarteterTrimp: number | null;
-  dauerMin: number;
-}
-
-/** Kann diese Einheit überhaupt als Garmin-Workout übertragen werden? */
-function istPushbar(e: PlanEinheit): boolean {
-  return e.struktur != null && e.typ !== "ruhe";
+interface PhaseDto {
+  nr: number;
+  name: string;
+  von: string;
+  bis: string;
 }
 
 interface PlanDaten {
   montag: string;
-  phase: { nr: number; name: string; fokus: string };
-  einheiten: PlanEinheit[];
+  phase: PhaseDto & { fokus: string };
+  phasen: PhaseDto[];
+  einheiten: PlanEinheitDto[];
   hinweise: string[];
   geplanteMin: number;
   budgetMin: number;
+  zonen: ZonenDto;
 }
 
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
-const TYP_FARBEN: Record<string, string> = {
-  intervalle: "border-l-status-red",
-  marsch: "border-l-status-orange",
-  langer_lauf: "border-l-chart-2",
-  lauf_z2: "border-l-status-green",
-  run_walk: "border-l-status-green",
-  alternativ: "border-l-chart-2",
-  kraft_gym: "border-l-primary",
-  kraft_core: "border-l-status-yellow",
-  ruhe: "border-l-muted",
-};
-
 function stunden(min: number): string {
   return `${Math.round(min / 6) / 10} h`;
+}
+
+/** Fünf Phasen als Balken — Breite nach Dauer, aktuelle Phase hervorgehoben */
+function PhasenLeiste({ phasen, aktuell, heute }: { phasen: PhaseDto[]; aktuell: number; heute: string }) {
+  return (
+    <div className="flex gap-1" role="img" aria-label={`Phase ${aktuell} von ${phasen.length}`}>
+      {phasen.map((p) => {
+        const tage = tageDiff(p.von, p.bis) + 1;
+        const anteil =
+          heute > p.bis ? 1 : heute < p.von ? 0 : Math.min(1, (tageDiff(p.von, heute) + 1) / tage);
+        return (
+          <div
+            key={p.nr}
+            style={{ flexGrow: tage }}
+            className={cn(
+              "h-1.5 basis-0 overflow-hidden rounded-full bg-border",
+              p.nr === aktuell && "ring-1 ring-primary/60 ring-offset-1 ring-offset-card"
+            )}
+          >
+            <div className="h-full bg-primary" style={{ width: `${anteil * 100}%` }} />
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function WeekView() {
   const toast = useToast();
   const [woche, setWoche] = useState(() => montagVon(heuteIso()));
   const [daten, setDaten] = useState<PlanDaten | null>(null);
+  const [ladeFehler, setLadeFehler] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(false);
   const [generiert, setGeneriert] = useState(false);
-  const [offen, setOffen] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [tagebuch, setTagebuch] = useState<TagebuchKontext | null>(null);
   const [vorschau, setVorschau] = useState(false);
   const [pushProgress, setPushProgress] = useState<{ done: number; total: number } | null>(null);
   const [fehlgeschlagen, setFehlgeschlagen] = useState<string[]>([]);
 
   const lade = useCallback(async () => {
-    const res = await fetch(`/api/plan?woche=${woche}`);
-    if (res.ok) setDaten(await res.json());
+    try {
+      const res = await fetch(`/api/plan?woche=${woche}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setLadeFehler(fehlerText(data, "Der Plan konnte nicht geladen werden."));
+        return;
+      }
+      setLadeFehler(null);
+      setDaten(data);
+    } catch {
+      setLadeFehler("Der Plan konnte nicht geladen werden — keine Verbindung?");
+    }
   }, [woche]);
 
   useEffect(() => {
     setDaten(null);
+    setLadeFehler(null);
     lade();
   }, [lade]);
 
@@ -94,9 +115,9 @@ export function WeekView() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ wochenstart: woche }),
-    });
+    }).catch(() => null);
     setLaedt(false);
-    if (res.ok) {
+    if (res?.ok) {
       setGeneriert(true);
       lade();
     } else {
@@ -109,21 +130,12 @@ export function WeekView() {
 
   async function pushe(id: string) {
     const res = await fetch(`/api/plan/${id}/push`, { method: "POST" });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     toast({
       message: res.ok
         ? (data.hinweis ?? "An Garmin gesendet.")
         : fehlerText(data, "Push fehlgeschlagen"),
       variant: res.ok ? "default" : "error",
-    });
-    lade();
-  }
-
-  async function setzeStatus(id: string, status: string) {
-    await fetch(`/api/plan/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
     });
     lade();
   }
@@ -150,15 +162,47 @@ export function WeekView() {
     lade();
   }
 
+  /**
+   * Ersetzte Einheit wiederherstellen. Gibt es am selben Tag genau eine
+   * offene Ersatz-Einheit, wird sie mit entfernt — sonst bleibt alles stehen.
+   */
+  async function stelleWiederHer(e: PlanEinheitDto) {
+    const res = await fetch(`/api/plan/${e.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "geplant" }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast({ message: "Wiederherstellen fehlgeschlagen.", variant: "error" });
+      return;
+    }
+    const tag = daten?.einheiten.filter((x) => x.datum === e.datum) ?? [];
+    const ersatz = tag.filter((x) => istErsatz(x) && x.status === "geplant");
+    const ersetzte = tag.filter((x) => x.status === "ersetzt");
+    if (ersatz.length === 1 && ersetzte.length === 1) {
+      await fetch(`/api/plan/${ersatz[0].id}`, { method: "DELETE" }).catch(() => null);
+    }
+    toast({ message: "Ursprüngliche Einheit wiederhergestellt." });
+    setDetailId(null);
+    lade();
+  }
+
+  function oeffneTagebuch(e: PlanEinheitDto) {
+    setTagebuch({
+      plannedWorkoutId: e.id,
+      activityId: e.matchedActivityId,
+      datum: e.datum,
+      typ: tagebuchTypFuerPlan(e.typ),
+      titel: e.titel,
+    });
+  }
+
   /** Einheiten, die beim Sammel-Senden übertragen bzw. übersprungen werden */
-  function partition(einheiten: PlanEinheit[]) {
-    const zuSenden = einheiten.filter(
-      (e) => e.syncToGarmin && istPushbar(e) && !e.garminWorkoutId
-    );
-    const bereits = einheiten.filter((e) => e.garminWorkoutId != null);
-    const uebersprungen = einheiten.filter(
-      (e) => istPushbar(e) && !e.syncToGarmin
-    );
+  function partition(einheiten: PlanEinheitDto[]) {
+    const aktive = einheiten.filter((e) => e.status !== "ersetzt");
+    const zuSenden = aktive.filter((e) => e.syncToGarmin && istPushbar(e) && !e.garminWorkoutId);
+    const bereits = aktive.filter((e) => e.garminWorkoutId != null);
+    const uebersprungen = aktive.filter((e) => istPushbar(e) && !e.syncToGarmin);
     return { zuSenden, bereits, uebersprungen };
   }
 
@@ -195,36 +239,49 @@ export function WeekView() {
 
   const heute = heuteIso();
   const teile = daten ? partition(daten.einheiten) : null;
+  const detail = daten?.einheiten.find((e) => e.id === detailId) ?? null;
 
   return (
     <div className="space-y-3">
       {/* Wochen-Navigation */}
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="sm" onClick={() => setWoche(addTage(woche, -7))}>
+        <Button variant="ghost" size="sm" onClick={() => setWoche(addTage(woche, -7))} aria-label="Vorherige Woche">
           <ChevronLeft className="size-4" />
         </Button>
         <div className="text-center">
           <div className="stat-display text-[17px]">
             {formatDatum(woche)} – {formatDatum(addTage(woche, 6))}
           </div>
-          {daten && (
-            <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-primary">
-              Phase {daten.phase.nr}: {daten.phase.name}
-            </div>
+          {woche !== montagVon(heute) && (
+            <button
+              type="button"
+              onClick={() => setWoche(montagVon(heute))}
+              className="text-[10px] font-medium uppercase tracking-[0.06em] text-primary"
+            >
+              Zur aktuellen Woche
+            </button>
           )}
         </div>
-        <Button variant="ghost" size="sm" onClick={() => setWoche(addTage(woche, 7))}>
+        <Button variant="ghost" size="sm" onClick={() => setWoche(addTage(woche, 7))} aria-label="Nächste Woche">
           <ChevronRight className="size-4" />
         </Button>
       </div>
 
-      {/* Phasenfokus + Zeitbudget der Woche */}
+      {/* Phase + Zeitbudget der Woche */}
       {daten && (
-        <div className="rounded-xl border border-border bg-card px-3 py-2.5">
-          <p className="text-sm">{daten.phase.fokus}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Geplant {stunden(daten.geplanteMin)} von {stunden(daten.budgetMin)}{" "}
-            Wochenbudget
+        <div className="space-y-2 rounded-xl border border-border bg-card px-3 py-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+              Phase {daten.phase.nr} von {daten.phasen.length} · {daten.phase.name}
+            </div>
+            <div className="stat-mono shrink-0 text-[10px] text-muted-foreground">
+              {formatDatum(daten.phase.von)} – {formatDatum(daten.phase.bis)}
+            </div>
+          </div>
+          <PhasenLeiste phasen={daten.phasen} aktuell={daten.phase.nr} heute={heute} />
+          <p className="text-sm leading-snug">{daten.phase.fokus}</p>
+          <p className="text-xs text-muted-foreground">
+            Geplant {stunden(daten.geplanteMin)} von {stunden(daten.budgetMin)} Wochenbudget
           </p>
         </div>
       )}
@@ -244,7 +301,14 @@ export function WeekView() {
         </div>
       )}
 
-      {!daten ? (
+      {ladeFehler && !daten ? (
+        <div className="rounded-xl border border-status-red/40 bg-status-red/10 px-4 py-6 text-center">
+          <p className="mb-3 text-sm">{ladeFehler}</p>
+          <Button variant="secondary" onClick={lade}>
+            <RefreshCw className="size-4" /> Erneut versuchen
+          </Button>
+        </div>
+      ) : !daten ? (
         <div className="space-y-2">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />
@@ -252,7 +316,7 @@ export function WeekView() {
         </div>
       ) : daten.einheiten.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-10 text-center">
-          <p className="mb-3 text-sm text-muted-foreground">
+          <p className="mb-3 px-4 text-sm text-muted-foreground">
             Für diese Woche sind keine Einheiten geplant. Einzelne Workouts
             baust du im Generator-Tab.
           </p>
@@ -300,7 +364,10 @@ export function WeekView() {
           <div className="space-y-3">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => {
               const datum = addTage(woche, i);
-              const einheiten = daten.einheiten.filter((e) => e.datum === datum);
+              const einheiten = daten.einheiten
+                .filter((e) => e.datum === datum)
+                // ersetzte Originale ans Ende des Tages
+                .sort((a, b) => Number(a.status === "ersetzt") - Number(b.status === "ersetzt"));
               if (einheiten.length === 0) return null;
               return (
                 <div key={datum}>
@@ -316,118 +383,64 @@ export function WeekView() {
                   </div>
                   <div className="space-y-1.5">
                     {einheiten.map((e) => {
-                      const istOffen = offen === e.id;
-                      const kannPushen = istPushbar(e);
+                      const ersetzt = e.status === "ersetzt";
+                      const tagebuchOffen = e.status === "absolviert" && !e.tagebuch && e.typ !== "ruhe";
+                      const uebungen = e.struktur?.uebungen?.length ?? 0;
                       return (
-                        <div
+                        <button
                           key={e.id}
+                          type="button"
+                          onClick={() => setDetailId(e.id)}
                           className={cn(
-                            "rounded-xl border border-border border-l-4 bg-card",
+                            "flex w-full items-center gap-2.5 rounded-xl border border-border border-l-4 bg-card p-3 text-left",
                             TYP_FARBEN[e.typ] ?? "border-l-muted",
-                            e.status === "absolviert" && "opacity-60"
+                            (e.status === "absolviert" || ersetzt) && "opacity-60"
                           )}
                         >
-                          <button
-                            className="flex w-full items-center gap-2.5 p-3 text-left"
-                            onClick={() => setOffen(istOffen ? null : e.id)}
-                          >
-                            {e.status === "absolviert" ? (
-                              <Check className="size-4 shrink-0 text-status-green" />
-                            ) : e.status === "verpasst" ? (
-                              <X className="size-4 shrink-0 text-status-red" />
-                            ) : e.status === "gepusht" ? (
-                              <Watch className="size-4 shrink-0 text-primary" />
-                            ) : (
-                              <CircleDashed className="size-4 shrink-0 text-muted-foreground" />
-                            )}
+                          {e.status === "absolviert" ? (
+                            <Check className="size-4 shrink-0 text-status-green" />
+                          ) : e.status === "verpasst" ? (
+                            <X className="size-4 shrink-0 text-status-red" />
+                          ) : e.status === "gepusht" ? (
+                            <Watch className="size-4 shrink-0 text-primary" />
+                          ) : (
+                            <CircleDashed className="size-4 shrink-0 text-muted-foreground" />
+                          )}
+                          <span className="min-w-0 flex-1">
                             <span
                               className={cn(
-                                "flex-1 text-sm font-medium",
-                                e.status === "absolviert" && "line-through"
+                                "block text-sm font-medium leading-snug",
+                                (e.status === "absolviert" || ersetzt) && "line-through"
                               )}
                             >
                               {e.titel}
                             </span>
-                            {e.erwarteterTrimp != null && (
-                              <span className="stat-mono text-[10px] text-muted-foreground">
-                                ~{e.erwarteterTrimp} TRIMP
-                              </span>
-                            )}
-                          </button>
-                          <div
-                            className="grid transition-[grid-template-rows]"
-                            style={{
-                              gridTemplateRows: istOffen ? "1fr" : "0fr",
-                              transitionDuration: "var(--dur-base)",
-                            }}
-                          >
-                           <div className="min-h-0 overflow-hidden">
-                            <div className="space-y-2.5 border-t border-border/60 p-3 text-sm">
-                              <p className="text-muted-foreground">{e.beschreibung}</p>
-                              {/* Garmin-Sync-Flag pro Einheit + Status */}
-                              {kannPushen && (
-                                <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2">
-                                  <div className="flex items-center gap-2.5">
-                                    <span>An Garmin senden</span>
-                                    {/* Status immer Icon + Text, nie nur Farbe */}
-                                    {e.garminWorkoutId != null ? (
-                                      <span className="flex items-center gap-1 text-[10px] text-status-green">
-                                        <Check className="size-3" /> übertragen
-                                      </span>
-                                    ) : fehlgeschlagen.includes(e.id) ? (
-                                      <span className="flex items-center gap-1 text-[10px] text-status-red">
-                                        <X className="size-3" /> Fehler
-                                      </span>
-                                    ) : (
-                                      <span className="flex items-center gap-1 text-[10px] text-dim-foreground">
-                                        <CircleDashed className="size-3" /> offen
-                                      </span>
-                                    )}
-                                  </div>
-                                  <Switch
-                                    checked={e.syncToGarmin}
-                                    onCheckedChange={(v) => toggleSync(e.id, v)}
-                                  />
-                                </div>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                              <span>{TYP_LABEL[e.typ] ?? e.typ}</span>
+                              {e.fest && (
+                                <span className="flex items-center gap-1">
+                                  <Lock className="size-2.5" /> bestehend
+                                </span>
                               )}
-                              <div className="flex flex-wrap gap-1.5">
-                                {kannPushen && e.garminWorkoutId == null && (
-                                  <Button size="sm" variant="secondary" onClick={() => pushe(e.id)}>
-                                    <Watch className="size-4" />
-                                    Auf die Uhr laden
-                                  </Button>
-                                )}
-                                {kannPushen && e.garminWorkoutId != null && (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => entfernenVonUhr(e.id)}
-                                  >
-                                    <X className="size-4" /> Von der Uhr entfernen
-                                  </Button>
-                                )}
-                                {e.status !== "absolviert" ? (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setzeStatus(e.id, "absolviert")}
-                                  >
-                                    <Check className="size-4" /> Erledigt
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setzeStatus(e.id, "geplant")}
-                                  >
-                                    Zurücksetzen
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                           </div>
-                          </div>
-                        </div>
+                              {!e.fest && uebungen > 0 && <span>{uebungen} Übungen</span>}
+                              {ersetzt && <span>ersetzt</span>}
+                              {!ersetzt && istErsatz(e) && <span>Ersatz</span>}
+                              {istVerschoben(e) && <span>verschoben</span>}
+                              {e.status === "verpasst" && <span className="text-status-red">verpasst</span>}
+                              {tagebuchOffen && (
+                                <span className="flex items-center gap-1 text-primary">
+                                  <NotebookPen className="size-2.5" /> Tagebuch offen
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                          {e.dauerMin > 0 && (
+                            <span className="stat-mono shrink-0 text-[11px] text-muted-foreground">
+                              {e.dauerMin} Min
+                            </span>
+                          )}
+                          <ChevronRight className="size-4 shrink-0 text-dim-foreground" />
+                        </button>
                       );
                     })}
                   </div>
@@ -441,8 +454,29 @@ export function WeekView() {
               {generiert ? "Neu generiert" : "Woche neu generieren"}
             </Button>
           </div>
+          <p className="text-[11px] leading-snug text-dim-foreground">
+            Neu generieren ersetzt nur offene Einheiten. Erledigte, verschobene und ersetzte Einheiten sowie
+            alle Tagebucheinträge bleiben erhalten.
+          </p>
         </>
       )}
+
+      {/* Detail einer Einheit */}
+      <EinheitDetail
+        einheit={detail}
+        zonen={daten?.zonen ?? null}
+        pushFehler={detail ? fehlgeschlagen.includes(detail.id) : false}
+        onClose={() => setDetailId(null)}
+        onGeaendert={lade}
+        onTagebuch={oeffneTagebuch}
+        onPush={pushe}
+        onUnpush={entfernenVonUhr}
+        onToggleSync={toggleSync}
+        onWiederherstellen={stelleWiederHer}
+      />
+
+      {/* Tagebuch zur Einheit */}
+      <TagebuchSheet kontext={tagebuch} onClose={() => setTagebuch(null)} onGespeichert={lade} />
 
       {/* Vorschau vor dem Sammel-Senden (Bottom-Sheet) */}
       <SheetShell open={vorschau} onClose={() => setVorschau(false)}>

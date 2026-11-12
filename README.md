@@ -22,6 +22,12 @@ Rekrutenschule als Stingersoldat** (RS-Start 15.02.2027).
   (90 Tage), ACWR-Warnung, Mini-Body-Map, Wochenvergleich,
   Korrelations-Insights (z. B. Schlaf → Laufökonomie) — nur |r| ≥ 0.3,
   n ≥ 15, klar als Korrelation gelabelt.
+- **Schlaf**: Garmin Sleep Score (übernommen, nie berechnet) als Ring mit
+  Garmins Qualitätsstufe, Hypnogramm, Phasenanteile mit Richtwerten,
+  nächtliche Herzfrequenz, SpO2, Atemfrequenz, HRV (gegen Garmin-Baseline),
+  Stress, Body Battery und Bewegung auf gemeinsamer Zeitachse, 7-/30-Tage-
+  Vergleich, 30-Nächte-Verlauf und regelbasierte Analyse. Bis 365 Nächte
+  Historie per Chunk-Backfill. Details: [docs/SCHLAF.md](docs/SCHLAF.md).
 - **Aktivitäten**: Liste mit Filter + Infinite Scroll + Polyline-Minikarten
   und **Intensitäts-Ampel** pro Lauf (Anteil der Zeit über Zone 2);
   Detailseite mit **3D-Flyover** (MapLibre + Terrarium-Terrain, Kamera folgt
@@ -34,12 +40,33 @@ Rekrutenschule als Stingersoldat** (RS-Start 15.02.2027).
   Live-Distanz/Hm/**Dauer auf Basis der eigenen GAP-Pace**, Höhenprofil,
   2D/3D-Toggle, Heatmap aller Aktivitäten, Speichern + **Push auf die Uhr**
   (`course-service`) + GPX-Export als Fallback.
-- **Plan**: adaptiver Wochenplan (regelbasierter Generator, siehe unten),
-  **Workout-Push auf die Uhr** über `workout-service/workout` + `schedule`
-  (landet beim nächsten Uhren-Sync automatisch auf der Uhr), Workout-Generator
-  „Heute frei Schnauze" mit TSB-Vorschau und ein **Werte-Tab** für die
-  manuellen Messwerte, die Garmin nicht erfasst (Plank, Liegestütze,
-  Rumpf-Globaltest, Gewicht, Befinden) inkl. Verlauf.
+- **Plan**: personalisiertes Trainingssystem für die RS-Vorbereitung
+  (11.11.2026 – 15.02.2027, siehe unten und
+  [docs/TRAININGSSYSTEM.md](docs/TRAININGSSYSTEM.md)): Wochenplan in fünf
+  Phasen, das **bestehende Oberkörpertraining bleibt unverändert** (als
+  „bestehend" markiert), dazu Beinmodul, Mobility & Stabilität,
+  Grundlagenausdauer, kontrollierter Lauf und Wandern/Marsch. Detailansicht
+  pro Einheit mit Übungen, Dosis, Puls-/Pace-Zielbereichen, Verschieben und
+  Alternativen; **Übungsbibliothek mit einheitlichen Strichfigur-
+  Animationen** (Start-/Endposition, Technik, Fehler, Sicherheit).
+  **Workout-Push auf die Uhr**, Generator „Heute frei Schnauze", Tab
+  **Gewicht** (Eingabe mit Uhrzeit, 7-Tage-Schnitt, Verlauf, Ziel,
+  Kalorien-/Protein-Protokoll) und Tab **Werte** (Plank, Liegestütze,
+  Rumpf-Globaltest, Befinden).
+- **Tagesempfehlung**: Karte „Empfehlung heute" auf dem Dashboard aus
+  Garmin-Werten (Readiness, HRV, Schlaf, Ruhepuls, Body Battery, ACWR, TSB)
+  und eigenen Beschwerden — *wie geplant*, *reduzierte Intensität*,
+  *gelenkschonende Alternative* oder *Regeneration*. Die App ändert den Plan
+  **nie selbst**: jeder Vorschlag muss angenommen oder abgelehnt werden.
+  Beschwerden zählen mehr als gute Garmin-Werte.
+- **Trainingstagebuch** (Aktivitäten › Tagebuch): 5–10 typ-spezifische
+  Fragen nach jeder Einheit, verknüpft mit Plan-Einheit und Garmin-Aktivität,
+  nachträglich bearbeitbar, Erinnerung auf dem Dashboard solange offen.
+- **Beschwerden** (Aktivitäten › Beschwerden): eigenständige Erfassung
+  unabhängig von Garmin (Zeitpunkt, Stärke, Ort, Seite, Art, Dauer,
+  Auswirkung), automatisch mit den Trainings der 72 Stunden davor verknüpft.
+  Bei Warnzeichen: keine Lauf-/Marschsteigerung und Hinweis auf ärztliche
+  Abklärung — die App stellt keine Diagnose.
 - **Körper**: SVG-Body-Map (16 Muskelgruppen, vorne/hinten) mit
   Rest-Erschöpfung aus Kraft- **und** Laufeinheiten (exponentieller Abbau,
   muskelspezifisches τ), Bottom-Sheet mit Beiträgen + Sparkline,
@@ -143,6 +170,10 @@ Workout-Matching).
 pnpm db:push        # oder: Migrationen aus ./drizzle anwenden
 ```
 
+Nach jedem Update mit neuer Migration (zuletzt `0001_schlaf`,
+`0002_trainingssystem`) erneut ausführen. Solange eine Migration fehlt,
+zeigen die betroffenen Bereiche einen Hinweis statt eines Fehlers.
+
 ### 4. Deployment (Vercel)
 
 ```bash
@@ -175,46 +206,63 @@ zeigen Sync/Garmin-Status einen sauberen Fehlerbanner statt zu crashen.
 
 ## Trainingsplan
 
-**Ausgangslage.** Rekrutierungs-Sporttest vom 31.03.2026: 53 Punkte
-(„Genügend"). Explosivkraft und Koordination sind solide (je 14 Punkte),
-Rumpfkraft-Ausdauer (Globaltest 46 s) und Cardio (Pendellauf 5:25) sind die
-beiden Baustellen — beides zählt im Dienst am meisten. Zeitbudget 5–6 h pro
-Woche. Es steht **keine benotete Prüfung** an; der Test dient als
-Referenzpunkt, nicht als Zielskala. Entsprechend gibt es in der App keinen
-Notenrechner, kein Kalorientracking und keine BMI-Hinweise.
+Trainingszeitraum **11.11.2026 – 15.02.2027** (RS-Eintritt als
+Stingersoldat). Ausführlicher Plan mit Datenmodell und Entscheidungen:
+[docs/TRAININGSSYSTEM.md](docs/TRAININGSSYSTEM.md).
 
-**Wochenstruktur** (Tage in `/settings` konfigurierbar):
+**Ausgangslage.** 19 Jahre, 188 cm, Startgewicht 106 kg, beidseitig
+Plattfüsse (rechts stärker), gelegentlich muskelkaterähnliche Beschwerden an
+Schienbein aussen / Fussrücken / Sprunggelenk 1–3 Tage nach dem Joggen,
+teils hypermobile Gelenke. Ziel ist allgemeine Belastbarkeit für die RS —
+keine benotete Prüfung, kein Notenrechner.
+
+**Oberste Regel: Das bestehende Oberkörpertraining bleibt unverändert.**
+Übungen und Reihenfolge sind fest hinterlegt, Sätze, Wiederholungen und
+Gewichte werden nicht vorgegeben („wie gewohnt"). Der Generator legt diese
+Einheiten an, verändert sie aber nie.
 
 | Tag | Einheit |
 |---|---|
-| Gym-Tag 1 (Standard Mo) | Brust, Trizeps, Beine, Schultern + 10–15 Min Rumpf als Finisher |
-| Rumpf-Tag (Standard Mi) | Schwerpunkt Rumpf zuhause, ohne Geräte |
-| Gym-Tag 2 (Standard Do) | Rücken, Bizeps, hintere Kette |
-| 2 Laufeinheiten | verteilt der Generator automatisch auf die freien Tage, lange Einheit bevorzugt aufs Wochenende |
+| Mo | **Brust & Bizeps (bestehend)** + Beinmodul (Beinpresse, Leg Curl, Leg Extension, Wadenheben; 2–3 Wdh. in Reserve) — der Montag ist verschiebbar |
+| Di | Mobility & Stabilität 10–15 Min (Fuss, Sprunggelenk, Balance + Dead Bug) |
+| Mi | Grundlagenausdauer 35–45 Min auf Ergometer/Crosstrainer, Puls aus den Garmin-Zonen |
+| Do | **Rücken & Trizeps (bestehend)** — fixer Tag |
+| Fr | Mobility & Stabilität 10–15 Min (Hüfte & Rumpf: Bird Dog, Pallof Press, Seitstütz) |
+| Sa | Kontrollierter Lauf 30–40 Min (Run-Walk); Puls und Gesprächstempo steuern, Pace ist nur Orientierung |
+| So | Wandern / Marschvorbereitung ab 60 Min ohne Gewicht |
 
-**Phasen** — aus den Restwochen abgeleitet, nicht aus dem Kalender, damit
-sich alles mitverschiebt, wenn das Einrückungsdatum geändert wird:
+**Phasen** (`lib/engine/phasen.ts`) — der Kalender gibt nur Obergrenzen vor:
 
-1. **Basis** (> 19 Wochen): Run-Walk mit Gehpausen, Puls konsequent in Z2.
-   Leitsatz: langsamer laufen, als es sich richtig anfühlt.
-2. **Aufbau** (10–19 Wochen): Läufe laufen durch und werden länger,
-   Rumpf-Haltezeiten und Liegestütze steigen.
-3. **Militärspezifisch** (3–9 Wochen): Rucksackmärsche mit steigender Last
-   (8 → 15 kg), Rumpf zusätzlich in Testform auf Zeit.
-4. **Einrücken** (≤ 2 Wochen): Umfang zurückfahren, erholt einrücken.
+| # | Zeitraum | Inhalt | Rucksack |
+|---|---|---|---|
+| 1 | 11.11. – 29.11.2026 | Belastbarkeit & Routine | – |
+| 2 | 30.11. – 20.12.2026 | Ausdauer & Gehvolumen | bis 3 kg |
+| 3 | 21.12.2026 – 24.01.2027 | Militärische Grundbelastbarkeit | bis 5 kg |
+| 4 | 25.01. – 07.02.2027 | Festigen | bis 5 kg |
+| 5 | 08.02. – 15.02.2027 | Entlastung vor dem Eintritt | – |
 
-**Adaptionsregeln** (`lib/engine/plan.ts`, deterministisch und unit-getestet):
-Umfangssteigerung höchstens +10 % gegenüber der tatsächlich absolvierten
-Vorwoche, jede 4. Woche Entlastung (−30 %), ACWR > 1.3 deckelt auf das
-Vorwochenniveau, TSB < −20 streicht die mittlere Laufeinheit und kürzt die
-lange, Quadrizeps oder Waden ≥ 60 % erschöpft macht die lange Einheit
-gelenkschonend (Velo/Crosstrainer/Schwimmen), tiefe Readiness erzeugt einen
-Hinweis. Fällt eine Woche komplett aus, sinkt das Ziel nicht ins Bodenlose,
-sondern nur auf 60 % der Phasenvorgabe.
+**Steigerung hängt nicht am Datum.** Ob eine Woche mehr bekommt, entscheidet
+die Verträglichkeitsprüfung (`lib/engine/vertraeglichkeit.ts`) aus den
+Beschwerden der letzten Tage, den Schmerzwerten im Tagebuch und den
+absolvierten Einheiten. Dazu kommen: ACWR > 1.3 hält den Umfang, TSB < −20
+kürzt die Ausdauereinheit, stark vorbelastete Quadrizeps/Waden machen den
+Lauf gelenkschonend. Beim Wandern steigt immer nur **ein** Faktor (Dauer
+*oder* Rucksack). Eine zweite Laufeinheit gibt es frühestens in Phase 3 und
+nur, wenn der Lauf drei Wochen in Folge vertragen wurde. Im Beinmodul
+starten Beinpresse und Leg Curl in Phase 1 mit 2 statt 3 Sätzen.
 
-**Läufe sind Richtwerte, kein Korsett.** Die Einheiten gehen mit HF-Deckel
-auf die Uhr (das ist das eigentliche Werkzeug gegen zu hartes Laufen), die
-Bewertung kommt danach aus den Garmin-Daten — nicht aus dem Abhaken des Plans.
+**Empfehlung ≠ Änderung.** Tagesempfehlungen werden als Vorschlag
+gespeichert (`plan_vorschlaege`). Erst „Annehmen" ersetzt die Einheit; die
+ursprüngliche bleibt mit Status `ersetzt` in der Historie. Warnzeichen
+(Schwellung, punktueller Knochenschmerz, Humpeln, zunehmender oder
+nächtlicher Schmerz) stoppen jede Lauf- und Marschsteigerung und zeigen den
+Hinweis auf ärztliche Abklärung.
+
+**Gewicht und Ernährung.** Zwischenziel unter 100 kg bis zum 15.02.2027.
+Beurteilt wird der 7-Tage-Schnitt, nie ein Einzelwert. Die ersten drei
+Wochen werden nur Kalorien und Protein protokolliert; danach gilt als
+Richtwert ein moderates Defizit von 300–500 kcal bei 150–180 g Protein pro
+Tag. Die App stellt daraus keine automatischen Ernährungsänderungen ab.
 
 ## Getroffene Annahmen
 
@@ -227,16 +275,17 @@ Bewertung kommt danach aus den Garmin-Daten — nicht aus dem Abhaken des Plans.
   Ruhepuls von 115 aus der Rekrutierung ist ein Stresswert unter Anspannung
   und fliesst bewusst **nicht** in die Zonen ein — der Sync überschreibt den
   Startwert mit dem 7-Tage-Median aus Garmin.
-- **Trainingsstart-Anker** für den Entlastungsrhythmus ist Mo, 10.08.2026.
+- **Trainingsstart** ist Mi, 11.11.2026 (Profil `trainingsStart`); daran
+  hängen Startwoche, Gewichtsverlauf und die Erfassungsphase der Ernährung.
 - **Intensitäts-Ampel:** bis 25 % der Zeit über Z2 gilt als locker, bis 50 %
   als grenzwertig. Grosszügig gewählt, weil Wellen im Gelände normal sind.
 
 ### Noch offen
 
 Diese Angaben fehlen; die App arbeitet solange mit den Startwerten oben:
-Alter, gemessener Maximalpuls, aktuelle Werte für Liegestütze und Plank,
-Klimmzugstange zuhause, Beruf/Alltagsbelastung, bekannte Beschwerden,
-Abwesenheiten bis Februar 2027, endgültige Gym-Tage und ob es in der RS
+gemessener Maximalpuls, Sätze/Wiederholungen/Gewichte des bestehenden
+Oberkörpertrainings (bewusst leer, „wie gewohnt"), aktuelle Werte für
+Liegestütze und Plank, Abwesenheiten bis Februar 2027 und ob es in der RS
 einen Fitnesstest mit konkreten Zielwerten gibt.
 - **Health-Backfill:** 365 Tage (in `api/_lib/sync_logic.py` änderbar).
 - **Course-Push:** Das JSON-Schema von `POST /course-service/course` ist

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
+import { NotebookPen, RefreshCw } from "lucide-react";
 import { PolylineSvg } from "./polyline-svg";
 import { SwipeRow } from "./swipe-row";
 import { useActivityDelete } from "./use-activity-delete";
@@ -121,6 +121,25 @@ export function ActivityList() {
   const [resync, setResync] = useState<{ done: number; total: number } | null>(null);
   const [einzelResync, setEinzelResync] = useState<number | null>(null);
   const heute = heuteIso();
+  /** Aktivitäten, zu denen das Tagebuch noch fehlt (letzte 7 Tage) */
+  const [tagebuchOffen, setTagebuchOffen] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    let aktiv = true;
+    fetch("/api/tagebuch?offen=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!aktiv || !d) return;
+        const ids = (d.offen ?? [])
+          .map((o: { activityId: number | null }) => o.activityId)
+          .filter((x: number | null): x is number => x != null);
+        setTagebuchOffen(new Set(ids));
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, []);
 
   const entferneAusListe = useCallback((id: number) => {
     setKollabiert((s) => new Set(s).add(id));
@@ -399,6 +418,12 @@ export function ActivityList() {
                         <span className="truncate text-[14.5px] font-medium">
                           {a.name ?? a.typ}
                         </span>
+                        {tagebuchOffen.has(a.id) && (
+                          <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                            <NotebookPen className="size-3" />
+                            Tagebuch offen
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="col-start-3 row-start-1 self-end text-right">

@@ -17,10 +17,14 @@ import {
   MUSKELGRUPPEN,
   restErschoepfung,
 } from "@/lib/engine/muscle";
-import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
+import { addTage, heuteIso, lokalDatum, tageDiff } from "@/lib/format";
+import { bereiteSchlafAuf } from "./sleep-service";
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
 const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment"];
+const GEH_TYPEN = ["hiking", "walking", "casual_walking", "speed_walking", "mountaineering"];
+const AUSDAUER_TYPEN = ["indoor_cycling", "cycling", "elliptical", "indoor_rowing", "stair_climbing", "cardio", "indoor_cardio", "fitness_equipment", "virtual_ride"];
+const MOBILITY_TYPEN = ["yoga", "pilates", "breathwork", "stretching", "flexibility_training", "other"];
 
 export function istLauf(typ: string): boolean {
   return LAUF_TYPEN.includes(typ) || typ.includes("running");
@@ -30,6 +34,20 @@ export function istKraft(typ: string): boolean {
   return KRAFT_TYPEN.includes(typ) || typ.includes("strength");
 }
 
+/** Wandern/Marschieren/Gehen (Sonntagseinheit) */
+export function istGehen(typ: string): boolean {
+  return GEH_TYPEN.includes(typ) || typ.includes("hiking") || typ.includes("walking");
+}
+
+/** Gelenkschonende Ausdauer (Ergometer, Crosstrainer …) */
+export function istAusdauerGeraet(typ: string): boolean {
+  return AUSDAUER_TYPEN.includes(typ) || typ.includes("cycling") || typ.includes("elliptical");
+}
+
+export function istMobility(typ: string): boolean {
+  return MOBILITY_TYPEN.includes(typ) || typ.includes("yoga") || typ.includes("stretch");
+}
+
 function istLastlaufAktivitaet(name: string | null): boolean {
   const n = (name ?? "").toLowerCase();
   return n.includes("lastlauf") || n.includes("ruck") || n.includes("weste");
@@ -37,6 +55,7 @@ function istLastlaufAktivitaet(name: string | null): boolean {
 
 /**
  * Materialisiert alle abgeleiteten Daten nach einem Sync:
+ *  - Schlaf-Aufbereitung offener Nächte (Epochen + Zeitreihen)
  *  - computed_daily (TRIMP, CTL/ATL/TSB, ACWR, km, Hm, EF)
  *  - muscle_state (letzte 60 Tage)
  *  - Lauf-Modell (5-km-Prognose aus Best Efforts) + Lastlauf-Kalibrierung
@@ -46,6 +65,9 @@ function istLastlaufAktivitaet(name: string | null): boolean {
 export async function recomputeAll(): Promise<void> {
   const db = getDb();
   const profil = await ladeProfil();
+
+  /* ---- Schlaf: noch nicht aufbereitete Nächte (begrenzt wegen 60 s) ---- */
+  await bereiteSchlafAuf(undefined, 30).catch(() => {});
 
   const alleAktivitaeten = await db
     .select({
@@ -128,7 +150,7 @@ export async function recomputeAll(): Promise<void> {
     });
     trimpProAktivitaet.set(a.id, trimp);
 
-    const datum = isoDatum(new Date(a.startZeit));
+    const datum = lokalDatum(new Date(a.startZeit));
     const agg = proTag.get(datum) ?? { trimp: 0, laufKm: 0, hm: 0, efWerte: [] };
     agg.trimp += trimp;
     if (istLauf(a.typ)) {
@@ -348,7 +370,7 @@ async function berechneLaufModell(
       (a) =>
         istLauf(a.typ) &&
         (a.distanzM ?? 0) >= 1000 &&
-        isoDatum(new Date(a.startZeit)) >= grenze &&
+        lokalDatum(new Date(a.startZeit)) >= grenze &&
         !istLastlaufAktivitaet(a.name)
     )
     .sort((a, b) => (b.distanzM ?? 0) - (a.distanzM ?? 0))
@@ -465,20 +487,21 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       )
     );
 
-  const laufPlanTypen = [
-    "lauf_z2",
-    "run_walk",
-    "langer_lauf",
-    "intervalle",
-    "marsch",
-  ];
+  const laufPlanTypen = ["lauf_z2", "run_walk", "langer_lauf", "intervalle"];
+  const gehPlanTypen = ["wandern", "marsch"];
+  const ausdauerPlanTypen = ["ausdauer_ga", "alternativ"];
+  const kraftPlanTypen = ["kraft_gym", "kraft_core", "beine"];
 
   for (const p of offene) {
-    if (p.typ === "ruhe" || p.typ === "alternativ") continue;
+    if (p.typ === "ruhe") continue;
     const kandidaten = aktivitaeten.filter((a) => {
-      if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
-      const brauchtLauf = laufPlanTypen.includes(p.typ);
-      return brauchtLauf ? istLauf(a.typ) : istKraft(a.typ);
+      if (lokalDatum(new Date(a.startZeit)) !== p.datum) return false;
+      if (laufPlanTypen.includes(p.typ)) return istLauf(a.typ);
+      if (gehPlanTypen.includes(p.typ)) return istGehen(a.typ);
+      if (ausdauerPlanTypen.includes(p.typ)) return istAusdauerGeraet(a.typ) || istGehen(a.typ);
+      if (kraftPlanTypen.includes(p.typ)) return istKraft(a.typ);
+      if (p.typ === "mobility") return istMobility(a.typ);
+      return false;
     });
     if (kandidaten.length === 0) {
       // Verpasst, wenn Datum > 1 Tag vorbei

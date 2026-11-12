@@ -28,6 +28,8 @@ export function SheetShell({
   // Mount/Unmount mit Schliess-Animation entkoppeln
   useEffect(() => {
     if (open) setSichtbar(true);
+    // Vom Aufrufer direkt geschlossen (ohne Wisch/Backdrop): sofort ausblenden
+    else setSichtbar(false);
   }, [open]);
 
   const schliessen = useCallback(() => {

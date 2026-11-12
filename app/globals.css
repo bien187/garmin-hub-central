@@ -45,6 +45,10 @@
   --color-status-orange: var(--status-orange);
   --color-status-red: var(--status-red);
   --color-dim-foreground: var(--dim-foreground);
+  --color-schlaf-tief: var(--schlaf-tief);
+  --color-schlaf-leicht: var(--schlaf-leicht);
+  --color-schlaf-rem: var(--schlaf-rem);
+  --color-schlaf-wach: var(--schlaf-wach);
   /* Exakt zwei Radien: 8px (Buttons/Segmente/Inputs/Minimaps) · 12px (Karten/
      Dialoge/Toasts). Vollrund nur für Badges/Pills. */
   --radius-sm: 8px;
@@ -106,6 +110,11 @@
   --sidebar-accent-foreground: oklch(0.94 0.008 220);
   --sidebar-border: var(--border);
   --sidebar-ring: oklch(0.83 0.13 180 / 60%);
+  /* Schlafphasen: Blau-Familie, getrennt vom Akzent und den Ampelfarben */
+  --schlaf-tief: oklch(0.5 0.17 268);
+  --schlaf-leicht: oklch(0.7 0.11 245);
+  --schlaf-rem: oklch(0.74 0.13 292);
+  --schlaf-wach: oklch(0.86 0.02 240);
 
   /* Motion-Tokens */
   --dur-instant: 120ms;
@@ -154,6 +163,10 @@
   --sidebar-accent-foreground: oklch(0.2 0.015 252);
   --sidebar-border: var(--border);
   --sidebar-ring: oklch(0.6 0.12 180 / 60%);
+  --schlaf-tief: oklch(0.4 0.17 268);
+  --schlaf-leicht: oklch(0.62 0.12 245);
+  --schlaf-rem: oklch(0.58 0.16 295);
+  --schlaf-wach: oklch(0.78 0.02 240);
 }
 
 @layer base {

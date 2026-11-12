@@ -23,6 +23,8 @@ interface ProfilForm {
   coreTag: WochentagIndex;
   wochenBudgetMin: number;
   lastZuschlagSproKmPro10kg: number;
+  startGewichtKg: number;
+  zielGewichtKg: number;
 }
 
 const KURZ = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -109,6 +111,21 @@ export function ProfileForm() {
             label="Grösse (cm)"
             wert={form.groesseCm}
             onChange={(v) => setForm({ ...form, groesseCm: v })}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Feld
+            label="Startgewicht (kg)"
+            hinweis="am Trainingsstart"
+            wert={form.startGewichtKg}
+            onChange={(v) => setForm({ ...form, startGewichtKg: v })}
+          />
+          <Feld
+            label="Zielgewicht (kg)"
+            hinweis="Zwischenziel bis RS-Start"
+            wert={form.zielGewichtKg}
+            onChange={(v) => setForm({ ...form, zielGewichtKg: v })}
           />
         </div>
 

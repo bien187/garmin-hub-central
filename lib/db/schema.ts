@@ -102,6 +102,67 @@ export const dailyHealth = pgTable("daily_health", {
   raw: jsonb("raw"),
 });
 
+/**
+ * Schlafnächte (eine Zeile pro Aufwachdatum). Die Python-Bridge schreibt die
+ * Garmin-Direktwerte + die kompakte Rohantwort (`raw` = get_sleep_data);
+ * Epochen, Zeitreihen und die abgeleiteten Spalten (effizienz_proz,
+ * einschlafzeit_s, anzahl_wachphasen) füllt die TypeScript-Aufbereitung
+ * (lib/server/sleep-service.ts). Fehlende Werte sind NULL, nie 0.
+ */
+export const sleepNights = pgTable("sleep_nights", {
+  datum: date("datum").primaryKey(), // Aufwachdatum
+  schlafStart: timestamp("schlaf_start", { withTimezone: true }),
+  schlafEnde: timestamp("schlaf_ende", { withTimezone: true }),
+  garminScore: doublePrecision("garmin_score"), // sleepScores.overall.value
+  schlafDauerS: doublePrecision("schlaf_dauer_s"), // sleepTimeSeconds (ohne Wach)
+  tiefS: doublePrecision("tief_s"),
+  leichtS: doublePrecision("leicht_s"),
+  remS: doublePrecision("rem_s"),
+  wachS: doublePrecision("wach_s"),
+  anzahlWachphasen: integer("anzahl_wachphasen"),
+  einschlafzeitS: doublePrecision("einschlafzeit_s"),
+  effizienzProz: doublePrecision("effizienz_proz"),
+  raw: jsonb("raw"),
+  hrvBaseline: jsonb("hrv_baseline"), // get_hrv_data().hrvSummary
+  zuletztSynchronisiert: timestamp("zuletzt_synchronisiert", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  aufbereitetAm: timestamp("aufbereitet_am", { withTimezone: true }),
+});
+
+/**
+ * Schlafphasen-Segmente einer Nacht. art: phase (Level 0 Tief, 1 Leicht,
+ * 2 REM) | wach (Level 3) | bewegung (unruhiger Moment, Level 1–3).
+ */
+export const sleepEpochen = pgTable(
+  "sleep_epochen",
+  {
+    datum: date("datum").notNull(),
+    art: text("art").notNull(),
+    start: timestamp("start", { withTimezone: true }).notNull(),
+    dauerS: doublePrecision("dauer_s").notNull(),
+    level: integer("level").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.datum, t.art, t.start] })]
+);
+
+/**
+ * Nächtliche Messreihen (hr, spo2, atemfrequenz, hrv, stress, body_battery,
+ * bewegung) als Minutenmittel: punkte = [[sekunden_seit_schlaf_start, wert], …].
+ */
+export const sleepZeitreihen = pgTable(
+  "sleep_zeitreihen",
+  {
+    datum: date("datum").notNull(),
+    metrik: text("metrik").notNull(),
+    punkte: jsonb("punkte").$type<[number, number][]>().notNull(),
+    rohAnzahl: integer("roh_anzahl").notNull(),
+    rohAufloesungS: doublePrecision("roh_aufloesung_s"),
+    quelle: text("quelle").notNull().default("get_sleep_data"),
+  },
+  (t) => [primaryKey({ columns: [t.datum, t.metrik] })]
+);
+
 /** Von der Engine materialisierte Tageswerte */
 export const computedDaily = pgTable("computed_daily", {
   datum: date("datum").primaryKey(),
@@ -142,8 +203,13 @@ export const plannedWorkouts = pgTable("planned_workouts", {
   // Explizites Flag statt Namens-Matching: false = nicht an Garmin senden
   // (z.B. Gym-Einheiten). Pro Einheit in der UI umschaltbar.
   syncToGarmin: boolean("sync_to_garmin").notNull().default(true),
-  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst
+  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst | ersetzt
   matchedActivityId: bigint("matched_activity_id", { mode: "number" }),
+  // Feste Einheit (bestehendes Oberkörpertraining Mo/Do): wird vom Generator
+  // angelegt, aber nie umgebaut — Übungen, Reihenfolge, Dosis bleiben Joëls.
+  fest: boolean("fest").notNull().default(false),
+  // Ursprüngliches Datum, wenn die Einheit manuell verschoben wurde
+  verschobenVon: date("verschoben_von"),
 });
 
 /** Gespeicherte Routen (Routen-Builder) */
@@ -169,6 +235,61 @@ export const benchmarks = pgTable("benchmarks", {
   typ: text("typ").notNull(),
   wert: doublePrecision("wert").notNull(),
   notiz: text("notiz"),
+  /** Zeitpunkt der Messung (Gewicht: morgens/abends macht einen Unterschied) */
+  erfasstAm: timestamp("erfasst_am", { withTimezone: true }),
+});
+
+/**
+ * Trainingstagebuch: eine Zeile pro absolvierter Einheit. Verknüpft mit der
+ * geplanten Einheit und/oder der Garmin-Aktivität. `antworten` folgt dem
+ * Fragenkatalog des Typs (lib/engine/tagebuch.ts), validiert per zod.
+ */
+export const trainingsTagebuch = pgTable("trainings_tagebuch", {
+  id: text("id").primaryKey(), // uuid
+  plannedWorkoutId: text("planned_workout_id"),
+  activityId: bigint("activity_id", { mode: "number" }),
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(), // lauf | kraft | marsch | mobility | ausdauer
+  antworten: jsonb("antworten").notNull(),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Beschwerden unabhängig von Garmin (Plattfuss, Schienbein, Fussgelenk …).
+ * Treten oft 1–3 Tage nach dem Laufen auf; die Verknüpfung zu vorangegangenen
+ * Einheiten wird beim Lesen berechnet, nicht gespeichert.
+ */
+export const beschwerden = pgTable("beschwerden", {
+  id: text("id").primaryKey(), // uuid
+  zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull(),
+  intensitaet: integer("intensitaet").notNull(), // 0–10
+  lokalisation: text("lokalisation").notNull(), // lib/engine/beschwerden.ts
+  seite: text("seite").notNull(), // links | rechts | beide
+  art: text("art").notNull(), // muskelkater | ziehen | stechen | druck | schwellung | sonstiges
+  dauerTage: doublePrecision("dauer_tage"),
+  alltag: integer("alltag").notNull().default(0), // 0 keine … 3 stark
+  trainingAuswirkung: text("training_auswirkung").notNull().default("keine"), // keine | reduziert | ausgefallen
+  warnsignale: jsonb("warnsignale").$type<string[]>(), // zunehmend | gangbild | schwellung | knochenschmerz
+  notiz: text("notiz"),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Trainingsanpassungen als Vorschlag: die Engine schreibt, der Benutzer
+ * entscheidet. Erst „angenommen" ersetzt die geplante Einheit (Original
+ * bekommt Status `ersetzt`, bleibt erhalten).
+ */
+export const planVorschlaege = pgTable("plan_vorschlaege", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  plannedWorkoutId: text("planned_workout_id").notNull(),
+  art: text("art").notNull(), // reduziert | alternativ | ruhe
+  begruendung: jsonb("begruendung").$type<string[]>().notNull(),
+  ersatz: jsonb("ersatz").notNull(), // PlanEinheit (lib/engine/plan.ts)
+  status: text("status").notNull().default("offen"), // offen | angenommen | abgelehnt
+  vorgeschlagenAm: timestamp("vorgeschlagen_am", { withTimezone: true }).notNull().defaultNow(),
+  entschiedenAm: timestamp("entschieden_am", { withTimezone: true }),
 });
 
 /** Verschlüsselte garth-Token */

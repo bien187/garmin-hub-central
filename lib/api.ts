@@ -34,3 +34,20 @@ export async function parseBody<S extends z.ZodTypeAny>(
   }
   return { data: parsed.data, error: null };
 }
+
+/**
+ * Fehlt eine Tabelle oder Spalte, weil die Datenbank-Migration noch nicht
+ * eingespielt ist? (Postgres 42P01 = undefined_table, 42703 = undefined_column)
+ */
+export function istMigrationsFehler(e: unknown): boolean {
+  const text = JSON.stringify(e, Object.getOwnPropertyNames(e ?? {})) + String((e as { cause?: unknown })?.cause ?? "");
+  return /42P01|42703|does not exist/.test(text);
+}
+
+/** Einheitliche 503-Antwort bei ausstehender Migration */
+export function migrationAusstehend(): NextResponse {
+  return NextResponse.json(
+    { error: "Datenbank-Migration ausstehend — bitte einmal «pnpm db:push» ausführen.", migration: true },
+    { status: 503 }
+  );
+}
