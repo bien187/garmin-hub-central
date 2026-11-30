@@ -1,4 +1,5 @@
 "use client";
+import { athlet } from "@/config/athlet";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -141,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {demo && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">Demo</span>}
             </span>
             <span className="block text-[11px] leading-tight text-muted-foreground">
-              Personal Fitness &amp; Running Performance
+              {athlet.design.untertitel}
             </span>
           </span>
         </Link>

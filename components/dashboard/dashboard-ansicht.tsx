@@ -110,11 +110,15 @@ export function DashboardAnsicht({
       {/* Weitere Statistiken: Woche + Gewicht (Ben) bzw. EP-Noten (EP-Modul) */}
       {(zeig("woche") || zweiteSpalte) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-          {zeig("woche") && (
-            <div className={zweiteSpalte ? undefined : "lg:col-span-2"}>
+          {zeig("woche") &&
+            (zweiteSpalte ? (
               <WocheKompakt woche={d.woche} vorwoche={d.vorwoche} fortschritt={d.wochenFortschritt} />
-            </div>
-          )}
+            ) : (
+              // ohne zweite Spalte (Joël): volle Breite
+              <div className="lg:col-span-2">
+                <WocheKompakt woche={d.woche} vorwoche={d.vorwoche} fortschritt={d.wochenFortschritt} />
+              </div>
+            ))}
           {zweiteSpalte}
         </div>
       )}

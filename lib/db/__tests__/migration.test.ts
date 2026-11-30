@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { migrationsplan } from "@/scripts/db/migrationsplan.mjs";
-import { fuehreAus, indexeVon, schemaVon } from "@/scripts/db/schema-werkzeug.mjs";
+import { fremdschluesselVon, fuehreAus, indexeVon, schemaVon } from "@/scripts/db/schema-werkzeug.mjs";
 
 const drizzle = (f: string) => path.resolve(__dirname, "../../../drizzle", f);
 type Schema = Record<string, Record<string, string>>;
@@ -60,8 +60,12 @@ describe("Datenbank-Migrationen", () => {
     // Daten unverändert
     expect((await db.query(`select wert from benchmarks where id = 'b1'`)).rows).toEqual([{ wert: 75 }]);
     expect((await db.query<{ value: { gymTage: number[] } }>(`select value from app_settings where key = 'profil'`)).rows[0].value.gymTage).toEqual([0, 3]);
-    // Indexe des gemeinsamen Schemas vorhanden
-    const sollIdx = Object.keys(await indexeVon(await frisch()));
+    // Indexe und Fremdschlüssel des gemeinsamen Schemas vorhanden
+    const referenz = await frisch();
+    const sollIdx = Object.keys(await indexeVon(referenz));
     expect(Object.keys(await indexeVon(db))).toEqual(expect.arrayContaining(sollIdx));
+    const sollFk = await fremdschluesselVon(referenz);
+    expect(Object.keys(sollFk).length).toBeGreaterThan(0); // Waage: gewicht_bedingungen → gewicht_messungen
+    expect(await fremdschluesselVon(db)).toMatchObject(sollFk);
   }, 60_000);
 });

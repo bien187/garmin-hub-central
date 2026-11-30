@@ -63,6 +63,7 @@ export default definiereAthlet({
   },
   dashboard: { ausgeblendet: [] },
   design: {
+    untertitel: "Personal Fitness & Running Performance",
     beschreibung:
       "Personal Fitness & Running Performance — dein persönliches Fitness-Cockpit mit Garmin-Daten, Trainingsplan und Fortschritt.",
     easterEgg: null,

@@ -7,7 +7,12 @@
  *    angleichen.sql (legt Fehlendes idempotent an — z. B. Joëls älteres
  *    Schema), dann alle weiteren. Alle Dateien ausser 0000 sind idempotent.
  */
-export const FOLGEMIGRATIONEN = ["0001_whole_wasp.sql", "0002_schlaf.sql", "0003_rs_messwerte.sql"];
+export const FOLGEMIGRATIONEN = [
+  "0001_whole_wasp.sql",
+  "0002_schlaf.sql",
+  "0003_gewicht.sql",
+  "0004_rs_messwerte.sql",
+];
 
 export function migrationsplan(datenbankHatTabellen) {
   return [datenbankHatTabellen ? "angleichen.sql" : "0000_init.sql", ...FOLGEMIGRATIONEN];

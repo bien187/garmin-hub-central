@@ -5,6 +5,9 @@
 # Push auf athlete/<id> (Vercel deployt daraufhin produktiv). Schlägt etwas
 # fehl, bleibt der Athleten-Branch unverändert und das Deployment unberührt.
 #
+# Die Merge-Commits tragen die GitHub-Identität des Repository-Inhabers, weil
+# Vercel Hobby Deployments von fremden Commit-Autoren blockiert.
+#
 # Steuerung über Repository-Variablen:
 #   ATHLETEN_SYNC = aus      → nach Push auf main nichts automatisch übernehmen
 #   ATHLETEN_SYNC_MODUS = pr → statt direktem Push einen Pull Request öffnen
@@ -28,6 +31,11 @@ on:
         default: direkt
         type: choice
         options: [direkt, pr]
+      ausloesen:
+        description: "Deployment auslösen, auch wenn der Branch schon aktuell ist (leerer Commit, erst nach grünen Tests)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -77,10 +85,17 @@ jobs:
         if: steps.aktiv.outputs.laufen == 'true'
         id: merge
         run: |
-          git config user.name "garmin-hub-sync[bot]"
-          git config user.email "garmin-hub-sync@users.noreply.github.com"
+          # Merge-Commits unter der Identität des Repository-Inhabers (so gewünscht):
+          # Vercel Hobby baut nur Commits von Autoren mit Projektzugriff — ein
+          # Bot-Autor würde jedes Deployment blockieren (TEAM_ACCESS_REQUIRED).
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           git fetch origin main
           if git merge-base --is-ancestor "$QUELLE" HEAD; then
+            if [ "${{ inputs.ausloesen }}" = "true" ]; then
+              git commit --allow-empty -m "chore: Deployment $ZIEL auslösen (Stand main $(git rev-parse --short "$QUELLE"))"
+              echo "Leerer Commit zum Auslösen des Deployments."; echo "neu=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
             echo "Bereits aktuell."; echo "neu=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if ! git merge --no-ff --no-edit -m "merge: main ($(git rev-parse --short "$QUELLE")) → $ZIEL" "$QUELLE"; then

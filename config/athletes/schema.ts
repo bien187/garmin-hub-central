@@ -173,6 +173,8 @@ const featuresSchema = z.object({
 });
 
 const designSchema = z.object({
+  /** Untertitel unter „Garmin Hub" (Seitenleiste, Login) */
+  untertitel: z.string().min(1),
   /** Meta-/Manifest-Beschreibung */
   beschreibung: z.string().min(1),
   /** kleiner Text neben dem Dashboard-Titel (nur auf `/`), null = keiner */

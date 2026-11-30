@@ -61,7 +61,12 @@ export function ZielplanAnsicht({ start }: { start: string }) {
     <div className="mx-auto max-w-3xl space-y-4 px-4 pt-5 pb-8 md:px-8 md:pt-8">
       <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Plan</h1>
       <Tabs defaultValue={ZIELPLAN_TABS.includes(start) ? start : "woche"}>
-        <TabsList className="h-10! w-full justify-start gap-6 overflow-x-auto rounded-none! border-b border-border bg-transparent! p-0">
+        <TabsList
+          className={cn(
+            "h-10! w-full justify-start overflow-x-auto rounded-none! border-b border-border bg-transparent! p-0",
+            ZIELPLAN_TABS.length > 3 ? "gap-4 sm:gap-6 [&_button]:text-[13px] sm:[&_button]:text-sm" : "gap-6"
+          )}
+        >
           <TabsTrigger value="woche" className={TAB}>
             Wochenplan
           </TabsTrigger>

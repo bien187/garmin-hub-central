@@ -98,6 +98,7 @@ export default definiereAthlet({
   },
   dashboard: { ausgeblendet: [] },
   design: {
+    untertitel: "EP-Vorbereitung · Grenadier",
     beschreibung: "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
     easterEgg: "Jere du Sigma",
     akzent: null,

@@ -1,4 +1,5 @@
 "use client";
+import { athlet } from "@/config/athlet";
 
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -58,7 +59,7 @@ export default function LoginPage() {
       <div className="flex flex-col items-center gap-3 text-center">
         <Logo className="size-12" />
         <h1 className="text-2xl font-medium tracking-tight">Garmin Hub</h1>
-        <p className="text-sm text-muted-foreground">Personal Fitness &amp; Running Performance</p>
+        <p className="text-sm text-muted-foreground">{athlet.design.untertitel}</p>
       </div>
       <Suspense>
         <LoginForm />

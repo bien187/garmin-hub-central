@@ -72,6 +72,7 @@ export default definiereAthlet({
   },
   dashboard: { ausgeblendet: [] },
   design: {
+    untertitel: "RS-Vorbereitung · Stingersoldat",
     beschreibung: "Persönliches Trainings-HQ für die Vorbereitung auf die Rekrutenschule als Stingersoldat.",
     easterEgg: null,
     akzent: null,

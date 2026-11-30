@@ -1,7 +1,43 @@
-# CLAUDE.md — garmin-hub („Garmin Hub · Personal Fitness & Running Performance")
+# CLAUDE.md — garmin-hub-central
 
-Single-User-Fitness-Webapp (Laufleistung, Ausdauer, allgemeine Fitness).
-Spezifikation: `instructions.md`, aktueller Stand: `README.md`.
+Zentrales Repository für drei Garmin-Hub-Instanzen: Ben (`me`), Joël (`joel`),
+Jere (`jere`). Eine Codebasis im Design „Understated Performance", Verhalten je
+Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
+`docs/ABSCHLUSS.md`; Workflow: `docs/ENTWICKLUNG.md`.
+
+## Athleten-Regeln (verbindlich)
+
+- Code nur auf `main` bzw. `feature/*` ändern. `athlete/<id>` unterscheidet sich
+  nur durch `config/athlete.lock` — nie Code dort ändern, nie nach `main` mergen.
+- **Bens App ist das Original** (bien187/garmin-hub): Seine Seiten müssen
+  pixelgenau so bleiben. Änderungen für Joël/Jere als eigene Dateien bzw. als
+  Weiche, die für Ben nie greift (`ZIELPLAN`, `feature()`); Nachweis mit dem
+  Pixel-Vergleich der Demo-Seiten (docs/ENTWICKLUNG.md).
+- App-Code liest den Athleten NUR über `@/config/athlet` (`athlet`, `feature()`),
+  nie `config/athletes/index.ts` oder eine Athletendatei (sonst fremde Daten im Bundle).
+- Kein `if (athlet.id === …)`: Unterschiede als Feature-Schalter, Konfigurationswert
+  oder Plan-Familie (`lib/engine/variante.ts`: `ZIELPLAN`, `BODYWEIGHT`).
+- Keine persönlichen Daten (Termine, Namen, Messwerte, Domains) im gemeinsamen Code.
+- Neue Feature-Schalter in `schema.ts` UND allen drei Konfigurationen setzen,
+  Begründung in `docs/athleten/<ID>.md`; Routen mit `nurMitFeature()` bzw.
+  `nurZielplan()` absichern.
+- Tests: `*.test.ts` laufen für alle drei Athleten, `*.<id>.test.ts` nur für einen.
+  Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
+- Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
+
+### Plan-Familien
+
+- **fitness-block (Ben):** `lib/engine/plan.ts`, `block.ts`, `plan-anpassung.ts`,
+  `plan-bestand.ts`, `verfuegbarkeit.ts`, `lib/server/fitness-plan-service.ts`,
+  `components/plan/week-view.tsx`, Routen `/api/plan*` — Bens Original.
+- **Zielplan (Jere `ep-bodyweight`, Joël `rs-gym`):** `lib/engine/generatoren/`
+  (`zielplan*.ts`, Generatoren), `lib/engine/taper.ts`, `lib/ep/`,
+  `lib/server/zielplan-*.ts`, `components/plan/zielplan-*.tsx`, Routen
+  `/api/zielplan*`. Jere: nur Körpergewicht, Geräte nur nach Bestätigung,
+  ≤ `maxEinheitMin`, Zeitfenster, Verpasstes nie nachholen, Selbstangaben sind
+  keine Messungen. Joël: kein EP-Modul, kein Taper, Phasen aus den Restwochen.
+- Einstieg für Routen: `lib/server/plan-service.ts` (Fassade).
+- Smart Weight Tracking (Waage) nur mit `features.gewicht` (Ben).
 
 ## Stack
 
@@ -13,12 +49,13 @@ Spezifikation: `instructions.md`, aktueller Stand: `README.md`.
 ## Befehle
 
 ```bash
-pnpm dev            # Next.js lokal (ohne Python-Bridge)
+ATHLETE_ID=me pnpm dev   # Next.js lokal (ohne Python-Bridge)
 vercel dev          # inkl. Python-Functions
-pnpm test           # Vitest
+pnpm test           # Vitest, alle drei Athleten (--project <id> für einen)
 npx tsc --noEmit    # Typecheck
 pnpm lint           # ESLint
-pnpm build          # Produktions-Build
+ATHLETE_ID=me pnpm build  # Deploy-Guard + Produktions-Build
+ATHLETE_ID=me pnpm test:isolation  # keine fremden Daten im Build
 pnpm db:generate    # Drizzle-Migration aus schema.ts erzeugen
 ```
 
@@ -39,10 +76,11 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - Commit-Messages deutsch: `feat: …`, `fix: …`, `docs: …`, `test: …`.
 - Datum als ISO-String `YYYY-MM-DD`, „heute" in Europe/Zurich (`heuteIso()`, `addTage()`, `tageDiff()` in `lib/format.ts`).
 - Engine (`lib/engine/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
-- Trainingsplan: fester Rhythmus Mo Gym · Di Intervalle · Mi Zone 2 · Do Gym · Fr Ruhe · Sa/So frei
-  (`lib/engine/plan.ts`), 4-Wochen-Block ab `PROGRAMM_START` (`lib/engine/block.ts`). Planwochen
-  davor sind Archiv (neutral, schreibgeschützt). Keine Noten-, Prüfungs- oder EP-Logik mehr;
-  `ep_benchmarks` bleibt nur als Altbestand in der DB.
+- Trainingsplan Ben (fitness-block): fester Rhythmus Mo Gym · Di Intervalle · Mi Zone 2 · Do Gym ·
+  Fr Ruhe · Sa/So frei (`lib/engine/plan.ts`), 4-Wochen-Block ab `PROGRAMM_START`
+  (= `ziel.vorbereitungAb`, `lib/engine/block.ts`). Planwochen davor sind Archiv (neutral,
+  schreibgeschützt). In Bens App keine Noten-, Prüfungs- oder EP-Logik; das EP-Modul gehört
+  ausschliesslich zu Jeres Zielplan (`features.epModul`).
 - Server-Zugriff in `lib/server/*-service.ts`, Route Handler in `app/api/**/route.ts` (Session-Prüfung im Handler zusätzlich zur `middleware.ts`).
 - Design „Understated Performance" (Tokens in `app/globals.css`): Hintergrund `#151B26`,
   Fläche `--card`, erhöhte Fläche `--surface`/`--surface-2`, Akzente nur mit Bedeutung —
