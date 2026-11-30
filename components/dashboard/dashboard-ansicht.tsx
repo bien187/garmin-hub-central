@@ -10,8 +10,19 @@ import {
   Kopf,
   WocheKompakt,
 } from "@/components/dashboard/uebersicht";
+import { CountdownHero } from "@/components/dashboard/countdown-hero";
+import { EpWidget } from "@/components/dashboard/ep-widget";
 import type { DashboardDaten } from "@/lib/server/dashboard-service";
 import { formatDatumLang } from "@/lib/format";
+import { aktuellePhase, epCountdown } from "@/lib/ep/phasen";
+import { EP_DATUM } from "@/lib/ep/konstanten";
+import { athlet } from "@/config/athlet";
+import type { DashboardKachel } from "@/config/athletes/schema";
+
+/** Abschnitte, die dieser Athlet ausblendet (config: dashboard.ausgeblendet) */
+const zeig = (id: DashboardKachel) => !athlet.dashboard.ausgeblendet.includes(id);
+/** Ziele mit Termin (EP, RS) zeigen den Countdown */
+const MIT_ZIEL = athlet.ziel.art !== "fitness";
 
 /**
  * Dashboard als Gesundheitsübersicht („Understated Performance") ohne
@@ -22,6 +33,10 @@ import { formatDatumLang } from "@/lib/format";
  * Priorität: Readiness und Body Battery → weitere Gesundheitswerte → Schlaf →
  * letzte Aktivitäten → Woche, Gewicht und Entwicklung. Das nächste Training
  * steht bewusst nur im Plan.
+ *
+ * Athletenspezifisch (Konfiguration): Countdown zum Ziel (EP/RS) unter dem
+ * Kopf, EP-Noten (features.epModul) bzw. Gewicht (features.gewicht) neben
+ * „Diese Woche", ausgeblendete Abschnitte (dashboard.ausgeblendet).
  */
 export function DashboardAnsicht({
   d,
@@ -29,6 +44,7 @@ export function DashboardAnsicht({
   schlafKachel,
   kopfAktion,
   aktualisierer,
+  titelZusatz,
 }: {
   d: DashboardDaten;
   heute: string;
@@ -38,13 +54,36 @@ export function DashboardAnsicht({
   kopfAktion?: React.ReactNode;
   /** unsichtbarer Aktualisierer (router.refresh) */
   aktualisierer?: React.ReactNode;
+  /** kleiner Text neben dem Zieltitel — nur die reguläre Dashboard-Seite setzt ihn */
+  titelZusatz?: string;
 }) {
   const verlauf = d.gesundheitVerlauf ?? [];
+  const countdown = MIT_ZIEL ? epCountdown(heute) : null;
+  const phase = MIT_ZIEL ? aktuellePhase(heute) : null;
+  const zweiteSpalte =
+    athlet.features.gewicht && zeig("gewicht") ? (
+      <GewichtKompakt g={d.gewicht} heute={heute} />
+    ) : athlet.features.epModul && zeig("ep-noten") && d.epPrognose ? (
+      <EpWidget prognose={d.epPrognose} />
+    ) : null;
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 pt-5 pb-8 md:space-y-8 md:px-8 md:pt-8">
       {aktualisierer}
 
       <Kopf heute={heute} aktion={kopfAktion} />
+
+      {countdown && phase && zeig("ziel") && (
+        <CountdownHero
+          wochen={countdown.wochen}
+          tage={countdown.tage}
+          vorbei={countdown.vorbei}
+          epTag={countdown.epTag}
+          phaseNr={phase.nr}
+          phaseName={phase.name}
+          epDatumLang={formatDatumLang(EP_DATUM)}
+          titelZusatz={titelZusatz}
+        />
+      )}
 
       {!d.dbBereit && (
         <p className="rounded-md border border-status-orange/40 px-3 py-2 text-sm text-status-orange">
@@ -53,38 +92,54 @@ export function DashboardAnsicht({
       )}
 
       {/* Gesundheit — oben, sofort sichtbar */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-8">
-        <Bereitschaft verlauf={verlauf} heute={heute} />
-        <Gesundheitswerte verlauf={verlauf} heute={heute} tsb={d.tsbHeute} />
-      </div>
+      {(zeig("bereitschaft") || zeig("gesundheit")) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-8">
+          {zeig("bereitschaft") && <Bereitschaft verlauf={verlauf} heute={heute} />}
+          {zeig("gesundheit") && <Gesundheitswerte verlauf={verlauf} heute={heute} tsb={d.tsbHeute} />}
+        </div>
+      )}
 
       {/* Schlaf und letzte Aktivitäten */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-        {schlafKachel}
-        <AktivitaetenKompakt aktivitaeten={d.letzteAktivitaeten} heute={heute} />
-      </div>
+      {(zeig("schlaf") || zeig("aktivitaeten")) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+          {zeig("schlaf") && schlafKachel}
+          {zeig("aktivitaeten") && <AktivitaetenKompakt aktivitaeten={d.letzteAktivitaeten} heute={heute} />}
+        </div>
+      )}
 
-      {/* Weitere Statistiken */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-        <WocheKompakt woche={d.woche} vorwoche={d.vorwoche} fortschritt={d.wochenFortschritt} />
-        <GewichtKompakt g={d.gewicht} heute={heute} />
-      </div>
+      {/* Weitere Statistiken: Woche + Gewicht (Ben) bzw. EP-Noten (EP-Modul) */}
+      {(zeig("woche") || zweiteSpalte) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+          {zeig("woche") && (
+            <div className={zweiteSpalte ? undefined : "lg:col-span-2"}>
+              <WocheKompakt woche={d.woche} vorwoche={d.vorwoche} fortschritt={d.wochenFortschritt} />
+            </div>
+          )}
+          {zweiteSpalte}
+        </div>
+      )}
 
-      <TrendBereich
-        verlauf={d.verlauf}
-        fitness={d.fitness}
-        acwrHeute={d.acwrHeute}
-        aerob={d.aerobeLeistung ?? null}
-        heute={heute}
-        konsistenz={d.konsistenz}
-      />
+      {zeig("entwicklung") && (
+        <TrendBereich
+          verlauf={d.verlauf}
+          fitness={d.fitness}
+          acwrHeute={d.acwrHeute}
+          aerob={d.aerobeLeistung ?? null}
+          heute={heute}
+          konsistenz={d.konsistenz}
+        />
+      )}
 
-      <Abschnitt titel="Zusammenhänge">
-        {/* lädt clientseitig: nach einem Sync (neuer Stand) neu laden */}
-        <InsightCards key={d.letzterSync ?? "ohne-sync"} />
-      </Abschnitt>
+      {zeig("zusammenhaenge") && (
+        <Abschnitt titel="Zusammenhänge">
+          {/* lädt clientseitig: nach einem Sync (neuer Stand) neu laden */}
+          <InsightCards key={d.letzterSync ?? "ohne-sync"} />
+        </Abschnitt>
+      )}
 
-      <Gesamtbilanz allTime={d.allTime} seitText={d.allTime.seit ? `seit ${formatDatumLang(d.allTime.seit)}` : null} />
+      {zeig("gesamtbilanz") && (
+        <Gesamtbilanz allTime={d.allTime} seitText={d.allTime.seit ? `seit ${formatDatumLang(d.allTime.seit)}` : null} />
+      )}
     </div>
   );
 }

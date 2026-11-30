@@ -21,6 +21,8 @@ interface FlyoverGraphProps {
   videoDauerS: number;
   onScrub: (tVideo: number) => void;
   heightPx?: number;
+  /** Radfahrten (features.radAnalyse): Tempo in km/h statt Pace min/km */
+  tempoKmh?: boolean;
 }
 
 /* Farben wie in allen Diagrammen: Höhe neutral, Pace Orange, Puls Rot (components/ui/diagramm) */
@@ -43,6 +45,7 @@ export function FlyoverGraph({
   videoDauerS,
   onScrub,
   heightPx = 110,
+  tempoKmh = false,
 }: FlyoverGraphProps) {
   const statischRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -228,7 +231,7 @@ export function FlyoverGraph({
     if (st.hr != null) punkt(yHr(st.hr, h), FARBE_HR);
 
     // Wertelabels kompakt oben
-    const pace = st.speed > 0.3 ? formatPace(1000 / st.speed) : "–";
+    const pace = st.speed > 0.3 ? (tempoKmh ? `${(st.speed * 3.6).toFixed(1)} km/h` : formatPace(1000 / st.speed)) : "–";
     const label = `${Math.round(st.ele)} m · ${st.hr != null ? `${Math.round(st.hr)} bpm · ` : ""}${pace}`;
     ctx.font = schrift(wrapper, 11);
     const tb = ctx.measureText(label).width;
@@ -243,7 +246,7 @@ export function FlyoverGraph({
     ctx.stroke();
     ctx.fillStyle = DIAGRAMM_FARBEN_HEX.textHell;
     ctx.fillText(label, lx, 14);
-  }, [heightPx, track, daten, videoDauerS, tVideoRef, xVonZeit, yEle, ySpeed, yHr, zeichneKurven]);
+  }, [heightPx, track, daten, videoDauerS, tVideoRef, xVonZeit, yEle, ySpeed, yHr, zeichneKurven, tempoKmh]);
 
   useEffect(() => {
     zeichneStatisch();
@@ -292,7 +295,7 @@ export function FlyoverGraph({
     <Legende
       eintraege={[
         { art: "flaeche", farbe: DIAGRAMM_FARBEN.hoehe, label: `Höhe ${Math.round(daten.eleMin)}–${Math.round(daten.eleMax)} m` },
-        { art: "linie", farbe: DIAGRAMM_FARBEN.pace, label: "Pace" },
+        { art: "linie", farbe: DIAGRAMM_FARBEN.pace, label: tempoKmh ? "km/h" : "Pace" },
         ...(daten.hatHr ? [{ art: "linie" as const, farbe: DIAGRAMM_FARBEN.puls, label: "Puls" }] : []),
       ]}
     />

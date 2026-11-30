@@ -4,7 +4,10 @@
  */
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
-const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment"];
+import { BODYWEIGHT } from "./variante";
+
+// Bodyweight (Jere): HIIT-Aufzeichnungen sind meist Körpergewichts-Einheiten aus dem Plan
+const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", ...(BODYWEIGHT ? ["hiit"] : [])];
 
 export function istLauf(typ: string): boolean {
   return LAUF_TYPEN.includes(typ) || typ.includes("running");

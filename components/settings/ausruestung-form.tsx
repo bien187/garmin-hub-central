@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KachelKopf } from "@/components/ui/kachel";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { Ausgangswerte, Ausruestung } from "@/lib/profil-typen";
@@ -63,11 +64,7 @@ export function AusruestungForm() {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Ausrüstung & Ausgangslage
-        </CardTitle>
-      </CardHeader>
+      <KachelKopf titel={<>Ausrüstung & Ausgangslage</>} />
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
           Der Plan nutzt nur Boden und Körpergewicht. Geräte kommen erst dazu, wenn du sie hier bestätigst.

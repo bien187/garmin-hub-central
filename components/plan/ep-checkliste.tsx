@@ -229,10 +229,10 @@ export function EpCheckliste({ datum }: { datum: string }) {
     <div className="space-y-4">
       {demo && <DemoDeaktiviert />}
       {/* Startzeit + Frühstück-Zeitfenster */}
-      <div className="rounded-lg border border-ep/30 bg-ep/5 p-3">
+      <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
           <span className="flex items-center gap-2 font-medium">
-            <Clock className="size-4 text-ep" /> Startzeit
+            <Clock className="size-4 text-primary" /> Startzeit
           </span>
           <input
             type="time"
@@ -293,7 +293,7 @@ export function EpCheckliste({ datum }: { datum: string }) {
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <h3
                 id={`${g.id}-titel`}
-                className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+                className="kachel-titel"
               >
                 {g.titel}
               </h3>

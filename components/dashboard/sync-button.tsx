@@ -1,4 +1,5 @@
 "use client";
+import { feature } from "@/config/athlet";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,11 @@ type SyncPhase =
  * `stand`: fertiger Text zum letzten Sync (z.B. „Stand 06:35"), auch vom
  * nächtlichen Cron — im Ruhezustand neben dem Symbol.
  */
+/** Sync-Phasen; die Wägungen der Waage nur mit features.gewicht (Ben) */
+const SYNC_TYPEN = (["zonen", "activities", "health", "gewicht", "schlaf"] as const).filter(
+  (t) => t !== "gewicht" || feature("gewicht")
+);
+
 export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolean; stand?: string | null }) {
   const router = useRouter();
   const [phase, setPhase] = useState<SyncPhase>("idle");
@@ -56,7 +62,7 @@ export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolea
     setSchlaf(null);
     let schlafFehler: string | null = null;
     try {
-      for (const typ of ["zonen", "activities", "health", "gewicht", "schlaf"] as const) {
+      for (const typ of SYNC_TYPEN) {
         setPhase(typ);
         let hasMore = true;
         let schutz = 0;

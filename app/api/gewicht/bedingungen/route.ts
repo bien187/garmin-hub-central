@@ -1,3 +1,4 @@
+import { nurMitFeature } from "@/lib/feature-route";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -23,6 +24,8 @@ const Schema = z.object({
  * selbst werden hier nie verändert.
  */
 export async function PUT(req: Request) {
+  const aus = nurMitFeature("gewicht");
+  if (aus) return aus;
   const nichtAuth = await requireSession();
   if (nichtAuth) return nichtAuth;
   const { data, error } = await parseBody(req, Schema);

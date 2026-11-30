@@ -1,4 +1,9 @@
 "use client";
+import { feature } from "@/config/athlet";
+import { istRadTyp } from "@/lib/engine/rad-analyse";
+
+/** Radfahrten in km/h statt Pace (features.radAnalyse, Jere) */
+const RAD_ANALYSE = feature("radAnalyse");
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink as Link, useIstDemo } from "@/components/basis-pfad";
@@ -339,7 +344,11 @@ export function ActivityList() {
                   kurzDatum(d),
                   sportName(a.typ),
                   !kraft && a.distanzM ? formatDauer(a.dauerS) : null,
-                  !kraft && a.avgPace != null ? formatPace(a.avgPace) : null,
+                  !kraft && a.avgPace != null
+                    ? RAD_ANALYSE && istRadTyp(a.typ)
+                      ? `${(3600 / a.avgPace).toFixed(1)} km/h`
+                      : formatPace(a.avgPace)
+                    : null,
                   a.avgHr != null ? `${Math.round(a.avgHr)} bpm` : null,
                   !kraft && a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
                 ].filter(Boolean);

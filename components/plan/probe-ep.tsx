@@ -72,7 +72,7 @@ export function ProbeEp() {
       <Card>
         <CardContent className="space-y-4 pt-2">
           <div className="text-center">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">
+            <div className="kachel-titel">
               Probe-EP Resultat
             </div>
             <div
@@ -151,7 +151,7 @@ export function ProbeEp() {
           ))}
         </div>
         <div>
-          <div className="text-xs uppercase tracking-widest text-muted-foreground">
+          <div className="kachel-titel">
             Disziplin {schritt + 1}/5
           </div>
           <h3 className="stat-display text-2xl">{d!.name}</h3>

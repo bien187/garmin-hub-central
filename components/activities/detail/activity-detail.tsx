@@ -11,6 +11,8 @@ import { useActivityDelete } from "../use-activity-delete";
 import { FlyoverApi, FlyoverMap, FlyoverStreams } from "./flyover-map";
 import { hatKoordinaten } from "@/lib/engine/flyover";
 import { FlyoverGraph } from "./flyover-graph";
+import { RadAbschnitt } from "./rad-abschnitt";
+import type { RadAnalyse } from "@/lib/engine/rad-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
 import {
@@ -68,6 +70,8 @@ interface DetailDaten {
     zonenZeit: { zone: string; sekunden: number }[] | null;
     zonen: ZonenSatz | null;
     splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[];
+    /** nur bei Radfahrten mit features.radAnalyse (Jere) */
+    rad?: RadAnalyse | null;
   };
 }
 
@@ -297,6 +301,7 @@ export function ActivityDetail({ id }: { id: string }) {
                 videoDauerS={flyover.videoDauerS}
                 onScrub={flyover.seek}
                 heightPx={132}
+                tempoKmh={m.rad != null}
               />
             ) : (
               <ElevationChart streams={daten.streams!} />
@@ -347,6 +352,9 @@ export function ActivityDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Radfahrten: radspezifische Auswertung (nur mit features.radAnalyse) */}
+      {m.rad && <RadAbschnitt rad={m.rad} />}
 
       {/* Splits */}
       {m.splits.length > 0 && (

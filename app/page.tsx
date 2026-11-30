@@ -1,3 +1,4 @@
+import { athlet } from "@/config/athlet";
 import { Suspense } from "react";
 import { SyncButton } from "@/components/dashboard/sync-button";
 import { SchlafKachel, SchlafKachelSkeleton } from "@/components/dashboard/schlaf-kachel";
@@ -20,6 +21,7 @@ export default async function DashboardPage() {
       heute={heute}
       aktualisierer={<DashboardAktuell />}
       kopfAktion={<SyncButton kompakt stand={stand} />}
+      titelZusatz={athlet.design.easterEgg ?? undefined}
       schlafKachel={
         <Suspense fallback={<SchlafKachelSkeleton />}>
           <SchlafKachel heute={heute} />

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KachelKopf } from "@/components/ui/kachel";
+import { Card, CardContent } from "@/components/ui/card";
 import { useIstDemo } from "@/components/basis-pfad";
 import type { Bewertung, Leistungsanalyse as Analyse } from "@/lib/engine/leistungsanalyse";
 import { benchmarkWertAlsText } from "@/lib/ep/disziplinen";
@@ -61,11 +62,7 @@ export function Leistungsanalyse() {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Leistungsanalyse · EP-Vorbereitung
-        </CardTitle>
-      </CardHeader>
+      <KachelKopf titel={<>Leistungsanalyse · EP-Vorbereitung</>} />
       <CardContent className="space-y-3.5">
         <Abschnitt titel="Ausdauer" bewertung={a.ausdauer.bewertung}>
           {a.ausdauer.text}
@@ -110,7 +107,7 @@ export function Leistungsanalyse() {
               <div key={d.id} className="rounded-lg bg-muted px-3 py-2 text-xs">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-medium">{d.name}</span>
-                  <span className={cn("text-[10px] font-medium uppercase tracking-[0.06em]", BEDARF_FARBE[d.bedarf])}>
+                  <span className={cn("text-[11px] font-medium", BEDARF_FARBE[d.bedarf])}>
                     Bedarf {d.bedarf}
                   </span>
                 </div>

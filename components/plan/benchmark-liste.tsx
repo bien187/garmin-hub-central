@@ -99,7 +99,7 @@ export function BenchmarkListe() {
 
   return (
     <div className="space-y-1.5">
-      <div className="text-xs uppercase tracking-wider text-muted-foreground">
+      <div className="kachel-titel">
         Verlauf
       </div>
       {eintraege.map((b) => {

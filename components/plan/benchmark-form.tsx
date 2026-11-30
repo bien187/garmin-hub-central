@@ -55,8 +55,8 @@ export function BenchmarkForm({ onGespeichert }: { onGespeichert?: () => void })
             onClick={() => setDisziplin(disp.id)}
             className={`min-h-[38px] rounded-lg px-3 text-xs transition-colors ${
               disziplin === disp.id
-                ? "bg-primary text-primary-foreground font-medium"
-                : "bg-muted text-muted-foreground hover:text-foreground"
+                ? "bg-surface text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {disp.kurzname}

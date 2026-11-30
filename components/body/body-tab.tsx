@@ -1,4 +1,5 @@
 "use client";
+import { feature } from "@/config/athlet";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -42,6 +43,9 @@ interface BodyDaten {
   };
 }
 
+/** Smart Weight Tracking (Waage) nur mit features.gewicht (Ben) */
+const GEWICHT = feature("gewicht");
+
 export function BodyTab() {
   const [daten, setDaten] = useState<BodyDaten | null>(null);
   const [ausgewaehlt, setAusgewaehlt] = useState<MuskelId | null>(null);
@@ -64,9 +68,11 @@ export function BodyTab() {
     <header className="space-y-1">
       <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Körper</h1>
       <nav aria-label="Bereiche" className="flex gap-4 text-[13px] text-muted-foreground">
-        <a href="#gewicht" className="flex min-h-9 items-center hover:text-foreground">
-          Gewicht
-        </a>
+        {GEWICHT && (
+          <a href="#gewicht" className="flex min-h-9 items-center hover:text-foreground">
+            Gewicht
+          </a>
+        )}
         <a href="#muskeln" className="flex min-h-9 items-center hover:text-foreground">
           Muskeln &amp; Erholung
         </a>
@@ -78,7 +84,7 @@ export function BodyTab() {
     return (
       <div className="space-y-4">
         {kopf}
-        <GewichtBereich />
+        {GEWICHT && <GewichtBereich />}
         <div className="h-105 animate-pulse rounded-xl bg-card" />
       </div>
     );
@@ -92,7 +98,7 @@ export function BodyTab() {
   return (
     <div className="space-y-4">
       {kopf}
-      <GewichtBereich />
+      {GEWICHT && <GewichtBereich />}
 
       {/* Muskelstatus: Body-Map als Hero der Karte */}
       <Card id="muskeln" className="scroll-mt-4">

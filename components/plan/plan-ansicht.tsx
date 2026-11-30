@@ -1,6 +1,9 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WeekView } from "@/components/plan/week-view";
 import { WorkoutGenerator } from "@/components/plan/workout-generator";
+import { ZielplanAnsicht } from "@/components/plan/zielplan-ansicht";
+import { ZIELPLAN_TABS } from "@/components/plan/zielplan-tabs";
+import { ZIELPLAN } from "@/lib/engine/variante";
 
 export const PLAN_TABS = ["woche", "generator"] as const;
 
@@ -10,11 +13,15 @@ const TAB =
 
 /** Tab-Wert aus `?tab=` prüfen (unbekannt → Woche) */
 export function planStartTab(tab: string | undefined): string {
+  // Zielplan (Jere, Joël): eigene Tabs
+  if (ZIELPLAN) return tab && ZIELPLAN_TABS.includes(tab) ? tab : "woche";
   return PLAN_TABS.includes(tab as (typeof PLAN_TABS)[number]) ? (tab as string) : "woche";
 }
 
 /** Plan-Seite (Wochenplan und Workout-Generator) — regulär und in der Demo */
 export function PlanAnsicht({ start }: { start: string }) {
+  // Zielplan (Jere, Joël): eigene Plan-Seite im selben Design
+  if (ZIELPLAN) return <ZielplanAnsicht start={start} />;
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 pt-5 pb-8 md:px-8 md:pt-8">
       <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Plan</h1>

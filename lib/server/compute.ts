@@ -20,6 +20,11 @@ import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
 import { istLaufTyp } from "@/lib/engine/plan-typen";
 import { geplanteDauerS, type StrukturLose } from "@/lib/engine/einheit";
 import { bereiteSchlafAuf } from "./sleep-service";
+import { ZIELPLAN } from "@/lib/engine/variante";
+import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
+import { istRennrad } from "@/lib/engine/rennrad";
+import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
+import { zielplanMatchRegel, type MatchRegel } from "./zielplan-matching";
 
 import { istKraft, istLauf } from "@/lib/engine/sport";
 
@@ -213,6 +218,23 @@ export async function recomputeAll(): Promise<void> {
       });
   }
 
+  /* ---- Zielplan: geplante Einheiten zuerst zuordnen — zugeordnete
+         Bodyweight-Einheiten liefern die Übungen für die Body-Map ---- */
+  const bodyweightProAktivitaet = new Map<number, WorkoutStruktur>();
+  if (ZIELPLAN) {
+    await matcheGeplanteEinheiten();
+    const zugeordnet = await db
+      .select({ aktivitaet: tables.plannedWorkouts.matchedActivityId, struktur: tables.plannedWorkouts.struktur })
+      .from(tables.plannedWorkouts)
+      .where(gte(tables.plannedWorkouts.datum, addTage(heute, -60)));
+    for (const z of zugeordnet) {
+      const st = z.struktur as WorkoutStruktur | null;
+      if (z.aktivitaet != null && st?.sport === "kraft" && st.uebungen?.some((u) => u.uebungId)) {
+        bodyweightProAktivitaet.set(z.aktivitaet, st);
+      }
+    }
+  }
+
   /* ---- Muskel-Erschöpfung: Ereignisse + Materialisierung 60 Tage ---- */
   const ereignisse: LastEreignis[] = [];
   for (const a of alleAktivitaeten) {
@@ -239,6 +261,9 @@ export async function recomputeAll(): Promise<void> {
             profil.gewichtKg
           ),
         });
+      } else if (bodyweightProAktivitaet.has(a.id)) {
+        // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen
+        ereignisse.push({ zeitpunktMs, lasten: lastenAusBodyweight(bodyweightProAktivitaet.get(a.id)) });
       } else {
         // Kraft ohne Satzdaten und ohne Template: Ganzkörper-Fallback aus TRIMP
         ereignisse.push({
@@ -291,8 +316,8 @@ export async function recomputeAll(): Promise<void> {
   /* ---- Lauf-Modell: Best Efforts der letzten 6 Wochen ---- */
   await berechneLaufModell(alleAktivitaeten);
 
-  /* ---- Geplante Einheiten mit Aktivitäten matchen ---- */
-  await matcheGeplanteEinheiten();
+  /* ---- Geplante Einheiten mit Aktivitäten matchen (Zielplan: bereits oben) ---- */
+  if (!ZIELPLAN) await matcheGeplanteEinheiten();
 }
 
 async function berechneLaufModell(
@@ -367,6 +392,13 @@ async function berechneLaufModell(
 /** Plan-Typen, die eine Kraft-Aktivität erwarten (inkl. älterer Einträge) */
 const KRAFT_PLAN_TYPEN = ["kraft", "klimmzuege", "liegestuetze", "rumpf"];
 
+/** fitness-block (Ben): Läufe und Kraft-Typen, erwartete Dauer aus der Struktur */
+function fitnessMatchRegel(p: { typ: string; struktur: unknown }): MatchRegel {
+  const brauchtLauf = istLaufTyp(p.typ);
+  if (!brauchtLauf && !KRAFT_PLAN_TYPEN.includes(p.typ)) return { braucht: null, erwartetS: null };
+  return { braucht: brauchtLauf ? "lauf" : "kraft", erwartetS: geplanteDauerS(p.struktur as StrukturLose | null) };
+}
+
 /** Geplante Einheiten automatisch abhaken: Typ + Datum + Dauer-Toleranz ±35 % */
 export async function matcheGeplanteEinheiten(): Promise<void> {
   const db = getDb();
@@ -399,11 +431,11 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
 
   for (const p of offene) {
     // Nur echte Trainingseinheiten abhaken — Ruhetage und Hinweise nie
-    const brauchtLauf = istLaufTyp(p.typ);
-    if (!brauchtLauf && !KRAFT_PLAN_TYPEN.includes(p.typ)) continue;
+    const regel: MatchRegel = ZIELPLAN ? zielplanMatchRegel(p) : fitnessMatchRegel(p);
+    if (regel.braucht == null) continue;
     const kandidaten = aktivitaeten.filter((a) => {
       if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
-      return brauchtLauf ? istLauf(a.typ) : istKraft(a.typ);
+      return regel.braucht === "rad" ? istRennrad(a.typ) : regel.braucht === "lauf" ? istLauf(a.typ) : istKraft(a.typ);
     });
     if (kandidaten.length === 0) {
       // Verpasst, wenn Datum > 1 Tag vorbei
@@ -416,7 +448,7 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       continue;
     }
     // Dauer-Toleranz, wenn erwartete Dauer bekannt
-    const erwartetS = geplanteDauerS(p.struktur as StrukturLose | null);
+    const erwartetS = regel.erwartetS;
     let bester = kandidaten[0];
     if (erwartetS != null) {
       bester = kandidaten.reduce((b, k) =>

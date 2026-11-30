@@ -1,3 +1,4 @@
+import { feature } from "@/config/athlet";
 import { NextRequest, NextResponse } from "next/server";
 import { bridgeFetch } from "@/lib/garmin/bridge";
 import { recomputeAll } from "@/lib/server/compute";
@@ -40,7 +41,8 @@ export async function GET(req: NextRequest) {
     berechnet: false,
   };
 
-  for (const typ of ["activities", "health", "gewicht", "zonen"] as const) {
+  // Wägungen nur mit features.gewicht (Ben)
+  for (const typ of (["activities", "health", "gewicht", "zonen"] as const).filter((t) => t !== "gewicht" || feature("gewicht"))) {
     let hasMore = true;
     while (hasMore) {
       if (rest() < MIN_REST_MS) {

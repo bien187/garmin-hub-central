@@ -1,3 +1,6 @@
+import { feature } from "@/config/athlet";
+import { ladeEpPrognose } from "./ep-service";
+import type { EpPrognose } from "@/lib/ep/prognose";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
 import { ladeProfil, PROFIL_DEFAULTS, Profil } from "@/lib/profile";
@@ -60,8 +63,10 @@ export interface DashboardDaten {
   aerobeLeistung: AerobeLeistung | null;
   /** Trainingsstunden der letzten 12 Wochen + Serie (fehlt in älteren Demo-Daten) */
   konsistenz?: Konsistenz;
-  /** Gewichtskarte (Smart Weight Tracking); null ohne Messungen */
+  /** Gewichtskarte (Smart Weight Tracking); null ohne Messungen oder ohne features.gewicht */
   gewicht: GewichtKurz | null;
+  /** EP-Noten nach aktuellem Stand (nur mit features.epModul) */
+  epPrognose?: EpPrognose | null;
   /** Gesundheitswerte der letzten 15 Tage inkl. heute (Trends gegen 7 Tage) */
   gesundheitVerlauf: TagesGesundheit[];
   /** Zeitpunkt (ISO) des letzten erfolgreichen Aktivitäten-/Gesundheits-Syncs, manuell oder per Cron; fehlt in der Demo */
@@ -151,6 +156,7 @@ const LEER: DashboardDaten = {
   allTime: ALL_TIME_LEER,
   aerobeLeistung: null,
   gewicht: null,
+  epPrognose: null,
   gesundheitVerlauf: [],
 };
 
@@ -280,7 +286,8 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
           .where(inArray(tables.syncState.key, ["activities", "health"])),
       ]);
 
-    const gewicht = gewichtKurzAus(await ladeGewicht(), heute);
+    // Smart Weight Tracking nur mit features.gewicht (Ben)
+    const gewicht = feature("gewicht") ? gewichtKurzAus(await ladeGewicht(), heute) : null;
     // Zusatzauswertung: ein Fehler darf das übrige Dashboard nicht leeren
     const aerobeLeistung = await ladeAerobeLeistung(heute).catch(() => null);
 
@@ -351,6 +358,7 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
       konsistenz: berechneKonsistenz(statAkts, heute, profil.wochenBudgetH ?? null),
       aerobeLeistung,
       gewicht,
+      epPrognose: feature("epModul") ? await ladeEpPrognose().then((p) => p.prognose).catch(() => null) : null,
       gesundheitVerlauf: healthRows.map((r) => ({
         datum: r.datum,
         readiness: r.trainingReadiness,

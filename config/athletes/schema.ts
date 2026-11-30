@@ -25,18 +25,19 @@ const fingerprint = z
   .string()
   .regex(/^[0-9a-f]{16}$/, "Fingerprint: 16 Hex-Zeichen (sha256-Präfix, siehe config/athletes/fingerprint.ts)");
 
-/** Dashboard-Kacheln (components/dashboard/dashboard-ansicht.tsx) */
+/** Dashboard-Abschnitte (components/dashboard/dashboard-ansicht.tsx) */
 export const DASHBOARD_KACHELN = [
-  "readiness",
-  "ep-noten",
+  "ziel",
+  "bereitschaft",
+  "gesundheit",
   "schlaf",
-  "fitness",
-  "pace-bei-puls",
-  "konsistenz",
-  "body-map",
+  "aktivitaeten",
   "woche",
-  "all-time",
-  "insights",
+  "gewicht",
+  "ep-noten",
+  "entwicklung",
+  "zusammenhaenge",
+  "gesamtbilanz",
 ] as const;
 export type DashboardKachel = (typeof DASHBOARD_KACHELN)[number];
 

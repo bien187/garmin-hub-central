@@ -1,3 +1,4 @@
+import { feature } from "@/config/athlet";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { bridgeFetch, BridgeError } from "@/lib/garmin/bridge";
@@ -33,6 +34,10 @@ export async function POST(req: Request) {
   const { data, error } = await parseBody(req, SyncSchema);
   if (error) return error;
   const { typ } = data;
+  // Smart Weight Tracking nur für Athleten mit features.gewicht
+  if (typ === "gewicht" && !feature("gewicht")) {
+    return NextResponse.json({ error: "Gewichts-Sync ist für diese Instanz nicht aktiv." }, { status: 404 });
+  }
 
   if (typ === "finalize") {
     await recomputeAll();
