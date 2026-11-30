@@ -37,16 +37,18 @@ describe("Athletenkonfigurationen", () => {
   });
 
   it("Trainingsprofile bleiben getrennt: Generator, Ziel und Ausrüstung je Athlet", () => {
-    expect(ATHLETEN.me.training.generator).toBe("ep-gym");
+    expect(ATHLETEN.me.training.generator).toBe("fitness-block");
     expect(ATHLETEN.jere.training.generator).toBe("ep-bodyweight");
     expect(ATHLETEN.joel.training.generator).toBe("rs-gym");
     // Jere: Bodyweight ohne Geräte, ≤ 45 Min, flexible Tage
     expect(ATHLETEN.jere.training.ausruestung.gym).toBe(false);
     expect(ATHLETEN.jere.training.maxEinheitMin).toBe(45);
     expect(ATHLETEN.jere.training.trainingstage).toEqual({ feste: [], rumpfTag: null, flexibel: true });
-    expect(ATHLETEN.me.training.trainingstage.feste).toEqual([0, 3, 6]);
+    expect(ATHLETEN.me.training.trainingstage.feste).toEqual([0, 3]);
     expect(ATHLETEN.joel.training.trainingstage).toEqual({ feste: [0, 3], rumpfTag: 2, flexibel: false });
-    expect(ATHLETEN.me.ziel.datum).toBe("2026-11-18");
+    expect(ATHLETEN.me.ziel).toMatchObject({ art: "fitness", datum: null, vorbereitungAb: "2026-11-23" });
+    // Waage nur bei Ben
+    expect([ATHLETEN.me, ATHLETEN.joel, ATHLETEN.jere].map((a) => a.features.gewicht)).toEqual([true, false, false]);
     expect(ATHLETEN.jere.ziel.datum).toBe("2027-01-14");
     expect(ATHLETEN.joel.ziel.datum).toBe("2027-02-15");
   });
@@ -65,7 +67,21 @@ describe("Validierung lehnt Ungültiges ab", () => {
     ["Branch passt nicht zur ID", (a) => (a.deployment.branch = "athlete/jere"), /deployment\.branch/],
     ["Rennrad ohne Bodyweight-Generator", (a) => (a.features.rennrad = true), /features\.rennrad/],
     ["RS-Ziel mit EP-Modul", (a) => (a.ziel = { ...a.ziel, art: "rs", datumTag2: null }), /epModul|generator/],
-    ["Phasen mit Lücke", (a) => (a.training.phasen![1].von = "2026-08-10"), /lückenlos/],
+    [
+      "Phasen mit Lücke",
+      (a) => {
+        Object.assign(a, structuredClone(ATHLETEN.jere));
+        const ph = (nr: 1 | 2 | 3 | 4, von: string, bis: string) => ({ nr, name: `P${nr}`, von, bis, fokus: ["x"] });
+        a.training.phasenModell = "fest";
+        a.training.phasen = [
+          ph(1, "2026-11-09", "2026-11-30"),
+          ph(2, "2026-12-02", "2026-12-20"), // Lücke am 01.12.
+          ph(3, "2026-12-21", "2026-12-31"),
+          ph(4, "2027-01-01", "2027-01-15"),
+        ];
+      },
+      /lückenlos/,
+    ],
     ["Ruhepuls über HFmax", (a) => (a.profil.ruhepuls = 200), /ruhepuls/],
     ["unbekanntes Feld", (a) => Object.assign(a, { geheim: 1 }), /geheim|Unrecognized/i],
     ["Fingerprint ungültig", (a) => (a.garmin.kontoFingerprint = "abc"), /kontoFingerprint/],

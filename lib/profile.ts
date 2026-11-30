@@ -17,7 +17,13 @@ export async function ladeProfil(): Promise<Profil> {
   const bekannt = Object.fromEntries(
     Object.entries(gespeichert).filter(([k]) => k in PROFIL_DEFAULTS)
   ) as Partial<Profil>;
-  return { ...PROFIL_DEFAULTS, ...bekannt };
+  // Verschachtelte Felder einzeln mergen, damit neue Felder Standardwerte bekommen
+  return {
+    ...PROFIL_DEFAULTS,
+    ...bekannt,
+    ausruestung: { ...PROFIL_DEFAULTS.ausruestung, ...(bekannt.ausruestung ?? {}) },
+    ausgangswerte: { ...PROFIL_DEFAULTS.ausgangswerte, ...(bekannt.ausgangswerte ?? {}) },
+  };
 }
 
 export async function speichereProfil(patch: Partial<Profil>): Promise<Profil> {

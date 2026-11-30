@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EP_DISZIPLINEN, DisziplinId, berechneNote, notenFarbe } from "@/lib/ep/disziplinen";
-import { formatNote } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { DemoDeaktiviert, useIstDemo } from "@/components/basis-pfad";
 
 /** Schnelleingabe für EP-Testresultate — speist Prognose & Plan */

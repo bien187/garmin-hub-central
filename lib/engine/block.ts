@@ -8,9 +8,10 @@
  */
 
 import { montagVon, tageDiff } from "@/lib/format";
+import { athlet } from "@/config/athlet";
 
-/** Montag der ersten Woche des Programms „Personal Fitness & Running Performance" */
-export const PROGRAMM_START = "2026-11-23";
+/** Montag der ersten Woche des Programms (config: ziel.vorbereitungAb) */
+export const PROGRAMM_START = athlet.ziel.vorbereitungAb;
 
 export type BlockWoche = 1 | 2 | 3 | 4;
 

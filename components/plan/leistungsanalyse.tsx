@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIstDemo } from "@/components/basis-pfad";
 import type { Bewertung, Leistungsanalyse as Analyse } from "@/lib/engine/leistungsanalyse";
 import { benchmarkWertAlsText } from "@/lib/ep/disziplinen";
-import { formatNote, formatPace } from "@/lib/format";
+import { formatPace } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { cn } from "@/lib/utils";
 
 const PUNKT: Record<Bewertung, string> = {

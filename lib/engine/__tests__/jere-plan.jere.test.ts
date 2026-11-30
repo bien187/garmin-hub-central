@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generiereWochenplan, schluesselVon, type PlanEinheit, type PlanInput } from "../plan";
+import { generiereWochenplan, schluesselVon, type PlanEinheit, type PlanInput } from "../generatoren/zielplan";
 import { einheitDauerMin, kraftDauerS, kuerzeKraft, laufDauerS, MAX_EINHEIT_MIN, uebungDauerS } from "../dauer";
 import {
   benchmarkTestEinheit,

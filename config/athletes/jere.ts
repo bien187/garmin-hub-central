@@ -86,6 +86,7 @@ export default definiereAthlet({
     },
   },
   features: {
+    gewicht: false, // keine Waage (Smart Weight Tracking nur bei Ben)
     demo: false,
     epModul: true,
     rsMesswerte: false,

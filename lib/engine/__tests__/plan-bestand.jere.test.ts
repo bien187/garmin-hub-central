@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BestandsEintrag, belegteTage, entscheideEintrag, planeBestand } from "../plan-bestand";
-import { generiereWochenplan, PlanInput } from "../plan";
-import { planeVerfuegbarkeit } from "../verfuegbarkeit";
+import { BestandsEintrag, belegteTage, entscheideEintrag, planeBestand } from "../generatoren/zielplan-bestand";
+import { generiereWochenplan, PlanInput } from "../generatoren/zielplan";
+import { planeVerfuegbarkeit } from "../generatoren/zielplan-verfuegbarkeit";
 import { passtZurRegel } from "../taper";
 
 const zonen = { z2: { von: 137, bis: 152 }, z4: { von: 168, bis: 183 }, z5: { von: 183, bis: 197 } };

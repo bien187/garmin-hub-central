@@ -16,7 +16,7 @@ import {
   notenFarbe,
   notenStufe,
 } from "@/lib/ep/disziplinen";
-import { formatNote } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { DemoDeaktiviert, useIstDemo } from "@/components/basis-pfad";
 
 /**

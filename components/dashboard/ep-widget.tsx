@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/basis-pfad";
 import { BESTEHEN_SCHNITT, EP_DISZIPLINEN, DisziplinId, berechneNote, notenFarbe } from "@/lib/ep/disziplinen";
 import { EpPrognose } from "@/lib/ep/prognose";
-import { formatDatum, formatNote, formatDauer } from "@/lib/format";
+import { formatDatum, formatDauer } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { cn } from "@/lib/utils";
 
 function wertLabel(id: DisziplinId, wert: number | null): string {

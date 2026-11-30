@@ -1,7 +1,7 @@
 // Rennrad im Wochenplan: braucht den Bodyweight-Generator und Jeres EP-Termin
 import { describe, expect, it } from "vitest";
 import { erkenneRennradMuster, type RennradFahrt } from "../rennrad";
-import { generiereWochenplan, type PlanEinheit, type PlanInput } from "../plan";
+import { generiereWochenplan, type PlanEinheit, type PlanInput } from "../generatoren/zielplan";
 import { baueGarminWorkoutJson } from "@/lib/garmin/workout-json";
 import { aktuellePhase, restwochen } from "@/lib/ep/phasen";
 import { addTage } from "@/lib/format";

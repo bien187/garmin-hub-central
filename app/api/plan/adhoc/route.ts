@@ -20,9 +20,9 @@ import {
   rumpfEinheit,
   type Phasenstufe,
 } from "@/lib/engine/bodyweight";
-import { rumpfZielzeit } from "@/lib/engine/plan";
+import { rumpfZielzeit } from "@/lib/engine/generatoren/zielplan";
 import { EP_DISZIPLINEN } from "@/lib/ep/disziplinen";
-import { restwochen } from "@/lib/ep/phasen";
+import { aktuellePhase, restwochen } from "@/lib/ep/phasen";
 import { MUSKEL_NAME } from "@/lib/engine/muscle";
 import { BODYWEIGHT, MAX_EINHEIT } from "@/lib/engine/variante";
 

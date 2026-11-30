@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { athlet } from "@/config/athlet";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
@@ -19,8 +20,7 @@ export const metadata: Metadata = {
     default: "Garmin Hub",
     template: "%s · Garmin Hub",
   },
-  description:
-    "Personal Fitness & Running Performance — dein persönliches Fitness-Cockpit mit Garmin-Daten, Trainingsplan und Fortschritt.",
+  description: athlet.design.beschreibung,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

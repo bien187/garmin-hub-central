@@ -8,18 +8,18 @@
 import { and, desc, eq, gt, gte, isNull, like, lt, lte, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb, tables } from "@/lib/db";
-import { planeVerfuegbarkeit } from '@/lib/engine/verfuegbarkeit';
+import { planeVerfuegbarkeit } from "@/lib/engine/generatoren/zielplan-verfuegbarkeit";
 import { ladeZonen } from "./zonen-service";
 import { aktuellePhase, restwochen } from "@/lib/ep/phasen";
-import { erzwingeTaperGrenzen, generiereWochenplan, Wochenplan } from "@/lib/engine/plan";
-import { belegteTage, planeBestand } from "@/lib/engine/plan-bestand";
+import { erzwingeTaperGrenzen, generiereWochenplan, Wochenplan } from "@/lib/engine/generatoren/zielplan";
+import { belegteTage, planeBestand } from "@/lib/engine/generatoren/zielplan-bestand";
 import { EP_TAG_2, istEpTag, PLAN_START, REGENERATION_BIS, TAPER_START } from "@/lib/ep/konstanten";
 import { trainingsPaces } from "@/lib/engine/paces";
 import { MuskelId } from "@/lib/engine/muscle";
 import { addTage, heuteIso, montagVon, tageDiff } from "@/lib/format";
-import { ladeLaufModell } from "./ep-service";
+import { ladeLaufModell } from "./lauf-modell-service";
 import { istLauf } from "./compute";
-import { standardSyncToGarmin } from "./plan-sync";
+import { standardSyncToGarmin } from "./zielplan-sync";
 
 /** Trainingsstart für den Wochenindex (Entlastungsrhythmus): Anker aus der Konfiguration */
 const TRAININGS_START_MONTAG = PLAN_START;
@@ -27,7 +27,7 @@ const TRAININGS_START_MONTAG = PLAN_START;
 /** gleicher Schlüssel wie in ./plan-service.ts (Anpassungsprotokoll der Woche) */
 const anpassungsKey = (montag: string) => `plan_anpassungen_${montag}`;
 
-export async function generiereWocheGym(
+export async function generiereWocheRs(
   wochenstart?: string,
   nichtVerfuegbar?: string[]
 ): Promise<Wochenplan> {
