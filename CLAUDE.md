@@ -1,33 +1,7 @@
-# CLAUDE.md — garmin-hub-central
+# CLAUDE.md — garmin-hub („Garmin Hub · Personal Fitness & Running Performance")
 
-Zentrales Repository für drei Garmin-Hub-Instanzen (Ben `me`, Joël `joel`,
-Jere `jere`). Eine Codebasis, Verhalten je Athlet über `config/athletes/<id>.ts`.
-Überblick: `README.md`, `docs/ABSCHLUSS.md`; Workflow: `docs/ENTWICKLUNG.md`.
-
-## Athleten-Regeln (verbindlich)
-
-- Code nur auf `main` bzw. `feature/*` ändern. `athlete/<id>` unterscheidet sich
-  nur durch `config/athlete.lock` — nie Code dort ändern, nie nach `main` mergen.
-- App-Code liest den Athleten NUR über `@/config/athlet` (`athlet`, `feature()`),
-  nie `config/athletes/index.ts` oder eine Athletendatei (sonst fremde Daten im Bundle).
-- Kein `if (athlet.id === …)`: Unterschiede als Feature-Schalter, Konfigurationswert
-  oder Generator (`lib/engine/generatoren/`, Helfer in `lib/engine/variante.ts`).
-- Keine persönlichen Daten (Termine, Namen, Messwerte, Domains) im gemeinsamen Code.
-- Neue Feature-Schalter in `schema.ts` UND allen drei Konfigurationen setzen,
-  Begründung in `docs/athleten/<ID>.md`; Routen mit `nurMitFeature()` absichern.
-- Tests: `*.test.ts` laufen für alle drei Athleten, `*.<id>.test.ts` nur für einen.
-  Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
-- Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
-
-### Generator-Regeln
-
-- `ep-gym` (Ben): Original-Logik, Gymtage fix (`trainingstage.feste`).
-- `ep-bodyweight` (Jere): nur Körpergewicht, Geräte nur nach Bestätigung
-  (`profil.ausruestung`), ≤ `maxEinheitMin`, keine fixen Tage, Zeitfenster
-  (`plan_zeitfenster_<montag>`), Verpasstes nie zusätzlich nachholen,
-  Selbstangaben sind keine Messungen.
-- `rs-gym` (Joël): kein EP-Modul, kein Taper, Phasen aus den Restwochen.
-- Taper-Stichtage nur relativ zu `EP_DATUM` (`lib/ep/konstanten.ts`).
+Single-User-Fitness-Webapp (Laufleistung, Ausdauer, allgemeine Fitness).
+Spezifikation: `instructions.md`, aktueller Stand: `README.md`.
 
 ## Stack
 
@@ -39,13 +13,12 @@ Jere `jere`). Eine Codebasis, Verhalten je Athlet über `config/athletes/<id>.ts
 ## Befehle
 
 ```bash
-ATHLETE_ID=me pnpm dev   # Next.js lokal (ohne Python-Bridge)
+pnpm dev            # Next.js lokal (ohne Python-Bridge)
 vercel dev          # inkl. Python-Functions
-pnpm test           # Vitest, alle drei Athleten (--project <id> für einen)
+pnpm test           # Vitest
 npx tsc --noEmit    # Typecheck
 pnpm lint           # ESLint
-ATHLETE_ID=me pnpm build  # Deploy-Guard + Produktions-Build
-ATHLETE_ID=me pnpm test:isolation  # keine fremden Daten im Build
+pnpm build          # Produktions-Build
 pnpm db:generate    # Drizzle-Migration aus schema.ts erzeugen
 ```
 
@@ -53,7 +26,8 @@ pnpm db:generate    # Drizzle-Migration aus schema.ts erzeugen
 Massen-Lesezugriffe (tsc, eslint, next build) gelegentlich minutenlang in `read()`
 hängen. Dann das Repo ohne `node_modules`/`.next`/`.git` per `rsync` in einen Ordner
 ausserhalb von iCloud spiegeln, dort `pnpm install --offline --frozen-lockfile` und
-die Prüfungen ausführen. Vitest allein läuft auch im Desktop-Ordner.
+die Prüfungen ausführen. Vitest allein läuft auch im Desktop-Ordner. Ausgelagerte Dateien
+(`ls -lO` zeigt `dataless`) lassen sich mit `brctl download <pfad>` gezielt zurückholen.
 
 `pnpm db:push` nicht gegen die Produktions-DB laufen lassen (kann destruktive Diffs
 vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
@@ -64,11 +38,31 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - UI-Sprache Deutsch (Schweiz): „ss" statt „ß". Code-Bezeichner ebenfalls deutsch.
 - Commit-Messages deutsch: `feat: …`, `fix: …`, `docs: …`, `test: …`.
 - Datum als ISO-String `YYYY-MM-DD`, „heute" in Europe/Zurich (`heuteIso()`, `addTage()`, `tageDiff()` in `lib/format.ts`).
-- Engine (`lib/engine/`, `lib/ep/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
+- Engine (`lib/engine/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
+- Trainingsplan: fester Rhythmus Mo Gym · Di Intervalle · Mi Zone 2 · Do Gym · Fr Ruhe · Sa/So frei
+  (`lib/engine/plan.ts`), 4-Wochen-Block ab `PROGRAMM_START` (`lib/engine/block.ts`). Planwochen
+  davor sind Archiv (neutral, schreibgeschützt). Keine Noten-, Prüfungs- oder EP-Logik mehr;
+  `ep_benchmarks` bleibt nur als Altbestand in der DB.
 - Server-Zugriff in `lib/server/*-service.ts`, Route Handler in `app/api/**/route.ts` (Session-Prüfung im Handler zusätzlich zur `middleware.ts`).
-- Design-Tokens in `app/globals.css` (`--primary`, `--status-green/yellow/orange/red`, `--muted-foreground`, `--border`). Kachel-Titel: `text-[11px] uppercase tracking-[0.08em]`, Zahlen mit `stat-display` / `stat-mono`. Dark-first, ein Akzent, Ampelfarben nur für Status. Touch-Ziele ≥ 44 px, kein horizontales Scrollen auf 390 px.
-- Öffentliche Demo unter `/demo` nur mit `features.demo` (Ben) oder `DEMO_AKTIV=1` (sonst antwortet die Middleware 404) (ohne Login, nur fiktive Daten aus `public/demo/daten/`, erzeugt mit `pnpm demo:daten`). Geteilte Komponenten verlinken intern über `AppLink`/`useAppPfad()` (`components/basis-pfad.tsx`), „jetzt" über `jetztMs()`/`heuteIso()` — nie `Date.now()` direkt in Komponenten. Die Demo ist nur lesend: neue GET-Aufrufe der UI in `lib/demo/api.ts` beantworten, schreibende Aktionen mit `useIstDemo()` sperren.
+- Design „Understated Performance" (Tokens in `app/globals.css`): Hintergrund `#151B26`,
+  Fläche `--card`, erhöhte Fläche `--surface`/`--surface-2`, Akzente nur mit Bedeutung —
+  Salbei `--primary` (Fortschritt, aktiv), Blau `--blau` (Erholung, Schlaf), gedecktes Orange
+  `--coral` (Laufen, Intensität); `--status-green/yellow/orange/red` nur für Status. Keine
+  Schatten, kein Glow, keine Verläufe, keine Lime-Flächen, keine verschachtelten Karten, kaum
+  Animation. Gliederung über `Abschnitt` (Titel + feine Trennlinie) bzw. `KachelKopf`
+  (`components/ui/kachel.tsx`), Zahlen mit `stat-display` / `stat-mono`, sparsam `Pill`,
+  `Ring`/`Balken`, Icons über `SportIcon`/`EinheitIcon`. Schrift Geist. Diagramme immer mit dem
+  Baukasten `components/ui/diagramm.tsx` (Vorbild Aerobic Performance): Kennzahlen darüber, Zeitraum
+  rechts, `X_ACHSE`/`Y_ACHSE`/`GITTER`, `TooltipKarte`, `Legende`, `DiagrammHinweis`, feste Farben
+  `DIAGRAMM_FARBEN` (Pace Orange, Puls Rot, Fortschritt Salbei, Erholung Blau, Höhe neutral). Dashboard = Gesundheits-
+  übersicht, „Nächstes Training" nur im Plan. Grids mit `grid-cols-1` (sonst sprengen
+  `truncate`-Texte die Spalte). Touch-Ziele ≥ 44 px, kein horizontales Scrollen auf 390 px.
+- Öffentliche Demo unter `/demo` (ohne Login, nur fiktive Daten aus `public/demo/daten/`, erzeugt mit `pnpm demo:daten`). Geteilte Komponenten verlinken intern über `AppLink`/`useAppPfad()` (`components/basis-pfad.tsx`), „jetzt" über `jetztMs()`/`heuteIso()` — nie `Date.now()` direkt in Komponenten. Die Demo ist nur lesend: neue GET-Aufrufe der UI in `lib/demo/api.ts` beantworten, schreibende Aktionen mit `useIstDemo()` sperren.
 - Fehlende Daten als `null` behandeln und im UI als „nicht verfügbar" zeigen, nie als 0 oder geraten.
+- Aerobic Performance (Entwicklung → Nachfolger von „Pace bei Puls"): Abschnitts-Analyse je Lauf im
+  Cache `app_settings["aerobe_analyse"]` (`lib/server/aerob-service.ts`; Regeländerung →
+  `ABSCHNITT_VERSION` erhöhen), Modell/Normierung/Trend rein in `lib/engine/aerobe-*.ts`. Details:
+  `docs/AEROBE-LEISTUNG.md`.
 
 ## Garmin-Hinweise
 
@@ -79,4 +73,7 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - Echte Antwortformate liegen als Fixtures in `tests/fixtures/garmin/<datum>/` (erzeugt mit `scripts/garmin/dump_sleep.py`, Personendaten entfernt). Feldnamen immer an diesen Fixtures prüfen, nie raten. Beschreibung im README unter „Garmin-Datenformat".
 - Debug-Skripte gehören nach `scripts/`, nicht nach `api/` (Vercel deployt jede `.py` unter `api/` als Function).
 - **Vercel Hobby: max. 12 Serverless Functions.** Next belegt 7 (Gruppen nach `maxDuration`), die Bridge 1. Keine neuen `.py`-Dateien unter `api/` und keine neuen `maxDuration`-Werte ohne Not; neue Bridge-Aktionen in `AKTIONEN` eintragen.
-- Schlafdaten sind sensibel: nie loggen, nie Werte in Fehlermeldungen.
+- Schlaf- und Gewichtsdaten sind sensibel: nie loggen, nie Werte in Fehlermeldungen.
+- Gewicht: Sync-Typ `gewicht` (`sync_gewicht`, `get_weigh_ins`), Tabellen `gewicht_messungen`
+  (nur Sync schreibt, Werte nie verändern) und `gewicht_bedingungen` (Messprotokoll). Score und
+  Trend in `lib/engine/gewicht.ts` — keine Kilogramm-Korrekturen. Details: `docs/GEWICHT.md`.

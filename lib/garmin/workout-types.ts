@@ -39,25 +39,11 @@ export interface KraftUebung {
   dauerS?: number;
   gewichtKg?: number;
   notiz?: string;
-  /** Pause zwischen den Sätzen in Sekunden (für die Dauerberechnung) */
-  pauseS?: number;
-  /** Wiederholungen/Zeit gelten pro Seite (Arbeitszeit ×2) */
-  proSeite?: boolean;
-  /** Sekunden pro Wiederholung (Standard 2.5 s) */
-  sekProWdh?: number;
-  /** Abschnitt der Einheit — Warm-up/Cool-down/Finisher für Anzeige und Kürzung */
-  teil?: "warmup" | "haupt" | "finisher" | "cooldown";
-  /** Übungs-ID aus lib/engine/bodyweight.ts (Muskelzuordnung) */
-  uebungId?: string;
 }
 
 export interface WorkoutStruktur {
   name: string;
-  sport: "laufen" | "kraft" | "rad";
+  sport: "laufen" | "kraft";
   schritte?: WorkoutSchritt[];
   uebungen?: KraftUebung[];
-  /** Für Rumpf-Einheiten: Metronom in der App nutzen */
-  metronom?: boolean;
-  /** Berechnete Gesamtdauer in Minuten (lib/engine/dauer.ts), für die Anzeige */
-  dauerMin?: number;
 }

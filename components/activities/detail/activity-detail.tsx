@@ -1,7 +1,5 @@
 "use client";
 
-
-import { fehlerText } from "@/lib/fehler";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DemoDeaktiviert, useAppPfad, useIstDemo } from "@/components/basis-pfad";
@@ -27,12 +25,12 @@ import {
   formatDauer,
   formatDatumLang,
   formatKm,
-  formatNote,
   formatPace,
   isoDatum,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { RadAnalyse } from "@/lib/engine/rad-analyse";
+import { SportIcon } from "@/components/sport-icon";
+import { sportName } from "@/lib/engine/sport";
 
 interface DetailDaten {
   aktivitaet: {
@@ -70,26 +68,14 @@ interface DetailDaten {
     zonenZeit: { zone: string; sekunden: number }[] | null;
     zonen: ZonenSatz | null;
     splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[];
-    /** nur bei Radfahrten: radspezifische Kennzahlen */
-    rad?: RadAnalyse | null;
   };
 }
 
-const kmh = (n: number | null | undefined) => (n == null ? "–" : `${n.toFixed(1)}`);
-
-function KartenTitel({ children }: { children: React.ReactNode }) {
-  return (
-    <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-      {children}
-    </CardTitle>
-  );
-}
-
 const ZONEN_FARBEN: Record<string, string> = {
-  Z1: "var(--chart-5)",
-  Z2: "var(--status-green)",
+  Z1: "var(--chart-3)",
+  Z2: "var(--primary)",
   Z3: "var(--status-yellow)",
-  Z4: "var(--status-orange)",
+  Z4: "var(--coral)",
   Z5: "var(--status-red)",
 };
 
@@ -107,7 +93,7 @@ export function ActivityDetail({ id }: { id: string }) {
 
   const ladeDetail = useCallback(async () => {
     const r = await fetch(`/api/activities/${id}`);
-    if (!r.ok) throw new Error(fehlerText(await r.json(), "Fehler"));
+    if (!r.ok) throw new Error((await r.json()).error ?? "Fehler");
     return (await r.json()) as DetailDaten;
   }, [id]);
 
@@ -149,7 +135,7 @@ export function ActivityDetail({ id }: { id: string }) {
         });
         return;
       }
-      if (!res.ok || !d.ok) throw new Error(fehlerText(d, "Fehler"));
+      if (!res.ok || !d.ok) throw new Error(d.error ?? "Fehler");
       setDaten(await ladeDetail());
       toast({ message: "Aktivität aktualisiert." });
     } catch {
@@ -197,19 +183,22 @@ export function ActivityDetail({ id }: { id: string }) {
         : lastenAusTemplate("ganzkoerper", 55);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
+    <div className="mx-auto max-w-4xl space-y-5 px-4 pt-5 pb-8 md:px-8 md:pt-8">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
-            {formatDatumLang(isoDatum(new Date(a.startZeit)))} · {a.typ}
+        <div className="flex min-w-0 items-start gap-2">
+          <SportIcon typ={a.typ} groesse="sm" className="mt-1" />
+          <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">
+            {formatDatumLang(isoDatum(new Date(a.startZeit)))} · {sportName(a.typ)}
           </div>
-          <h1 className="stat-display text-xl uppercase tracking-[0.03em]">
-            {a.name ?? a.typ}
+          <h1 className="text-[22px] leading-tight font-medium tracking-tight md:text-[26px]">
+            {a.name ?? sportName(a.typ)}
           </h1>
           <div className="stat-mono mt-0.5 text-[10px] text-dim-foreground">
             {a.syncedAt
               ? `zuletzt synchronisiert · ${new Date(a.syncedAt).toLocaleString("de-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
               : "noch nicht einzeln aktualisiert"}
+          </div>
           </div>
         </div>
         {/* Aktualisieren/Löschen gibt es in der Demo nicht */}
@@ -219,14 +208,14 @@ export function ActivityDetail({ id }: { id: string }) {
             aria-label="Von Garmin aktualisieren"
             disabled={aktualisiert}
             onClick={aktualisieren}
-            className="flex size-11 items-center justify-center rounded-lg"
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
           >
             <RefreshCw className={cn("size-4.5", aktualisiert && "gh-spin")} />
           </button>
           <button
             aria-label="Aktivität löschen"
             onClick={() => setLoeschenOffen(true)}
-            className="flex size-11 items-center justify-center rounded-lg text-status-red"
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-status-red"
           >
             <Trash2 className="size-4.5" />
           </button>
@@ -255,7 +244,7 @@ export function ActivityDetail({ id }: { id: string }) {
       />
 
       {/* Kernmetriken */}
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-3 gap-x-4 gap-y-4 border-y border-border py-4 sm:grid-cols-5">
         <Stat label="Dauer" wert={formatDauer(a.dauerS)} />
         {a.distanzM != null && a.distanzM > 100 && (
           <Stat label="Distanz" wert={formatKm(a.distanzM)} />
@@ -264,8 +253,6 @@ export function ActivityDetail({ id }: { id: string }) {
           <Stat label="Pace" wert={formatPace(m.istPaceSKm)} />
         )}
         {m.gapPaceSKm != null && <Stat label="GAP" wert={formatPace(m.gapPaceSKm)} hebe />}
-        {m.rad?.kmhGesamt != null && <Stat label="Ø km/h" wert={kmh(m.rad.kmhGesamt)} hebe />}
-        {m.rad?.kmhMax != null && <Stat label="Max km/h" wert={kmh(m.rad.kmhMax)} />}
         {a.avgHr != null && <Stat label="Ø HR" wert={`${Math.round(a.avgHr)}`} />}
         {a.hmAuf != null && a.hmAuf > 10 && (
           <Stat label="Aufstieg" wert={`${Math.round(a.hmAuf)} m`} />
@@ -281,7 +268,7 @@ export function ActivityDetail({ id }: { id: string }) {
             farbe={m.entkopplung < 0.05 ? "text-status-green" : "text-status-orange"}
           />
         )}
-        {a.vo2maxWert != null && <Stat label="VO₂max" wert={formatNote(a.vo2maxWert)} />}
+        {a.vo2maxWert != null && <Stat label="VO₂max" wert={a.vo2maxWert.toFixed(1)} />}
       </div>
 
       {/* 3D-Flyover — nur wenn die Aktivität überhaupt eine Strecke hat.
@@ -297,8 +284,8 @@ export function ActivityDetail({ id }: { id: string }) {
       {hatStrecke && !istKraftTyp && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Verlauf {flyover ? `· Höhe · Herzfrequenz · ${m.rad ? "Tempo" : "Pace"}` : "· Höhenprofil"}
+            <CardTitle className="abschnitt-titel">
+              Verlauf {flyover ? "· Höhe · Herzfrequenz · Pace" : "· Höhenprofil"}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -310,7 +297,6 @@ export function ActivityDetail({ id }: { id: string }) {
                 videoDauerS={flyover.videoDauerS}
                 onScrub={flyover.seek}
                 heightPx={132}
-                tempoKmh={m.rad != null}
               />
             ) : (
               <ElevationChart streams={daten.streams!} />
@@ -323,7 +309,7 @@ export function ActivityDetail({ id }: { id: string }) {
       {m.zonenZeit && zonenGesamt > 0 && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <CardTitle className="abschnitt-titel">
               Herzfrequenz-Zonen
             </CardTitle>
           </CardHeader>
@@ -338,9 +324,9 @@ export function ActivityDetail({ id }: { id: string }) {
                       {grenze.von}–{grenze.bis}
                     </span>
                   )}
-                  <div className="h-4 flex-1 overflow-hidden rounded bg-muted">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-border">
                     <div
-                      className="h-full rounded"
+                      className="h-full rounded-full"
                       style={{
                         width: `${(z.sekunden / zonenGesamt) * 100}%`,
                         background: ZONEN_FARBEN[z.zone],
@@ -362,116 +348,11 @@ export function ActivityDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      {/* Rennrad: radspezifische Kennzahlen, Anstiege, 5-km-Abschnitte */}
-      {m.rad && (
-        <Card>
-          <CardHeader className="pb-1">
-            <KartenTitel>Rad · Kennzahlen</KartenTitel>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              <Stat label="Ø gesamt" wert={`${kmh(m.rad.kmhGesamt)}`} />
-              <Stat label="Ø Bewegung" wert={`${kmh(m.rad.kmhBewegung)}`} hebe />
-              <Stat label="Max" wert={`${kmh(m.rad.kmhMax)}`} />
-              <Stat label="Bewegung" wert={m.rad.bewegungszeitS != null ? formatDauer(m.rad.bewegungszeitS) : "–"} />
-              <Stat label="Pausen" wert={m.rad.pausenS != null ? formatDauer(m.rad.pausenS) : "–"} />
-              <Stat label="Hm/km" wert={m.rad.hmProKm != null ? `${m.rad.hmProKm}` : "–"} />
-              {m.rad.leistung?.avgW != null && <Stat label="Ø Watt" wert={`${Math.round(m.rad.leistung.avgW)}`} />}
-              {m.rad.leistung?.normW != null && <Stat label="NP Watt" wert={`${Math.round(m.rad.leistung.normW)}`} hebe />}
-              {m.rad.leistung?.maxW != null && <Stat label="Max Watt" wert={`${Math.round(m.rad.leistung.maxW)}`} />}
-              {m.rad.kadenz?.avgRpm != null && <Stat label="Ø rpm" wert={`${Math.round(m.rad.kadenz.avgRpm)}`} />}
-              {m.rad.kadenz?.maxRpm != null && <Stat label="Max rpm" wert={`${Math.round(m.rad.kadenz.maxRpm)}`} />}
-              {m.rad.tss != null && <Stat label="TSS" wert={`${Math.round(m.rad.tss)}`} />}
-              {m.rad.intensityFactor != null && <Stat label="IF" wert={m.rad.intensityFactor.toFixed(2)} />}
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              Geschwindigkeiten in km/h. Max über 10 s geglättet, Bewegung = Abschnitte ab 3 km/h.
-              {m.rad.leistung == null && " Keine Leistungsdaten (kein Leistungsmesser)."}
-              {m.rad.kadenz == null && " Keine Trittfrequenz (kein Kadenzsensor)."}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {m.rad && m.rad.anstiege.length > 0 && (
-        <Card>
-          <CardHeader className="pb-1">
-            <KartenTitel>Anstiege · {m.rad.anstiege.length}</KartenTitel>
-          </CardHeader>
-          <CardContent>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-1 font-normal">ab km</th>
-                  <th className="py-1 font-normal">Länge</th>
-                  <th className="py-1 text-right font-normal">Hm</th>
-                  <th className="py-1 text-right font-normal">Ø %</th>
-                  <th className="py-1 text-right font-normal">Zeit</th>
-                  <th className="py-1 text-right font-normal">VAM</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.rad.anstiege.map((x) => (
-                  <tr key={x.startKm} className="border-t border-border/60">
-                    <td className="stat-mono py-1">{x.startKm.toFixed(1)}</td>
-                    <td className="stat-mono py-1">{x.laengeKm.toFixed(1)} km</td>
-                    <td className="stat-mono py-1 text-right">+{x.hm}</td>
-                    <td className="stat-mono py-1 text-right">{x.steigungProzent.toFixed(1)}</td>
-                    <td className="stat-mono py-1 text-right text-muted-foreground">{formatDauer(x.dauerS)}</td>
-                    <td className="stat-mono py-1 text-right text-muted-foreground">{x.vam}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="pt-1 text-[10px] text-muted-foreground">
-              Automatisch erkannt: ab 500 m, 30 Hm und 3 % Steigung. VAM = Höhenmeter pro Stunde.
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {m.rad && m.rad.abschnitte.length > 0 && (
-        <Card>
-          <CardHeader className="pb-1">
-            <KartenTitel>Abschnitte · 5 km</KartenTitel>
-          </CardHeader>
-          <CardContent>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-1 font-normal">bis km</th>
-                  <th className="py-1 font-normal">km/h</th>
-                  <th className="py-1 text-right font-normal">Hm</th>
-                  <th className="py-1 text-right font-normal">Ø HR</th>
-                  <th className="w-1/3 py-1 pl-3 font-normal" />
-                </tr>
-              </thead>
-              <tbody>
-                {(() => {
-                  const schnellste = Math.max(...m.rad.abschnitte.map((x) => x.kmh));
-                  return m.rad.abschnitte.map((x) => (
-                    <tr key={x.bisKm} className="border-t border-border/60">
-                      <td className="stat-mono py-1">{x.bisKm.toFixed(1)}</td>
-                      <td className="stat-mono py-1">{x.kmh.toFixed(1)}</td>
-                      <td className="stat-mono py-1 text-right text-muted-foreground">{x.hmAuf > 0 ? `+${x.hmAuf}` : "–"}</td>
-                      <td className="stat-mono py-1 text-right text-muted-foreground">{x.avgHr ?? "–"}</td>
-                      <td className="py-1 pl-3">
-                        <div className="h-2 rounded bg-primary/70" style={{ width: `${Math.max(8, (x.kmh / schnellste) * 100)}%` }} />
-                      </td>
-                    </tr>
-                  ));
-                })()}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Splits */}
       {m.splits.length > 0 && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <CardTitle className="abschnitt-titel">
               Splits
             </CardTitle>
           </CardHeader>
@@ -497,7 +378,7 @@ export function ActivityDetail({ id }: { id: string }) {
                       </td>
                       <td className="py-1 pl-3">
                         <div
-                          className="h-2 rounded bg-primary/70"
+                          className="h-1.5 rounded-full bg-coral/70"
                           style={{ width: `${Math.max(8, (schnellste / s.paceSKm) * 100)}%` }}
                         />
                       </td>
@@ -514,7 +395,7 @@ export function ActivityDetail({ id }: { id: string }) {
       {istKraftTyp && (
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <CardTitle className="abschnitt-titel">
               Muskel-Template
             </CardTitle>
           </CardHeader>
@@ -524,15 +405,15 @@ export function ActivityDetail({ id }: { id: string }) {
                 ? "Überschreibt die aus den Sätzen abgeleitete Belastung."
                 : "Keine Übungsdetails von Garmin — weise die Belastung manuell zu."}
             </p>
-            <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5">
+            <div className="flex flex-wrap gap-1">
               <button
                 disabled={demo}
                 onClick={() => setzeTemplate(null)}
                 className={cn(
-                  "min-h-11 rounded-md px-3 text-[13px]",
+                  "min-h-10 rounded-md px-3 text-[13px] transition-colors",
                   a.manualMuscleTemplate == null
-                    ? "bg-background font-semibold"
-                    : "text-muted-foreground"
+                    ? "bg-surface text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 Automatisch
@@ -543,10 +424,10 @@ export function ActivityDetail({ id }: { id: string }) {
                   disabled={demo}
                   onClick={() => setzeTemplate(t.id)}
                   className={cn(
-                    "min-h-11 rounded-md px-3 text-[13px]",
+                    "min-h-10 rounded-md px-3 text-[13px] transition-colors",
                     a.manualMuscleTemplate === t.id
-                      ? "bg-background font-semibold"
-                      : "text-muted-foreground"
+                      ? "bg-surface text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {t.name}
@@ -560,10 +441,10 @@ export function ActivityDetail({ id }: { id: string }) {
 
       {/* Krafttraining: Sätze + belastete Muskeln */}
       {istKraftTyp && daten.saetze.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <CardTitle className="abschnitt-titel">
                 Sätze
               </CardTitle>
             </CardHeader>
@@ -594,7 +475,7 @@ export function ActivityDetail({ id }: { id: string }) {
           </Card>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <CardTitle className="abschnitt-titel">
                 Belastete Muskeln
               </CardTitle>
             </CardHeader>
@@ -607,7 +488,7 @@ export function ActivityDetail({ id }: { id: string }) {
                   .map(([id, last]) => (
                     <span
                       key={id}
-                      className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                      className="text-[11px] text-muted-foreground"
                     >
                       {MUSKEL_NAME[id as MuskelId]} {Math.round(last ?? 0)}
                     </span>
@@ -633,11 +514,12 @@ function Stat({
   farbe?: string;
 }) {
   return (
-    <div
-      className={`rounded-md p-2.5 ${hebe ? "bg-primary/10 ring-1 ring-primary/25" : "bg-muted"}`}
-    >
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`stat-display text-[17px] leading-tight ${farbe ?? ""}`}>{wert}</div>
+    <div className="min-w-0">
+      <div className="text-xs text-muted-foreground">
+        {label}
+        {hebe && <span className="ml-1 text-primary">·</span>}
+      </div>
+      <div className={`stat-display mt-0.5 text-[17px] leading-tight ${farbe ?? ""}`}>{wert}</div>
     </div>
   );
 }

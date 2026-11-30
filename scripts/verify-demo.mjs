@@ -78,14 +78,21 @@ for (const [name, geraet] of [
   pruefe(await p.getByText("Garmin-Hub-Demo. Alle Aktivitäten, Gesundheits- und Schlafwerte sind fiktive Testdaten.").isVisible(), `${name}: Demo-Hinweis sichtbar`);
   pruefe((await p.locator('a[href$="/settings"]').count()) === 0, `${name}: kein Link zu Einstellungen`);
   pruefe((await p.getByRole("button", { name: /synchronisieren/i }).count()) === 0, `${name}: kein Sync-Knopf`);
-  await p.getByText("Bereitschaft heute").waitFor({ timeout: 20_000 });
-  for (const t of ["EP-Noten · aktueller Stand", "Schlaf letzte Nacht", "Diese Woche", "Letzte Aktivität", "Nächstes Training", "All Time", "Muskelstatus"]) {
+  await p.getByText("Training Readiness").waitFor({ timeout: 20_000 });
+  for (const t of ["Training Readiness", "Body Battery", "Ruhepuls", "Schlaf", "Letzte Aktivitäten", "Diese Woche", "Gewicht", "Entwicklung", "Gesamtbilanz"]) {
     pruefe(await p.getByText(t, { exact: false }).first().isVisible(), `${name}: Dashboard zeigt „${t}"`);
   }
   pruefe(!(await p.getByText("Noch keine Aktivitäten").count()), `${name}: Dashboard nicht leer`);
   await p.getByText(/^r = /).first().waitFor({ timeout: 15_000 }).catch(() => {});
   pruefe((await p.getByText(/^r = /).count()) > 0, `${name}: Insights mit Korrelationen`);
   pruefe(!(await ueberlauf(p)), `${name}: Dashboard ohne horizontales Scrollen`);
+  // Entwicklung → Aerobic Performance: Kennzahlen, Diagramm und Zone-2-Ansicht
+  await p.getByRole("tab", { name: "Aerobic Performance" }).click();
+  pruefe(await p.getByText("Referenzpace").isVisible(), `${name}: Aerobic Performance mit Kennzahlen`);
+  pruefe((await p.getByText(/Basierend auf \d+ geeigneten Läufen/).count()) > 0, `${name}: Aerobic Performance nennt die Datenbasis`);
+  await p.getByRole("button", { name: "Zone 2 Efficiency" }).click();
+  pruefe((await p.getByText(/Zone 2 \(|Zone 2 laut Garmin/).count()) > 0, `${name}: Zone 2 Efficiency mit Zonenangabe`);
+  pruefe(!(await ueberlauf(p)), `${name}: Aerobic Performance ohne horizontales Scrollen`);
 
   // Navigation über die App-Navigation
   const nav = geraet.mobil ? p.locator("nav.nav-bar") : p.locator("aside nav");
@@ -120,8 +127,8 @@ for (const [name, geraet] of [
   // Körper, Karte, Schlaf, Einstellungen
   for (const [pfad, text] of [
     ["/demo/body", /Systemische Ermüdung/i],
-    ["/demo/schlaf/2026-11-05", /Schlaf|Phasen|Tief/i],
-    ["/demo/plan?tab=benchmarks", /Benchmark|Klimmz/i],
+    ["/demo/body", /Smart Weight Tracking/i],
+    ["/demo/schlaf/2027-03-11", /Schlaf|Phasen|Tief/i],
   ]) {
     await oeffne(p, pfad);
     pruefe((await p.getByText(text).count()) > 0, `${name}: ${pfad} zeigt Inhalte`);

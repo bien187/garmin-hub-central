@@ -10,14 +10,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { zonenAusProfil, type ZonenSatz } from "@/lib/hr-zonen";
 import { cn } from "@/lib/utils";
-import { formatDatumNumerisch } from "@/lib/format";
-import { EP_DATUM, EP_TAG_2 } from "@/lib/ep/konstanten";
 
 interface ProfilForm {
   hfMax: number;
   ruhepuls: number;
   gewichtKg: number;
-  lastZuschlagSproKmPro10kg: number;
   wochenBudgetH: number;
   profilBestaetigt?: boolean;
 }
@@ -89,7 +86,7 @@ export function ProfileForm() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <CardTitle className="abschnitt-titel">
           Profil & Zonen
         </CardTitle>
       </CardHeader>
@@ -119,24 +116,11 @@ export function ProfileForm() {
             onChange={(v) => setForm({ ...form, gewichtKg: v })}
           />
           <Feld
-            label="Last-Zuschlag s/km/10kg"
-            hinweis="wird auto-kalibriert"
-            wert={form.lastZuschlagSproKmPro10kg}
-            onChange={(v) => setForm({ ...form, lastZuschlagSproKmPro10kg: v })}
-          />
-          <Feld
             label="Wochen-Budget (h)"
             hinweis="Trainingszeit pro Woche (Konsistenz)"
             wert={form.wochenBudgetH}
             onChange={(v) => setForm({ ...form, wochenBudgetH: v })}
           />
-        </div>
-        <div>
-          <div className="text-xs text-muted-foreground">EP-Termin</div>
-          <div className="mt-1 text-sm">
-            EP: {formatDatumNumerisch(EP_DATUM)} (fix)
-            <span className="text-muted-foreground"> · Tag 2: {formatDatumNumerisch(EP_TAG_2)}</span>
-          </div>
         </div>
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -156,7 +140,7 @@ export function ProfileForm() {
           <div className="stat-mono grid grid-cols-5 gap-1 text-center text-[11px]">
             {(["z1", "z2", "z3", "z4", "z5"] as const).map((z) => (
               <div key={z} className="rounded bg-muted px-1 py-1.5">
-                <div className="font-semibold uppercase">{z}</div>
+                <div className="font-medium uppercase">{z}</div>
                 <div className="text-muted-foreground">
                   {zonen[z].von}–{zonen[z].bis}
                 </div>

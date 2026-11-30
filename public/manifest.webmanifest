@@ -1,14 +1,14 @@
 {
   "name": "Garmin Hub",
   "short_name": "Garmin Hub",
-  "description": "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
+  "description": "Personal Fitness & Running Performance — dein persönliches Fitness-Cockpit mit Garmin-Daten, Trainingsplan und Fortschritt.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#10151d",
-  "theme_color": "#10151d",
+  "background_color": "#151b26",
+  "theme_color": "#151b26",
   "lang": "de-CH",
   "icons": [
     {
