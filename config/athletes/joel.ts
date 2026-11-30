@@ -18,13 +18,13 @@ export default definiereAthlet({
     kurz: "RS",
     datum: "2027-02-15",
     datumTag2: null,
-    vorbereitungAb: "2026-08-10",
+    vorbereitungAb: "2026-11-11", // Start des RS-Trainingssystems (Phase 1)
     regenerationTage: 0,
     rsDirektDanach: false,
   },
   profil: {
     name: "Joël",
-    gewichtKg: 110,
+    gewichtKg: 106,
     groesseCm: 188,
     ruhepuls: 60,
     hfMax: 195,
@@ -32,6 +32,9 @@ export default definiereAthlet({
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: false,
+    geburtsjahr: 2007,
+    startGewichtKg: 106, // Gewicht am Start des RS-Trainingssystems (11.11.2026)
+    zielGewichtKg: 99.9, // Zwischenziel „unter 100 kg" bis zum RS-Eintritt
   },
   training: {
     generator: "rs-gym",
@@ -64,6 +67,7 @@ export default definiereAthlet({
     demo: false,
     epModul: false,
     rsMesswerte: true,
+    rsTrainingssystem: true,
     rennrad: false,
     radAnalyse: false,
     datenSeite: false,

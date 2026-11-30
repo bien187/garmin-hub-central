@@ -13,7 +13,8 @@ import { BODYWEIGHT, GENERATOR } from "@/lib/engine/variante";
 export function standardSyncToGarmin(typ: string): boolean {
   const aus =
     GENERATOR === "rs-gym"
-      ? ["kraft_gym", "kraft_core", "ruhe", "alternativ", "ep"] // Joël: Original-Regel
+      ? // Joël (RS-Trainingssystem): Gym, Mobility, Ergometer und Wandern bleiben aus
+        ["kraft_gym", "kraft_core", "beine", "mobility", "ruhe", "alternativ", "ausdauer_ga", "wandern", "ep"]
       : BODYWEIGHT
         ? ["klimmzuege", "gtg", "ruhe", "probe_ep", "ep"]
         : ["kraft", "klimmzuege", "gtg", "ruhe", "probe_ep", "liegestuetze", "ep"];

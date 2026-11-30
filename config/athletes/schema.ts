@@ -86,6 +86,12 @@ const profilSchema = z.object({
   stiefelMalusSproKm: z.number().min(0).max(60),
   /** true = Werte sind Platzhalter, bis der Athlet sie bestätigt */
   platzhalter: z.boolean(),
+  /** Jahrgang (RS-Trainingssystem: Plausibilitäten), null = nicht erfasst */
+  geburtsjahr: z.number().int().min(1940).max(2020).nullable(),
+  /** Gewicht am Trainingsstart (RS-Gewichtsverlauf), null = keins */
+  startGewichtKg: z.number().min(30).max(250).nullable(),
+  /** Zwischenziel Gewicht bis zum Zieltermin (RS-Gewichtsverlauf), null = keins */
+  zielGewichtKg: z.number().min(30).max(250).nullable(),
 });
 
 const ausruestungSchema = z.object({
@@ -160,6 +166,12 @@ const featuresSchema = z.object({
   epModul: z.boolean(),
   /** RS-Werte-Tab (Plank, Liegestütze, Globaltest, Gewicht, Befinden) — Joel */
   rsMesswerte: z.boolean(),
+  /**
+   * RS-Trainingssystem — Joël: Verträglichkeitsprüfung, Tagesempfehlung,
+   * Trainingstagebuch, Beschwerden, Plan-Vorschläge, Einheiten verschieben,
+   * manuelles Gewicht mit Ernährung. Nur mit Generator rs-gym.
+   */
+  rsTrainingssystem: z.boolean(),
   /** Rennrad an üblichen Tagen einplanen — Jere */
   rennrad: z.boolean(),
   /** radspezifische Auswertung vergangener Fahrten (km/h, Anstiege, Watt) */
@@ -277,6 +289,12 @@ export const athletenSchema = z
       fehler(["training", "phasen"], "abgeleitet: phasen muss null sein");
     }
     if (a.ziel.art === "ep" && !a.training.zielwerte) fehler(["training", "zielwerte"], "EP braucht Zielwerte");
+    if (a.features.rsTrainingssystem && g !== "rs-gym")
+      fehler(["features", "rsTrainingssystem"], "RS-Trainingssystem gibt es nur mit Generator rs-gym");
+    if (g === "rs-gym" && !a.features.rsTrainingssystem)
+      fehler(["features", "rsTrainingssystem"], "rs-gym plant über das RS-Trainingssystem");
+    if (a.features.rsTrainingssystem && (a.profil.startGewichtKg == null || a.profil.zielGewichtKg == null))
+      fehler(["profil", "zielGewichtKg"], "RS-Trainingssystem braucht Start- und Zielgewicht");
     if (a.features.rsMesswerte && !a.training.rekrutierung)
       fehler(["training", "rekrutierung"], "RS-Werte-Tab braucht die Rekrutierungs-Ausgangslage");
   });

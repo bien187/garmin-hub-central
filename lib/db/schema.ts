@@ -132,8 +132,14 @@ export const plannedWorkouts = pgTable("planned_workouts", {
   // Explizites Flag statt Namens-Matching: false = nicht an Garmin senden
   // (z.B. Gym-Einheiten). Pro Einheit in der UI umschaltbar.
   syncToGarmin: boolean("sync_to_garmin").notNull().default(true),
-  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst
+  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst | ersetzt (rs-gym)
   matchedActivityId: bigint("matched_activity_id", { mode: "number" }),
+  /** rs-gym (Joël): geplante Dauer in Minuten — Basis für die Wochenbudget-Anzeige; sonst 0 */
+  dauerMin: integer("dauer_min").notNull().default(0),
+  /** rs-gym: feste Einheit (Oberkörpertraining Mo/Do) — der Generator baut sie nie um */
+  fest: boolean("fest").notNull().default(false),
+  /** rs-gym: ursprüngliches Datum, wenn die Einheit manuell verschoben wurde */
+  verschobenVon: date("verschoben_von"),
 });
 
 /** Gespeicherte Routen (Routen-Builder) */
@@ -172,6 +178,59 @@ export const rsMesswerte = pgTable("benchmarks", {
   typ: text("typ").notNull(),
   wert: doublePrecision("wert").notNull(),
   notiz: text("notiz"),
+  /** Zeitpunkt der Messung (Gewicht: morgens/abends macht einen Unterschied) */
+  erfasstAm: timestamp("erfasst_am", { withTimezone: true }),
+});
+
+/**
+ * RS-Trainingssystem (features.rsTrainingssystem, Joël): Trainingstagebuch,
+ * eine Zeile pro absolvierter Einheit. `antworten` folgt dem Fragenkatalog
+ * des Typs (lib/engine/rs/tagebuch.ts). Für andere Athleten leer.
+ */
+export const trainingsTagebuch = pgTable("trainings_tagebuch", {
+  id: text("id").primaryKey(), // uuid
+  plannedWorkoutId: text("planned_workout_id"),
+  activityId: bigint("activity_id", { mode: "number" }),
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(), // lauf | kraft | marsch | mobility | ausdauer
+  antworten: jsonb("antworten").notNull(),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * RS-Trainingssystem: Beschwerden unabhängig von Garmin. Die Verknüpfung zu
+ * vorangegangenen Einheiten wird beim Lesen berechnet (lib/engine/rs/beschwerden.ts).
+ */
+export const beschwerden = pgTable("beschwerden", {
+  id: text("id").primaryKey(), // uuid
+  zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull(),
+  intensitaet: integer("intensitaet").notNull(), // 0–10
+  lokalisation: text("lokalisation").notNull(),
+  seite: text("seite").notNull(), // links | rechts | beide
+  art: text("art").notNull(), // muskelkater | ziehen | stechen | druck | schwellung | sonstiges
+  dauerTage: doublePrecision("dauer_tage"),
+  alltag: integer("alltag").notNull().default(0), // 0 keine … 3 stark
+  trainingAuswirkung: text("training_auswirkung").notNull().default("keine"), // keine | reduziert | ausgefallen
+  warnsignale: jsonb("warnsignale").$type<string[]>(), // zunehmend | gangbild | schwellung | knochenschmerz
+  notiz: text("notiz"),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * RS-Trainingssystem: Trainingsanpassungen als Vorschlag. Erst „angenommen"
+ * ersetzt die geplante Einheit (Original bekommt Status `ersetzt`).
+ */
+export const planVorschlaege = pgTable("plan_vorschlaege", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  plannedWorkoutId: text("planned_workout_id").notNull(),
+  art: text("art").notNull(), // reduziert | alternativ | ruhe
+  begruendung: jsonb("begruendung").$type<string[]>().notNull(),
+  ersatz: jsonb("ersatz").notNull(), // PlanEinheit (lib/engine/generatoren/rs-gym.ts)
+  status: text("status").notNull().default("offen"), // offen | angenommen | abgelehnt
+  vorgeschlagenAm: timestamp("vorgeschlagen_am", { withTimezone: true }).notNull().defaultNow(),
+  entschiedenAm: timestamp("entschieden_am", { withTimezone: true }),
 });
 
 /** Verschlüsselte garth-Token */

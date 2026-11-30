@@ -24,7 +24,7 @@ const zonen = { z2: { von: 137, bis: 152 }, z4: { von: 168, bis: 183 }, z5: { vo
 function woche(montag: string, over: Partial<PlanInput> = {}): PlanInput {
   return {
     wochenstart: montag,
-    phaseNr: aktuellePhase(montag).nr,
+    phaseNr: aktuellePhase(montag).nr as 1 | 2 | 3 | 4,
     restwochen: restwochen(montag),
     wochenIndex: Math.max(0, Math.floor(tageDiff(PLAN_START, montag) / 7)),
     vorwocheLaufMin: 120,

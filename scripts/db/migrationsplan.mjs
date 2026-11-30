@@ -12,6 +12,7 @@ export const FOLGEMIGRATIONEN = [
   "0002_schlaf.sql",
   "0003_gewicht.sql",
   "0004_rs_messwerte.sql",
+  "0005_rs_trainingssystem.sql",
 ];
 
 export function migrationsplan(datenbankHatTabellen) {

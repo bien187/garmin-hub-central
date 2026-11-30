@@ -17,6 +17,25 @@ export function istKraft(typ: string): boolean {
   return KRAFT_TYPEN.includes(typ) || typ.includes("strength");
 }
 
+/* RS-Trainingssystem (Joël): weitere Aktivitätsarten für das Matching */
+const GEH_TYPEN = ["hiking", "walking", "casual_walking", "speed_walking", "mountaineering"];
+const AUSDAUER_TYPEN = ["indoor_cycling", "cycling", "elliptical", "indoor_rowing", "stair_climbing", "cardio", "indoor_cardio", "fitness_equipment", "virtual_ride"];
+const MOBILITY_TYPEN = ["yoga", "pilates", "breathwork", "stretching", "flexibility_training", "other"];
+
+/** Wandern/Marschieren/Gehen */
+export function istGehen(typ: string): boolean {
+  return GEH_TYPEN.includes(typ) || typ.includes("hiking") || typ.includes("walking");
+}
+
+/** Gelenkschonende Ausdauer (Ergometer, Crosstrainer …) */
+export function istAusdauerGeraet(typ: string): boolean {
+  return AUSDAUER_TYPEN.includes(typ) || typ.includes("cycling") || typ.includes("elliptical");
+}
+
+export function istMobility(typ: string): boolean {
+  return MOBILITY_TYPEN.includes(typ) || typ.includes("yoga") || typ.includes("stretch");
+}
+
 export type Sportart = "lauf" | "trail" | "kraft" | "velo" | "wandern" | "schwimmen" | "sonstiges";
 
 export function sportart(typ: string): Sportart {

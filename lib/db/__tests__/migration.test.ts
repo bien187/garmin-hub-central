@@ -43,9 +43,12 @@ describe("Datenbank-Migrationen", () => {
     const db = new PGlite();
     await fuehreAus(db, drizzle("legacy/joel/0000_init.sql"));
     await fuehreAus(db, drizzle("legacy/joel/0001_schlaf.sql"));
+    await fuehreAus(db, drizzle("legacy/joel/0002_trainingssystem.sql")); // Stand 83c7852
     // Bestandsdaten, die erhalten bleiben müssen
     await db.exec(`insert into benchmarks (id, datum, typ, wert) values ('b1', '2026-10-01', 'plank', 75)`);
     await db.exec(`insert into app_settings (key, value) values ('profil', '{"name":"J","gymTage":[0,3]}')`);
+    await db.exec(`insert into planned_workouts (id, datum, typ, titel, dauer_min, fest) values ('p1', '2026-11-30', 'kraft_gym', 'Oberkörper', 60, true)`);
+    await db.exec(`insert into trainings_tagebuch (id, datum, typ, antworten) values ('t1', '2026-11-30', 'kraft', '{"rpe":7}')`);
     const altTabellen = Object.keys(await schemaVon(db));
 
     await migriere(db);
@@ -59,6 +62,10 @@ describe("Datenbank-Migrationen", () => {
     for (const t of altTabellen) expect(Object.keys(ist)).toContain(t);
     // Daten unverändert
     expect((await db.query(`select wert from benchmarks where id = 'b1'`)).rows).toEqual([{ wert: 75 }]);
+    expect((await db.query(`select dauer_min, fest, phase from planned_workouts where id = 'p1'`)).rows).toEqual([
+      { dauer_min: 60, fest: true, phase: null },
+    ]);
+    expect((await db.query(`select antworten from trainings_tagebuch where id = 't1'`)).rows).toEqual([{ antworten: { rpe: 7 } }]);
     expect((await db.query<{ value: { gymTage: number[] } }>(`select value from app_settings where key = 'profil'`)).rows[0].value.gymTage).toEqual([0, 3]);
     // Indexe und Fremdschlüssel des gemeinsamen Schemas vorhanden
     const referenz = await frisch();

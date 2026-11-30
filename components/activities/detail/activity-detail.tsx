@@ -12,6 +12,11 @@ import { FlyoverApi, FlyoverMap, FlyoverStreams } from "./flyover-map";
 import { hatKoordinaten } from "@/lib/engine/flyover";
 import { FlyoverGraph } from "./flyover-graph";
 import { RadAbschnitt } from "./rad-abschnitt";
+import { AktivitaetTagebuch } from "@/components/rs/aktivitaet-tagebuch";
+import { feature } from "@/config/athlet";
+
+/** RS-Trainingssystem (Joël): Tagebuch und Beschwerden zur Aktivität */
+const RS_SYSTEM = feature("rsTrainingssystem");
 import type { RadAnalyse } from "@/lib/engine/rad-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
@@ -274,6 +279,8 @@ export function ActivityDetail({ id }: { id: string }) {
         )}
         {a.vo2maxWert != null && <Stat label="VO₂max" wert={a.vo2maxWert.toFixed(1)} />}
       </div>
+
+      {RS_SYSTEM && !demo && <AktivitaetTagebuch activityId={a.id} />}
 
       {/* 3D-Flyover — nur wenn die Aktivität überhaupt eine Strecke hat.
           Halleneinheiten liefern für lat/lng JSON-null statt eines Arrays. */}

@@ -4,10 +4,13 @@ import { istRadTyp } from "@/lib/engine/rad-analyse";
 
 /** Radfahrten in km/h statt Pace (features.radAnalyse, Jere) */
 const RAD_ANALYSE = feature("radAnalyse");
+/** RS-Trainingssystem (Joël): Hinweis „Tagebuch offen" je Aktivität */
+const RS_SYSTEM = feature("rsTrainingssystem");
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink as Link, useIstDemo } from "@/components/basis-pfad";
-import { RefreshCw } from "lucide-react";
+import { NotebookPen, RefreshCw } from "lucide-react";
+import { Pill } from "@/components/ui/pill";
 import { PolylineSvg } from "./polyline-svg";
 import { SportIcon } from "@/components/sport-icon";
 import { sportName } from "@/lib/engine/sport";
@@ -78,7 +81,7 @@ function syncStatusText(lastSync: string | null): string {
   return `zuletzt synchronisiert · ${tag}, ${zeit}`;
 }
 
-export function ActivityList() {
+export function ActivityList({ kopf = true }: { kopf?: boolean } = {}) {
   const [aktivitaeten, setAktivitaeten] = useState<ListenAktivitaet[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [fertig, setFertig] = useState(false);
@@ -99,6 +102,26 @@ export function ActivityList() {
   const [einzelResync, setEinzelResync] = useState<number | null>(null);
   const heute = heuteIso();
   const demo = useIstDemo();
+  /** Aktivitäten, zu denen das Tagebuch noch fehlt (letzte 7 Tage) — nur RS-Trainingssystem */
+  const [tagebuchOffen, setTagebuchOffen] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    if (!RS_SYSTEM || demo) return;
+    let aktiv = true;
+    fetch("/api/rs/tagebuch?offen=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!aktiv || !d) return;
+        const ids = (d.offen ?? [])
+          .map((o: { activityId: number | null }) => o.activityId)
+          .filter((x: number | null): x is number => x != null);
+        setTagebuchOffen(new Set(ids));
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [demo]);
 
   const entferneAusListe = useCallback((id: number) => {
     setKollabiert((s) => new Set(s).add(id));
@@ -253,10 +276,15 @@ export function ActivityList() {
 
   return (
     <div className="pb-6">
-      <header className="px-4 pt-5 pb-3 md:px-8 md:pt-8">
-        <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Aktivitäten</h1>
-        <p className="mt-0.5 text-xs text-dim-foreground tabular-nums">{syncStatusText(lastSync)}</p>
-      </header>
+      {kopf ? (
+        <header className="px-4 pt-5 pb-3 md:px-8 md:pt-8">
+          <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Aktivitäten</h1>
+          <p className="mt-0.5 text-xs text-dim-foreground tabular-nums">{syncStatusText(lastSync)}</p>
+        </header>
+      ) : (
+        // Kopf trägt die umgebende Seite (RS-Tabs); hier nur der Sync-Stand
+        <p className="px-4 pt-3 pb-2 text-xs text-dim-foreground tabular-nums md:px-8">{syncStatusText(lastSync)}</p>
+      )}
       {/* Filterzeile */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 pb-2 md:px-8">
         {segment(FILTER, typ, setTyp)}
@@ -372,7 +400,16 @@ export function ActivityList() {
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[15px]">{a.name ?? sportName(a.typ)}</div>
+                        {tagebuchOffen.has(a.id) ? (
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <div className="truncate text-[15px]">{a.name ?? sportName(a.typ)}</div>
+                            <Pill ton="lime" icon={NotebookPen} className="shrink-0">
+                              Tagebuch offen
+                            </Pill>
+                          </div>
+                        ) : (
+                          <div className="truncate text-[15px]">{a.name ?? sportName(a.typ)}</div>
+                        )}
                         <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</div>
                       </div>
                       <div className="shrink-0 text-right">

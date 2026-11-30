@@ -24,8 +24,7 @@ import { generiereRadWoche, radBlock } from "@/lib/engine/generatoren/rad-plan";
 
 import { istKraft, istLauf } from "./compute";
 import { standardSyncToGarmin } from "./zielplan-sync";
-import { generiereWocheRs } from "./zielplan-woche-rs";
-import { BODYWEIGHT } from "@/lib/engine/variante";
+
 import { feature } from "@/config/athlet";
 
 export { standardSyncToGarmin } from "./zielplan-sync";
@@ -98,19 +97,7 @@ export async function generiereUndSpeichereWoche(
   nichtVerfuegbar?: string[],
   zeitfensterNeu?: Zeitfenster
 ): Promise<Wochenplan> {
-  // Gym-Varianten planen mit festen Gym-Tagen und gesperrten Tagen
-  // (Original-Logik, ./plan-woche-gym.ts); Zeitfenster werden dort als
-  // „gesperrt, wenn < MIN_SLOT_MIN" gelesen.
-  if (!BODYWEIGHT) {
-    const gesperrt =
-      nichtVerfuegbar ??
-      (zeitfensterNeu
-        ? Object.entries(zeitfensterNeu)
-            .filter(([, min]) => min < MIN_SLOT_MIN)
-            .map(([d]) => d)
-        : undefined);
-    return generiereWocheRs(wochenstart, gesperrt);
-  }
+  // rs-gym (Joël) plant über ./rs-plan-service.ts — hier nur ep-bodyweight
   return generiereWocheBodyweight(wochenstart, nichtVerfuegbar, zeitfensterNeu);
 }
 
@@ -273,7 +260,7 @@ async function generiereWocheBodyweight(
     const generator = radModus ? generiereRadWoche : generiereWochenplan;
     let plan = generator({
       wochenstart: montag,
-      phaseNr: phase.nr,
+      phaseNr: phase.nr as 1 | 2 | 3 | 4,
       restwochen: restwochen(montag),
       wochenIndex: Math.max(0, Math.floor(tageDiff(PLAN_START, montag) / 7)),
       vorwocheLaufMin,

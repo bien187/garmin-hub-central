@@ -31,6 +31,9 @@ export default definiereAthlet({
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: false,
+    geburtsjahr: null,
+    startGewichtKg: null,
+    zielGewichtKg: null,
   },
   training: {
     generator: "fitness-block",
@@ -55,6 +58,7 @@ export default definiereAthlet({
     demo: true,
     epModul: false,
     rsMesswerte: false,
+    rsTrainingssystem: false,
     rennrad: false,
     radAnalyse: false,
     datenSeite: false,

@@ -8,6 +8,8 @@ import { athlet } from "@/config/athlet";
 export const GENERATOR = athlet.training.generator;
 /** Zielplan-Familie (EP/RS mit Zieltermin: Jere, Joël) statt Bens fitness-block */
 export const ZIELPLAN = GENERATOR !== "fitness-block";
+/** RS-Trainingssystem (rs-gym, Joël): eigene Planung über lib/server/rs-plan-service.ts */
+export const RS_PLAN = GENERATOR === "rs-gym";
 /** Körpergewichts-Variante (flexible Tage, ≤ maxEinheitMin, keine Geräte) */
 export const BODYWEIGHT = GENERATOR === "ep-bodyweight";
 /** Höchstdauer einer Einheit (Minuten), null = unbegrenzt */

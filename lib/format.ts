@@ -52,6 +52,16 @@ export function jetztMs(): number {
   return Date.now() + uhrVersatzMs;
 }
 
+const ZURICH_DATUM = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * Kalendertag (yyyy-mm-dd) eines Zeitpunkts in Schweizer Zeit — unabhängig
+ * von der Zeitzone des Servers (Vercel läuft in UTC). (RS-Trainingssystem)
+ */
+export function lokalDatum(d: Date): string {
+  return ZURICH_DATUM.format(d);
+}
+
 export function heuteIso(): string {
   return new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(jetztMs()));
 }

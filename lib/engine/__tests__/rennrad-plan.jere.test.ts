@@ -20,7 +20,7 @@ describe("Rennrad im Wochenplan", () => {
   const muster = erkenneRennradMuster(fahrten, HEUTE)!;
   const basis = (over: Partial<PlanInput> = {}): PlanInput => ({
     wochenstart: HEUTE,
-    phaseNr: aktuellePhase(HEUTE).nr,
+    phaseNr: aktuellePhase(HEUTE).nr as 1 | 2 | 3 | 4,
     restwochen: restwochen(HEUTE),
     wochenIndex: 2,
     vorwocheLaufMin: 120,

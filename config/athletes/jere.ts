@@ -32,6 +32,9 @@ export default definiereAthlet({
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: true,
+    geburtsjahr: null,
+    startGewichtKg: null,
+    zielGewichtKg: null,
   },
   training: {
     generator: "ep-bodyweight",
@@ -90,6 +93,7 @@ export default definiereAthlet({
     demo: false,
     epModul: true,
     rsMesswerte: false,
+    rsTrainingssystem: false,
     rennrad: true,
     radAnalyse: true,
     datenSeite: true,

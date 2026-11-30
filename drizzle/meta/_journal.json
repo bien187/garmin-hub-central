@@ -36,6 +36,13 @@
       "when": 1796070343162,
       "tag": "0004_rs_messwerte",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796073010269,
+      "tag": "0005_rs_trainingssystem",
+      "breakpoints": true
     }
   ]
 }

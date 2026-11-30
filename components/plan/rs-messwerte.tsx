@@ -31,7 +31,14 @@ const EINHEIT_LABEL: Record<string, string> = {
   wiederholungen: "Wiederholungen",
   kg: "kg",
   skala: "1–5",
+  kcal: "kcal",
+  gramm: "g",
 };
+
+/** Gewicht, Kalorien und Protein leben im Gewicht-Tab (RS-Trainingssystem) */
+function nurWerte(zeilen: BenchmarkZeile[]): BenchmarkZeile[] {
+  return zeilen.filter((z) => (BENCHMARK_REIHENFOLGE as string[]).includes(z.typ));
+}
 
 export function RsMesswerte() {
   const toast = useToast();
@@ -43,7 +50,7 @@ export function RsMesswerte() {
 
   const lade = useCallback(async () => {
     const res = await fetch("/api/messwerte");
-    if (res.ok) setZeilen((await res.json()).benchmarks);
+    if (res.ok) setZeilen(nurWerte((await res.json()).benchmarks));
     else setZeilen([]);
   }, []);
 
@@ -65,7 +72,7 @@ export function RsMesswerte() {
     });
     setSpeichert(false);
     if (res.ok) {
-      setZeilen((await res.json()).benchmarks);
+      setZeilen(nurWerte((await res.json()).benchmarks));
       setWert("");
       toast({ message: `${def.kurzname} erfasst.` });
     } else {

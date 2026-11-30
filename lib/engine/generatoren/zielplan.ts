@@ -11,7 +11,6 @@
  * dazu lib/engine/taper.ts.
  */
 import * as epBodyweight from "./ep-bodyweight";
-import * as rsGym from "./rs-gym";
 import { GENERATOR } from "../variante";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 import type { HrZonenInput, PlanEinheit, PlanInput, TaperKontext, Wochenplan } from "./ep-bodyweight";
@@ -51,11 +50,11 @@ interface Generator {
   erzwingeTaperGrenzen(einheiten: PlanEinheit[], zonen: HrZonenInput): PlanEinheit[];
 }
 
-type ZielplanGenerator = Exclude<typeof GENERATOR, "fitness-block">;
+/** rs-gym (Joël) plant über lib/server/rs-plan-service.ts mit eigener Schnittstelle */
+type ZielplanGenerator = Exclude<typeof GENERATOR, "fitness-block" | "rs-gym">;
 
 const GENERATOREN: Record<ZielplanGenerator, Generator> = {
   "ep-bodyweight": epBodyweight,
-  "rs-gym": rsGym,
 };
 
 /** Ein Zielplan-Generator (für Tests: `generatorFuer(id)`) */
@@ -65,13 +64,13 @@ export function generatorFuer(art: ZielplanGenerator): Generator {
 
 /** Aktiver Generator; bei Athleten ohne Zielplan (fitness-block) nie aufgerufen */
 const aktiv: Generator =
-  GENERATOR === "fitness-block"
+  GENERATOR !== "ep-bodyweight"
     ? new Proxy({} as Generator, {
         get() {
-          throw new Error("Zielplan-Generator für einen fitness-block-Athleten aufgerufen");
+          throw new Error("Zielplan-Dispatcher ist nur für ep-bodyweight gedacht");
         },
       })
-    : GENERATOREN[GENERATOR];
+    : GENERATOREN[GENERATOR as ZielplanGenerator];
 
 export function generiereWochenplan(inp: PlanInput): Wochenplan {
   return aktiv.generiereWochenplan(inp);

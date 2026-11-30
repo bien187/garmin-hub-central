@@ -20,9 +20,14 @@ import { athlet } from "@/config/athlet";
 import { radBlock } from "@/lib/engine/generatoren/rad-plan";
 import { montagVon } from "@/lib/format";
 import type { DashboardKachel } from "@/config/athletes/schema";
+import { feature } from "@/config/athlet";
+import { EmpfehlungCard } from "@/components/rs/empfehlung-card";
+import { TagebuchErinnerung } from "@/components/rs/tagebuch-erinnerung";
 
 /** Abschnitte, die dieser Athlet ausblendet (config: dashboard.ausgeblendet) */
 const zeig = (id: DashboardKachel) => !athlet.dashboard.ausgeblendet.includes(id);
+/** RS-Trainingssystem (Joël): Tagesempfehlung und Tagebuch-Erinnerung oben */
+const RS_SYSTEM = feature("rsTrainingssystem");
 /** Ziele mit Termin (EP, RS) zeigen den Countdown */
 const MIT_ZIEL = athlet.ziel.art !== "fitness";
 
@@ -99,6 +104,14 @@ export function DashboardAnsicht({
         <p className="rounded-md border border-status-orange/40 px-3 py-2 text-sm text-status-orange">
           Datenbank noch nicht erreichbar. <code>DATABASE_URL</code> setzen und die Migrationen anwenden — siehe README.
         </p>
+      )}
+
+      {/* RS-Trainingssystem: Tagesempfehlung (nur Vorschlag) und offene Tagebucheinträge */}
+      {RS_SYSTEM && (
+        <div className="space-y-4">
+          <EmpfehlungCard />
+          <TagebuchErinnerung />
+        </div>
       )}
 
       {/* Gesundheit — oben, sofort sichtbar */}

@@ -16,7 +16,7 @@ import {
   MUSKELGRUPPEN,
   restErschoepfung,
 } from "@/lib/engine/muscle";
-import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
+import { addTage, heuteIso, isoDatum, lokalDatum, tageDiff } from "@/lib/format";
 import { istLaufTyp } from "@/lib/engine/plan-typen";
 import { geplanteDauerS, type StrukturLose } from "@/lib/engine/einheit";
 import { bereiteSchlafAuf } from "./sleep-service";
@@ -26,7 +26,7 @@ import { istRennrad } from "@/lib/engine/rennrad";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 import { zielplanMatchRegel, type MatchRegel } from "./zielplan-matching";
 
-import { istKraft, istLauf } from "@/lib/engine/sport";
+import { istAusdauerGeraet, istGehen, istKraft, istLauf, istMobility } from "@/lib/engine/sport";
 
 export { istKraft, istLauf } from "@/lib/engine/sport";
 
@@ -399,6 +399,24 @@ function fitnessMatchRegel(p: { typ: string; struktur: unknown }): MatchRegel {
   return { braucht: brauchtLauf ? "lauf" : "kraft", erwartetS: geplanteDauerS(p.struktur as StrukturLose | null) };
 }
 
+/** Passt eine Aktivitätsart zur Regel? (gehen/ausdauer/mobility nur bei rs-gym) */
+function passtZuRegel(braucht: NonNullable<MatchRegel["braucht"]>, typ: string): boolean {
+  switch (braucht) {
+    case "rad":
+      return istRennrad(typ);
+    case "lauf":
+      return istLauf(typ);
+    case "kraft":
+      return istKraft(typ);
+    case "gehen":
+      return istGehen(typ);
+    case "ausdauer":
+      return istAusdauerGeraet(typ) || istGehen(typ);
+    case "mobility":
+      return istMobility(typ);
+  }
+}
+
 /** Geplante Einheiten automatisch abhaken: Typ + Datum + Dauer-Toleranz ±35 % */
 export async function matcheGeplanteEinheiten(): Promise<void> {
   const db = getDb();
@@ -432,10 +450,12 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
   for (const p of offene) {
     // Nur echte Trainingseinheiten abhaken — Ruhetage und Hinweise nie
     const regel: MatchRegel = ZIELPLAN ? zielplanMatchRegel(p) : fitnessMatchRegel(p);
-    if (regel.braucht == null) continue;
+    const braucht = regel.braucht;
+    if (braucht == null) continue;
     const kandidaten = aktivitaeten.filter((a) => {
-      if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
-      return regel.braucht === "rad" ? istRennrad(a.typ) : regel.braucht === "lauf" ? istLauf(a.typ) : istKraft(a.typ);
+      const tag = regel.tagZurich ? lokalDatum(new Date(a.startZeit)) : isoDatum(new Date(a.startZeit));
+      if (tag !== p.datum) return false;
+      return passtZuRegel(braucht, a.typ);
     });
     if (kandidaten.length === 0) {
       // Verpasst, wenn Datum > 1 Tag vorbei

@@ -2,7 +2,7 @@
 
 
 import { fehlerText } from "@/lib/fehler";
-import { athlet } from "@/config/athlet";
+import { athlet, feature } from "@/config/athlet";
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,13 @@ interface ProfilForm {
   gewichtKg: number;
   wochenBudgetH: number;
   profilBestaetigt?: boolean;
+  /** RS-Trainingssystem */
+  startGewichtKg?: number | null;
+  zielGewichtKg?: number | null;
 }
+
+/** RS-Trainingssystem (Joël): Start- und Zielgewicht für den Gewichtsverlauf */
+const RS_SYSTEM = feature("rsTrainingssystem");
 
 export function ProfileForm() {
   const [form, setForm] = useState<ProfilForm | null>(null);
@@ -122,6 +128,22 @@ export function ProfileForm() {
             onChange={(v) => setForm({ ...form, wochenBudgetH: v })}
           />
         </div>
+        {RS_SYSTEM && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Feld
+              label="Startgewicht (kg)"
+              hinweis="am Trainingsstart"
+              wert={form.startGewichtKg ?? 0}
+              onChange={(v) => setForm({ ...form, startGewichtKg: v })}
+            />
+            <Feld
+              label="Zielgewicht (kg)"
+              hinweis={`Zwischenziel bis ${athlet.ziel.kurz}-Start`}
+              wert={form.zielGewichtKg ?? 0}
+              onChange={(v) => setForm({ ...form, zielGewichtKg: v })}
+            />
+          </div>
+        )}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">

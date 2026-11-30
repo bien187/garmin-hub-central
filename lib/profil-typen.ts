@@ -78,6 +78,15 @@ export interface Profil {
   planModus: "rad" | "ep";
   /** Functional Threshold Power in Watt — nur selbst eingetragen, nie geschätzt */
   ftpW: number | null;
+  /* ---- RS-Trainingssystem (features.rsTrainingssystem) ---- */
+  /** Jahrgang (Plausibilitäten; HFmax bleibt Schätzung/Messung), null = nicht erfasst */
+  geburtsjahr: number | null;
+  /** ISO, erster Tag des strukturierten Trainingsblocks */
+  trainingsStart: string;
+  /** Gewicht am Trainingsstart (kg), null = keins */
+  startGewichtKg: number | null;
+  /** Zwischenziel Gewicht bis zum Zieltermin (kg), null = keins */
+  zielGewichtKg: number | null;
 }
 
 /**
@@ -100,6 +109,10 @@ export const PROFIL_DEFAULTS: Profil = {
   // Rennrad-Ausrichtung (ep-bodyweight mit features.rennrad) ist Standard, sonst EP
   planModus: athlet.features.rennrad ? "rad" : "ep",
   ftpW: null,
+  geburtsjahr: athlet.profil.geburtsjahr,
+  trainingsStart: athlet.ziel.vorbereitungAb,
+  startGewichtKg: athlet.profil.startGewichtKg,
+  zielGewichtKg: athlet.profil.zielGewichtKg,
 };
 
 /** Karvonen-Herzfrequenzzonen aus Profil */

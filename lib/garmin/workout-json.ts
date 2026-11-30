@@ -77,10 +77,22 @@ function schrittZuGarmin(s: WorkoutSchritt, zaehler: { n: number }): GarminStep 
   return step;
 }
 
+/** Garmin-Sporttyp je interner Sportart */
+const SPORT_TYPE: Record<string, { sportTypeId: number; sportTypeKey: string }> = {
+  laufen: { sportTypeId: 1, sportTypeKey: "running" },
+  rad: { sportTypeId: 2, sportTypeKey: "cycling" },
+  kraft: { sportTypeId: 5, sportTypeKey: "strength_training" },
+  mobility: { sportTypeId: 5, sportTypeKey: "strength_training" },
+  ausdauer: { sportTypeId: 6, sportTypeKey: "cardio_training" },
+  wandern: { sportTypeId: 6, sportTypeKey: "cardio_training" },
+};
+
 export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
   const zaehler = { n: 0 };
 
-  if (w.sport === "kraft") {
+  // Kraft sowie Mobility/Ausdauer/Wandern mit Übungsliste (RS-Trainingssystem)
+  const mitUebungen = w.sport === "kraft" || (w.sport !== "laufen" && w.sport !== "rad" && (w.uebungen?.length ?? 0) > 0);
+  if (mitUebungen) {
     // Kraft: Übungen als Schritte mit Beschreibung — das inoffizielle Format
     // bildet nicht jede Übung als echte Satzstruktur ab, die Anleitung
     // erscheint aber auf der Uhr im Schritt-Text.
@@ -93,7 +105,8 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
         description: [
           u.name,
           u.saetze ? `${u.saetze} Sätze` : null,
-          u.wdh ? `à ${u.wdh} Wdh` : null,
+          u.wdhVon && u.wdhBis ? `à ${u.wdhVon}–${u.wdhBis} Wdh` : u.wdh ? `à ${u.wdh} Wdh` : null,
+          u.bestehend ? "wie gewohnt" : null,
           u.dauerS ? `${u.dauerS}s` : null,
           u.gewichtKg ? `${u.gewichtKg} kg` : null,
           u.notiz,
@@ -107,13 +120,14 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
         targetType: { workoutTargetTypeId: 1, workoutTargetTypeKey: "no.target" },
       };
     });
+    const kraftSport = SPORT_TYPE[w.sport] ?? SPORT_TYPE.kraft;
     return {
       workoutName: w.name,
-      sportType: { sportTypeId: 5, sportTypeKey: "strength_training" },
+      sportType: kraftSport,
       workoutSegments: [
         {
           segmentOrder: 1,
-          sportType: { sportTypeId: 5, sportTypeKey: "strength_training" },
+          sportType: kraftSport,
           workoutSteps: schritte,
         },
       ],
@@ -121,11 +135,8 @@ export function baueGarminWorkoutJson(w: WorkoutStruktur): object {
   }
 
   const schritte = (w.schritte ?? []).map((s) => schrittZuGarmin(s, zaehler));
-  // Rennrad (ep-bodyweight) als Garmin-Radworkout, sonst Laufen
-  const sportType =
-    w.sport === "rad"
-      ? { sportTypeId: 2, sportTypeKey: "cycling" }
-      : { sportTypeId: 1, sportTypeKey: "running" };
+  // Rennrad (ep-bodyweight) als Garmin-Radworkout, Ausdauer/Wandern als Cardio, sonst Laufen
+  const sportType = w.sport === "laufen" || w.sport === "kraft" ? SPORT_TYPE.laufen : SPORT_TYPE[w.sport];
   return {
     workoutName: w.name,
     sportType,

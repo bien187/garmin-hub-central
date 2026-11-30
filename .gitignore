@@ -44,3 +44,6 @@ next-env.d.ts
 # python
 __pycache__/
 *.pyc
+
+# Gesundheitsdaten-Export (scripts/rs/export-ki.mjs) nie einchecken
+*fitness-export-*.md

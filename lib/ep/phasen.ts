@@ -1,10 +1,10 @@
 import { addTage, montagVon, tageDiff } from "@/lib/format";
 import { EP_DATUM, EP_TAG_2, LETZTE_BEINEINHEIT, LETZTE_INTENSITAET, PLAN_START, TAPER_START } from "./konstanten";
 import { athlet } from "@/config/athlet";
-import { phasenVorgabe } from "@/lib/engine/generatoren/rs-gym";
+import { PHASEN as RS_PHASEN } from "@/lib/engine/rs/phasen";
 
 export interface Phase {
-  nr: 1 | 2 | 3 | 4;
+  nr: 1 | 2 | 3 | 4 | 5;
   name: string;
   fokus: string[];
   von: string; // ISO inklusiv
@@ -72,24 +72,11 @@ export function berechnePhasen(niveau: Leistungsniveau = NIVEAU_STANDARD): Phase
 }
 
 /**
- * RS-Phasen (Joël): aus den Restwochen bis zur Einrückung abgeleitet —
- * Basis (> 19 Wochen), Aufbau (10–19), Militärspezifisch (3–9),
- * Einrücken (≤ 2). Grenzen und Fokus aus `phasenVorgabe` (rs-gym),
- * restwochen = ⌈Tage/7⌉ → Wechsel nach 133, 63 und 14 Tagen vor dem Termin.
+ * RS-Phasen (Joël): die fünf Kalenderphasen des RS-Trainingssystems
+ * (lib/engine/rs/phasen.ts) für Countdown und Plan-Kopf.
  */
 function rsPhasen(): Phase[] {
-  const d = EP_DATUM;
-  const grenzen: [1 | 2 | 3 | 4, string, string][] = [
-    [1, PLAN_START, addTage(d, -134)],
-    [2, addTage(d, -133), addTage(d, -64)],
-    [3, addTage(d, -63), addTage(d, -15)],
-    [4, addTage(d, -14), d],
-  ];
-  const restw = { 1: 20, 2: 10, 3: 3, 4: 2 } as const;
-  return grenzen.map(([nr, von, bis]) => {
-    const v = phasenVorgabe(restw[nr]);
-    return { nr, name: v.name, von, bis, fokus: [v.fokus] };
-  });
+  return RS_PHASEN.map((p) => ({ nr: p.nr as Phase["nr"], name: p.name, von: p.von, bis: p.bis, fokus: [p.fokus] }));
 }
 
 function abgeleitetePhasen(niveau: Leistungsniveau): Phase[] {
