@@ -17,6 +17,8 @@ import { formatDatumLang } from "@/lib/format";
 import { aktuellePhase, epCountdown } from "@/lib/ep/phasen";
 import { EP_DATUM } from "@/lib/ep/konstanten";
 import { athlet } from "@/config/athlet";
+import { radBlock } from "@/lib/engine/generatoren/rad-plan";
+import { montagVon } from "@/lib/format";
 import type { DashboardKachel } from "@/config/athletes/schema";
 
 /** Abschnitte, die dieser Athlet ausblendet (config: dashboard.ausgeblendet) */
@@ -60,10 +62,13 @@ export function DashboardAnsicht({
   const verlauf = d.gesundheitVerlauf ?? [];
   const countdown = MIT_ZIEL ? epCountdown(heute) : null;
   const phase = MIT_ZIEL ? aktuellePhase(heute) : null;
+  // Rennrad-Ausrichtung (Jere, Standard): Trainingswoche statt Countdown, EP-Noten im Plan-Tab „EP"
+  const radModus = athlet.features.rennrad && d.profil?.planModus !== "ep";
+  const block = radModus ? radBlock(montagVon(heute)) : null;
   const zweiteSpalte =
     athlet.features.gewicht && zeig("gewicht") ? (
       <GewichtKompakt g={d.gewicht} heute={heute} />
-    ) : athlet.features.epModul && zeig("ep-noten") && d.epPrognose ? (
+    ) : athlet.features.epModul && !radModus && zeig("ep-noten") && d.epPrognose ? (
       <EpWidget prognose={d.epPrognose} />
     ) : null;
   return (
@@ -82,6 +87,11 @@ export function DashboardAnsicht({
           phaseName={phase.name}
           epDatumLang={formatDatumLang(EP_DATUM)}
           titelZusatz={titelZusatz}
+          trainingsWoche={
+            block
+              ? { stunden: d.konsistenz?.wochen.at(-1)?.stunden ?? 0, block: `Block-Woche ${block.woche}/4 · ${block.name}` }
+              : undefined
+          }
         />
       )}
 

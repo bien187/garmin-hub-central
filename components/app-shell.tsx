@@ -4,7 +4,7 @@ import { athlet } from "@/config/athlet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarCheck2, Footprints, Gauge, HeartPulse, Route, Settings } from "lucide-react";
+import { BarChart3, CalendarCheck2, Footprints, Gauge, HeartPulse, Route, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ToastProvider } from "@/components/ui/toast";
 import { Logo } from "@/components/logo";
@@ -18,6 +18,9 @@ const TABS = [
   { href: "/plan", label: "Plan", icon: CalendarCheck2 },
   { href: "/body", label: "Körper", icon: HeartPulse },
 ] as const;
+
+/** Seite „Daten" — nur mit features.datenSeite (Jere), nicht in der Demo */
+const DATEN_TAB = { href: "/daten", label: "Daten", icon: BarChart3 } as const;
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -106,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const vollerPfad = usePathname();
   // Öffentliche Demo unter /demo: gleiche Shell, alle Links bleiben in /demo
   const demo = istDemoPfad(vollerPfad);
+  const tabs = athlet.features.datenSeite && !demo ? [...TABS, DATEN_TAB] : TABS;
   const basis = demo ? DEMO_BASIS : "";
   const pathname = ohneBasis(vollerPfad);
   const ziel = (href: string) => mitBasis(basis, href);
@@ -147,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
-          {TABS.map(({ href, label, icon: Icon }) => {
+          {tabs.map(({ href, label, icon: Icon }) => {
             const aktiv = isActive(pathname, href);
             return (
               <Link
@@ -206,8 +210,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             als zu hohe Navigationsleiste. */}
         {!tastaturOffen && (
           <nav className="nav-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur md:hidden">
-            <div className="grid h-full grid-cols-5">
-              {TABS.map(({ href, label, icon: Icon }) => {
+            <div className={cn("grid h-full", tabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
+              {tabs.map(({ href, label, icon: Icon }) => {
                 const active = isActive(pathname, href);
                 return (
                   <Link

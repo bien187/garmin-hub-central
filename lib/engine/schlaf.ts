@@ -685,8 +685,8 @@ export function regelBewertung(
 /* Empfehlungen, Warnungen, Fazit                                      */
 /* ------------------------------------------------------------------ */
 
-// lastlauf/probe_ep gibt es nur in der Zielplan-Familie (EP)
-const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", "probe_ep"];
+// lastlauf/probe_ep/rad_intervalle gibt es nur in der Zielplan-Familie (Jere)
+const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", "probe_ep", "rad_intervalle"];
 const BEIN_TYPEN = ["kraft", "huegel_intervalle", "langer_lauf", "lastlauf"];
 
 /** Taper/EP-Tag eines Datums — nur für Athleten mit EP-Modul (Jere) */

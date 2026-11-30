@@ -71,6 +71,13 @@ export interface Profil {
   ausgangswerte: Ausgangswerte;
   /** true, sobald Gewicht/HFmax in den Einstellungen bestätigt wurden */
   profilBestaetigt: boolean;
+  /**
+   * Plan-Ausrichtung: „rad" = geführter Plan mit Rennrad-Schwerpunkt
+   * (Standard), „ep" = EP-Vorbereitung (Taper, EP-Disziplinen).
+   */
+  planModus: "rad" | "ep";
+  /** Functional Threshold Power in Watt — nur selbst eingetragen, nie geschätzt */
+  ftpW: number | null;
 }
 
 /**
@@ -90,6 +97,9 @@ export const PROFIL_DEFAULTS: Profil = {
   ausruestung: AUSRUESTUNG_STANDARD,
   ausgangswerte: AUSGANGSWERTE_STANDARD,
   profilBestaetigt: !athlet.profil.platzhalter,
+  // Rennrad-Ausrichtung (ep-bodyweight mit features.rennrad) ist Standard, sonst EP
+  planModus: athlet.features.rennrad ? "rad" : "ep",
+  ftpW: null,
 };
 
 /** Karvonen-Herzfrequenzzonen aus Profil */

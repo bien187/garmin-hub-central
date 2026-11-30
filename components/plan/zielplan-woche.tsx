@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bike, Check, ChevronDown, ChevronLeft, ChevronRight, Flag, RefreshCw, Send, Watch, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { SheetShell } from "@/components/ui/sheet-confirm";
 import { useToast } from "@/components/ui/toast";
 import { Ring } from "@/components/ui/fortschritt";
@@ -72,6 +73,10 @@ interface PlanDaten {
   hinweise: string[];
   anpassungen?: PlanAnpassung[];
   zeitfenster: Record<string, number>;
+  /** Zeitfenster ohne Eintrag (Rennrad: Mo–Fr 60, Sa/So 120; sonst 45) */
+  standardZeitfenster?: Record<string, number>;
+  /** Plan-Ausrichtung (Jere): „rad" (Standard) oder „ep" */
+  modus?: "rad" | "ep";
   rennrad: Rennrad | null;
   nichtVerfuegbar: string[];
 }
@@ -94,6 +99,45 @@ const ICON_TYP: Record<string, string> = {
 };
 const iconTyp = (typ: string) => ICON_TYP[typ] ?? typ;
 
+/** „–", „45′", „1:30 h" */
+function zeitText(min: number): string {
+  if (min <= 0) return "–";
+  if (min < 60) return `${min}′`;
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h`;
+}
+
+/** Zeitfenster eines Tages als Regler (Rennrad-Ausrichtung) — speichert erst beim Loslassen */
+function ZeitfensterRegler({
+  wert,
+  label,
+  disabled,
+  onCommit,
+}: {
+  wert: number;
+  label: string;
+  disabled: boolean;
+  onCommit: (min: number) => void;
+}) {
+  const [lokal, setLokal] = useState(wert);
+  useEffect(() => setLokal(wert), [wert]);
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <Slider
+        aria-label={label}
+        min={0}
+        max={240}
+        step={15}
+        value={[lokal]}
+        disabled={disabled}
+        onValueChange={(v) => setLokal(v[0])}
+        onValueCommit={(v) => v[0] !== wert && onCommit(v[0])}
+        className="min-h-11 flex-1"
+      />
+      <span className="stat-mono w-14 shrink-0 text-right text-xs">{zeitText(lokal)}</span>
+    </div>
+  );
+}
+
 /** Intensität je Typ (Text unter dem Titel) — Kraft mittel, Hartes hoch */
 function intensitaetLabel(typ: string): { label: string; hoch: boolean; locker: boolean } | null {
   switch (typ) {
@@ -106,6 +150,8 @@ function intensitaetLabel(typ: string): { label: string; hoch: boolean; locker: 
     case "intervalle":
     case "huegel_intervalle":
       return { label: "Hoch · Intervalle", hoch: true, locker: false };
+    case "rad_intervalle":
+      return { label: "Hoch · Rad-Intervalle", hoch: true, locker: false };
     case "lastlauf":
     case "marsch":
       return { label: "Marsch mit Last", hoch: true, locker: false };
@@ -178,11 +224,15 @@ function StatusText({ e, fehler }: { e: PlanEinheit; fehler: boolean }) {
 
 /** Icon einer Einheit: EP-Tag und Rennrad mit eigener Glyphe, sonst Bens Kategorien */
 function ZielEinheitIcon({ typ }: { typ: string }) {
-  if (typ === "ep" || typ === "rennrad") {
+  if (typ === "ep" || typ === "rennrad" || typ === "rad_intervalle") {
     const Icon = typ === "ep" ? Flag : Bike;
     return (
       <span className="flex size-6 shrink-0 items-center justify-center">
-        <Icon className={cn("size-4", typ === "ep" ? "text-primary" : "text-blau")} strokeWidth={1.8} aria-hidden />
+        <Icon
+          className={cn("size-4", typ === "ep" ? "text-primary" : typ === "rad_intervalle" ? "text-coral" : "text-blau")}
+          strokeWidth={1.8}
+          aria-hidden
+        />
       </span>
     );
   }
@@ -376,7 +426,7 @@ export function ZielplanWoche() {
             </div>
             {daten && (
               <div className="mt-0.5 text-xs text-muted-foreground">
-                Phase {daten.phase.nr} · {daten.phase.name}
+                {daten.modus === "rad" ? daten.phase.name : `Phase ${daten.phase.nr} · ${daten.phase.name}`}
               </div>
             )}
           </div>
@@ -436,6 +486,7 @@ export function ZielplanWoche() {
                   {(() => {
                     const gesperrt = daten.nichtVerfuegbar.length;
                     if (gesperrt > 0) return `${gesperrt} ${gesperrt === 1 ? "Tag" : "Tage"} ohne Zeit · zum Anpassen öffnen`;
+                    if (daten.modus === "rad") return "Standard: Mo–Fr 1 h, Sa/So 2 h · zum Anpassen öffnen";
                     return FLEXIBEL
                       ? `Alle Tage flexibel (bis ${MAX_MIN} Min) · zum Anpassen öffnen`
                       : "Alle Tage verfügbar · bei Terminen anpassen";
@@ -448,19 +499,21 @@ export function ZielplanWoche() {
           {tageOffen && (
             <div id="trainingstage-liste" className="space-y-1 px-4 pb-3">
               <p className="pb-1 text-xs text-muted-foreground">
-                {FLEXIBEL
+                {daten.modus === "rad"
+                  ? "Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und füllt dein Zeitfenster — ohne Eintrag Mo–Fr 1 h, Sa/So 2 h."
+                  : FLEXIBEL
                   ? `Wie viel Zeit hast du pro Tag? Der Plan wählt die Trainingstage selbst, hält Erholung ein und plant keine Einheit länger als dein Zeitfenster (max. ${MAX_MIN} Min).`
                   : "Markiere, wann du trainieren kannst. Gym-Tage sind fix; der Plan verteilt die übrigen Einheiten neu."}
               </p>
               {daten.rennrad && (
                 <div className="mb-1 flex min-h-11 items-center justify-between gap-3 rounded-md bg-surface px-3 py-2 text-sm">
                   <span>
-                    <span className="block">Rennradfahren einplanen</span>
+                    <span className="block">{daten.modus === "rad" ? "An meinen üblichen Rad-Tagen planen" : "Rennradfahren einplanen"}</span>
                     <span className="block text-xs text-muted-foreground">
                       {daten.rennrad.muster
                         ? `Erkannt aus ${daten.rennrad.muster.fahrten} Fahrten (${daten.rennrad.muster.wochen} Wochen): ${daten.rennrad.muster.tage
                             .map((t) => `${KURZ[t.wochentag]} Ø ${t.dauerMin}′`)
-                            .join(" · ")} — ersetzt lockere Läufe.`
+                            .join(" · ")}${daten.modus === "rad" ? " — Rad-Einheiten bevorzugt dort, lange Ausfahrt am längsten Tag." : " — ersetzt lockere Läufe."}`
                         : "Noch keine regelmässigen Rennradfahrten erkannt (mind. 2 am selben Wochentag)."}
                     </span>
                   </span>
@@ -476,13 +529,13 @@ export function ZielplanWoche() {
                 const datum = addTage(woche, i);
                 const ep = istEpTag(datum);
                 const radTag =
-                  daten.rennrad?.aktiv && datum < TAPER_START
+                  daten.rennrad?.aktiv && (daten.modus === "rad" || datum < TAPER_START)
                     ? daten.rennrad.muster?.tage.find((t) => t.wochentag === i)
                     : undefined;
                 const aktuell = daten.zeitfenster[datum] ?? (daten.nichtVerfuegbar.includes(datum) ? 0 : null);
                 return (
-                  <div key={datum} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                    <span className="shrink-0">
+                  <div key={datum} className="flex min-h-11 items-center justify-between gap-4 text-sm">
+                    <span className={cn("shrink-0", daten.modus === "rad" && "w-28")}>
                       {tag} · {formatDatum(datum)}
                       {radTag && <span className="block text-[11px] text-blau">Rennrad Ø {radTag.dauerMin}′</span>}
                     </span>
@@ -490,6 +543,13 @@ export function ZielplanWoche() {
                       <span className="text-xs font-medium text-primary">EP · fix</span>
                     ) : !FLEXIBEL && GYM_TAGE.includes(i) ? (
                       <span className="text-xs text-muted-foreground">Gym · fix</span>
+                    ) : FLEXIBEL && daten.modus === "rad" ? (
+                      <ZeitfensterRegler
+                        wert={aktuell ?? daten.standardZeitfenster?.[datum] ?? 60}
+                        label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}
+                        disabled={demo || beschaeftigt || datum < heute}
+                        onCommit={(min) => setzeZeitfenster(datum, min)}
+                      />
                     ) : FLEXIBEL ? (
                       <div className="flex gap-1" role="group" aria-label={`${tag} ${formatDatum(datum)}: verfügbare Zeit`}>
                         {ZEITFENSTER_OPTIONEN.map((min) => {
@@ -627,7 +687,8 @@ export function ZielplanWoche() {
               const datum = addTage(woche, i);
               const einheiten = daten.einheiten.filter((e) => e.datum === datum);
               const istHeute = datum === heute;
-              const regel = taperRegelFuerTag(datum);
+              // Rennrad-Ausrichtung: EP im Hintergrund, kein Taper
+              const regel = daten.modus === "rad" ? null : taperRegelFuerTag(datum);
               const epTag = istEpTag(datum);
               return (
                 <li key={datum}>

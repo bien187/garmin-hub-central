@@ -7,7 +7,7 @@ import { WorkoutSchritt, WorkoutStruktur } from "./workout-types";
  * IDs aus dem Connect-Web-Client:
  *  stepType: 1 warmup · 2 cooldown · 3 interval · 4 recovery · 5 rest · 6 repeat
  *  endCondition: 1 lap.button · 2 time (s) · 3 distance (m) · 7 iterations
- *  targetType: 1 no.target · 4 heart.rate.zone · 6 pace.zone (m/s)
+ *  targetType: 1 no.target · 2 power.zone (W) · 4 heart.rate.zone · 6 pace.zone (m/s)
  */
 
 const STEP_TYPE: Record<string, { stepTypeId: number; stepTypeKey: string }> = {
@@ -59,6 +59,10 @@ function schrittZuGarmin(s: WorkoutSchritt, zaehler: { n: number }): GarminStep 
     step.targetType = { workoutTargetTypeId: 6, workoutTargetTypeKey: "pace.zone" };
     step.targetValueOne = 1000 / s.ziel.vonSproKm;
     step.targetValueTwo = 1000 / s.ziel.bisSproKm;
+  } else if (s.ziel?.typ === "watt") {
+    step.targetType = { workoutTargetTypeId: 2, workoutTargetTypeKey: "power.zone" };
+    step.targetValueOne = s.ziel.vonW;
+    step.targetValueTwo = s.ziel.bisW;
   } else if (s.ziel?.typ === "hr") {
     step.targetType = {
       workoutTargetTypeId: 4,

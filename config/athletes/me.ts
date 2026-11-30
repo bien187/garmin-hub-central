@@ -57,6 +57,7 @@ export default definiereAthlet({
     rsMesswerte: false,
     rennrad: false,
     radAnalyse: false,
+    datenSeite: false,
     leistungsanalyse: false,
     ausruestungEinstellungen: false,
     wocheNachSyncNeuBewerten: false,

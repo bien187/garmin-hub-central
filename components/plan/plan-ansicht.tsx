@@ -2,7 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WeekView } from "@/components/plan/week-view";
 import { WorkoutGenerator } from "@/components/plan/workout-generator";
 import { ZielplanAnsicht } from "@/components/plan/zielplan-ansicht";
-import { ZIELPLAN_TABS } from "@/components/plan/zielplan-tabs";
+import { zielplanStartTab } from "@/components/plan/zielplan-tabs";
 import { ZIELPLAN } from "@/lib/engine/variante";
 
 export const PLAN_TABS = ["woche", "generator"] as const;
@@ -14,7 +14,7 @@ const TAB =
 /** Tab-Wert aus `?tab=` prüfen (unbekannt → Woche) */
 export function planStartTab(tab: string | undefined): string {
   // Zielplan (Jere, Joël): eigene Tabs
-  if (ZIELPLAN) return tab && ZIELPLAN_TABS.includes(tab) ? tab : "woche";
+  if (ZIELPLAN) return zielplanStartTab(tab);
   return PLAN_TABS.includes(tab as (typeof PLAN_TABS)[number]) ? (tab as string) : "woche";
 }
 

@@ -48,6 +48,26 @@ describe("Dashboard-Easter-Egg", () => {
     expect(span).not.toMatch(/hidden|sm:inline|md:/); // auch mobil sichtbar
   });
 
+  it("steht auch in der Rennrad-Kopfzeile direkt neben dem Titel „Trainingswoche“", () => {
+    const html = renderToStaticMarkup(
+      createElement(CountdownHero, {
+        wochen: 9,
+        tage: 4,
+        vorbei: false,
+        phaseNr: 1,
+        phaseName: "x",
+        epDatumLang: "Do., 14. Jan. 2027",
+        titelZusatz: DASHBOARD_EASTER_EGG,
+        trainingsWoche: { stunden: 4.7, block: "Block-Woche 1/4 · Aufbau 1/3" },
+      })
+    );
+    const titel = html.indexOf("Trainingswoche");
+    const egg = html.indexOf("Jere du Sigma");
+    expect(titel).toBeGreaterThan(-1);
+    expect(egg).toBeGreaterThan(titel);
+    expect(html.slice(0, egg)).toContain("flex flex-wrap items-baseline");
+  });
+
   it("fehlt ohne Prop — die Komponente zeigt es nicht von selbst", () => {
     expect(hero()).not.toContain("Jere du Sigma");
   });

@@ -55,7 +55,7 @@ export function belegteTage(bestehende: BestandsEintrag[]): string[] {
 
 export function entscheideEintrag(
   e: BestandsEintrag,
-  ctx: { heute: string; gesperrt: string[]; belegt: string[] }
+  ctx: { heute: string; gesperrt: string[]; belegt: string[]; taper?: boolean }
 ): BestandsEntscheid {
   const ergebnis = (aktion: BestandsAktion, grund: string): BestandsEntscheid => ({
     id: e.id,
@@ -66,7 +66,9 @@ export function entscheideEintrag(
   if (e.typ === "ep") return ergebnis("behalten", "EP-Eintrag ist fix");
   if (e.status === "absolviert") return ergebnis("behalten", "bereits absolviert");
   if (e.datum < ctx.heute) return ergebnis("behalten", "liegt in der Vergangenheit");
-  const pruefung = passtZurRegel(e);
+  // Rennrad-Ausrichtung: kein Taper — jeder Eintrag „passt"
+  const mitTaper = ctx.taper !== false;
+  const pruefung = mitTaper ? passtZurRegel(e) : { ok: true as const, grund: undefined };
   if (aufDerUhr(e)) {
     return pruefung.ok
       ? ergebnis("behalten", "liegt auf der Uhr")
@@ -77,7 +79,7 @@ export function entscheideEintrag(
     return ergebnis("ersetzen", "wird neu geplant");
   }
   if (!pruefung.ok) return ergebnis("ersetzen", pruefung.grund ?? "passt nicht zum Taper");
-  const regel = taperRegelFuerTag(e.datum);
+  const regel = mitTaper ? taperRegelFuerTag(e.datum) : null;
   return regel && regel.umfangFaktor < 1
     ? ergebnis("ersetzen", `Taper-Version des Tages (${regel.label})`)
     : ergebnis("behalten", "Tag ist bereits belegt");
@@ -122,10 +124,12 @@ export function planeBestand(inp: {
   heute: string;
   gesperrt: string[];
   belegt?: string[];
+  /** false = Rennrad-Ausrichtung ohne Taper-Regeln */
+  taper?: boolean;
 }): BestandsPlan {
   const belegt = inp.belegt ?? belegteTage(inp.bestehende);
   const entscheide = inp.bestehende.map((e) =>
-    entscheideEintrag(e, { heute: inp.heute, gesperrt: inp.gesperrt, belegt })
+    entscheideEintrag(e, { heute: inp.heute, gesperrt: inp.gesperrt, belegt, taper: inp.taper })
   );
   const aktion = new Map(entscheide.map((d) => [d.id, d]));
   const loeschen = entscheide.filter((d) => d.aktion === "ersetzen").map((d) => d.id);
@@ -140,7 +144,7 @@ export function planeBestand(inp: {
       );
       continue;
     }
-    const minus = vollerUmfangAufUhr(e, d);
+    const minus = inp.taper === false ? null : vollerUmfangAufUhr(e, d);
     if (minus != null) {
       hinweise.push(
         `«${e.titel}» (${formatDatumKurz(e.datum)}) liegt mit vollem Umfang auf der Uhr — im Taper ca. −${minus} % (weniger Sätze bzw. kürzer halten), nichts steigern. Oder «Von der Uhr entfernen» und neu planen.`
@@ -179,7 +183,7 @@ export function planeBestand(inp: {
       if (e.typ === "ep" || typen.has(e.typ)) continue;
       if (e.typ === "ruhe" && bleibt.length > 0) continue;
       if (istLaufTyp(e.typ) && hatLauf) continue;
-      if (!passtZurRegel(e).ok) continue;
+      if (inp.taper !== false && !passtZurRegel(e).ok) continue;
       if (einfuegen.some((v) => v.datum === datum && v.typ === e.typ)) continue;
       einfuegen.push(e);
       typen.add(e.typ);

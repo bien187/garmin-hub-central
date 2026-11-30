@@ -164,6 +164,8 @@ const featuresSchema = z.object({
   rennrad: z.boolean(),
   /** radspezifische Auswertung vergangener Fahrten (km/h, Anstiege, Watt) */
   radAnalyse: z.boolean(),
+  /** Seite „Daten" (Umfang, Summen, Bestwerte, VO2max, Gesundheitstrends) — Jere */
+  datenSeite: z.boolean(),
   /** Leistungsanalyse (Plan → Benchmarks) */
   leistungsanalyse: z.boolean(),
   /** Einstellungen → Ausrüstung & Ausgangslage */

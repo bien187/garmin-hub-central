@@ -51,6 +51,9 @@ export async function POST(req: NextRequest) {
     };
   }
   if (typeof body.profilBestaetigt === "boolean") patch.profilBestaetigt = body.profilBestaetigt;
+  if (body.planModus === "rad" || body.planModus === "ep") patch.planModus = body.planModus;
+  if (body.ftpW === null) patch.ftpW = null;
+  else if (typeof body.ftpW === "number" && body.ftpW >= 50 && body.ftpW <= 600) patch.ftpW = Math.round(body.ftpW);
 
   const profil = await speichereProfil(patch);
   return NextResponse.json({ ok: true, profil });

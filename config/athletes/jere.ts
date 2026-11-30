@@ -28,7 +28,7 @@ export default definiereAthlet({
     groesseCm: 180,
     ruhepuls: 60,
     hfMax: 195,
-    wochenBudgetH: 4.5,
+    wochenBudgetH: 7, // Rennrad-Schwerpunkt (seit 08.11.2026)
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: true,
@@ -92,6 +92,7 @@ export default definiereAthlet({
     rsMesswerte: false,
     rennrad: true,
     radAnalyse: true,
+    datenSeite: true,
     leistungsanalyse: true,
     ausruestungEinstellungen: true,
     wocheNachSyncNeuBewerten: true,

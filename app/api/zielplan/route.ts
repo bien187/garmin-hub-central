@@ -7,7 +7,9 @@ import { requireSession } from "@/lib/api";
 import { nurZielplan } from "@/lib/feature-route";
 import { ladeAnpassungen, ladeRennrad, ladeZeitfenster } from "@/lib/server/plan-service";
 import { ladeProfil } from "@/lib/profile";
-import { MIN_SLOT_MIN } from "@/lib/engine/generatoren/zielplan";
+import { MIN_SLOT_MIN, STANDARD_VERFUEGBAR_MIN } from "@/lib/engine/generatoren/zielplan";
+import { radBlock, standardZeit } from "@/lib/engine/generatoren/rad-plan";
+import { BODYWEIGHT } from "@/lib/engine/variante";
 import { feature } from "@/config/athlet";
 
 /**
@@ -34,8 +36,20 @@ export async function GET(req: NextRequest) {
     .where(eq(tables.appSettings.key, `plan_hinweise_${montag}`));
 
   const profil = await ladeProfil();
-  const phase = aktuellePhase(montag, profil.niveau);
+  // Rennrad-Ausrichtung (Jere, Standard): Block-Woche statt EP-Phase
+  const radModus = BODYWEIGHT && feature("rennrad") && profil.planModus !== "ep";
+  const block = radBlock(montag);
+  const phase = radModus
+    ? { nr: block.woche, name: `Block-Woche ${block.woche}/4 · ${block.name}`, fokus: [block.fokus].flat() }
+    : aktuellePhase(montag, profil.niveau);
   const zeitfenster = await ladeZeitfenster(montag);
+  // Zeitfenster, die gelten, wenn ein Tag nicht eingetragen ist
+  const standardZeitfenster = Object.fromEntries(
+    Array.from({ length: 7 }, (_, i) => {
+      const d = addTage(montag, i);
+      return [d, radModus ? standardZeit(d) : STANDARD_VERFUEGBAR_MIN];
+    })
+  );
 
   return NextResponse.json({
     montag,
@@ -44,6 +58,8 @@ export async function GET(req: NextRequest) {
     hinweise: (hinweise?.value as string[] | undefined) ?? [],
     anpassungen: await ladeAnpassungen(montag),
     zeitfenster,
+    standardZeitfenster,
+    modus: radModus ? "rad" : "ep",
     // Rennrad-Schalter nur für Athleten mit features.rennrad
     rennrad: feature("rennrad") ? await ladeRennrad().catch(() => null) : null,
     // gesperrte Tage = Tage mit zu wenig Zeit
