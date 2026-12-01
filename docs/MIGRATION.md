@@ -59,8 +59,9 @@ Texte, Vercel-Projekte). Annahmen, die vor dem Umstieg zu prüfen sind:
   Gym-Tage Mo/Do, Rumpf Mi und RS-Datum 15.02.2027 kommen jetzt aus der
   Konfiguration — **hatte Joël sie in seinen Einstellungen geändert**, gelten
   seine gespeicherten Werte nicht mehr (siehe Prüfung unten).
-- **Jere:** DB- und Garmin-Fingerprint fehlen (Zugangsdaten nur in Vercel);
-  Werte aus dem ersten Build-Log eintragen.
+- **Jere:** DB-Fingerprint aus dem Build-Log eingetragen (01.12.2026); der
+  Garmin-Fingerprint erscheint erst im ersten Produktions-Build (Garmin-Zugang
+  nur für Production gesetzt) — dann in `config/athletes/jere.ts` eintragen.
 
 ## Datenbanken
 
