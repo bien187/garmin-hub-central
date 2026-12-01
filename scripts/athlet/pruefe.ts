@@ -68,12 +68,17 @@ export function pruefeDeployment(
 
   /* 2. Branch und Lock-Datei */
   const branch = env.VERCEL_GIT_COMMIT_REF ?? env.GITHUB_HEAD_REF ?? env.GITHUB_REF_NAME;
+  // Produktiv: der Athleten-Branch und ggf. die persönliche Erweiterungs-Branch (z. B. `ben`)
+  const erlaubt = [a.deployment.branch, ...(a.deployment.persoenlicherBranch ? [a.deployment.persoenlicherBranch] : [])];
+  const fremdePersoenliche = andere.find((x) => x.deployment.persoenlicherBranch != null && x.deployment.persoenlicherBranch === branch);
   if (produktion) {
     if (!lock) r.fehler.push("Produktions-Build ohne config/athlete.lock — nur athlete/<id>-Branches dürfen produktiv deployt werden.");
-    if (branch !== a.deployment.branch)
-      r.fehler.push(`Produktions-Build vom Branch "${branch ?? "?"}" — erlaubt ist nur ${a.deployment.branch}.`);
+    if (!branch || !erlaubt.includes(branch))
+      r.fehler.push(`Produktions-Build vom Branch "${branch ?? "?"}" — erlaubt ist nur ${erlaubt.join(" oder ")}.`);
   } else if (branch?.startsWith("athlete/") && branch !== a.deployment.branch) {
     r.fehler.push(`Branch ${branch} baut Athlet "${id}" — erwartet ${a.deployment.branch}.`);
+  } else if (fremdePersoenliche) {
+    r.fehler.push(`Branch ${branch} gehört zu Athlet "${fremdePersoenliche.id}" — nicht zu "${id}".`);
   }
 
   /* 3. Vercel-Projekt und Domain */

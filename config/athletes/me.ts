@@ -65,6 +65,8 @@ export default definiereAthlet({
     leistungsanalyse: false,
     ausruestungEinstellungen: false,
     wocheNachSyncNeuBewerten: false,
+    // Gym-Bereich: persönliche Erweiterung auf der Branch `ben` (docs/GYM.md)
+    gym: true,
   },
   dashboard: { ausgeblendet: [] },
   design: {
@@ -79,6 +81,8 @@ export default definiereAthlet({
   garmin: { kontoFingerprint: "5eb75f76c8627788" },
   deployment: {
     branch: "athlete/me",
+    // Produktion baut `ben` (= athlete/me + Gym-Bereich); athlete/me bleibt als Basis
+    persoenlicherBranch: "ben",
     vercelProjekt: "garmin-hub",
     vercelProjektId: "prj_B5oU0uZADSuQeOSIEPiOGX4LjbA8",
     domains: ["garmin-hub.vercel.app"],

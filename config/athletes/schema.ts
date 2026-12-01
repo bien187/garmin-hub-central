@@ -184,6 +184,12 @@ const featuresSchema = z.object({
   ausruestungEinstellungen: z.boolean(),
   /** Restwoche nach jedem Sync neu verteilen */
   wocheNachSyncNeuBewerten: z.boolean(),
+  /**
+   * Gym-Bereich (Krafttraining aus Garmin, Vorlagen, Matching, Review,
+   * Historie, Rekorde) — persönliche Erweiterung, nur auf der Branch `ben`
+   * (docs/GYM.md). Routen mit `nurMitFeature("gym")` abgesichert.
+   */
+  gym: z.boolean(),
 });
 
 const designSchema = z.object({
@@ -204,6 +210,16 @@ const designSchema = z.object({
 const deploymentSchema = z.object({
   /** permanenter Git-Branch dieser Instanz */
   branch: z.string().regex(/^athlete\/[a-z0-9-]+$/),
+  /**
+   * Persönliche Erweiterungs-Branch (z. B. `ben` mit dem Gym-Bereich): darf
+   * zusätzlich zu `branch` produktiv deployt werden, bekommt gemeinsame
+   * Änderungen nur über `branch` und wird nie nach main gemergt. null = keine.
+   */
+  persoenlicherBranch: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/, "ohne Schrägstrich (nie athlete/… oder feature/…)")
+    .refine((b) => b !== "main", "main ist nie eine persönliche Branch")
+    .nullable(),
   vercelProjekt: z.string().min(1),
   vercelProjektId: z.string().regex(/^prj_[A-Za-z0-9]+$/),
   /** erlaubte Produktions-Domains (ohne Protokoll) */

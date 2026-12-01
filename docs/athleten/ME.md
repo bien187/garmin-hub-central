@@ -32,6 +32,7 @@ Rauschen der animierten Karte (≈ 100 Pixel, auch Original gegen Original).
 
 | Merkmal | Grund |
 |---|---|
+| Gym-Bereich (`features.gym`, Branch `ben`) | persönliche Erweiterung: Krafttraining aus Garmin, Vorlagen, Matching, Historie, Rekorde — nie in der gemeinsamen Version ([GYM.md](../GYM.md)) |
 | Smart Weight Tracking mit Garmin-Waage (`features.gewicht`) | nur Ben besitzt die Waage (Index S2); Sync-Typ `gewicht`, Messprotokoll, Körperzusammensetzung ([GEWICHT.md](../GEWICHT.md)) |
 | Öffentliche Demo `/demo` (`features.demo`) | Portfolio-Demo mit fiktiven Daten; bei Jere/Joël privat |
 | Texte mit „FR 265" (`design.uhr`) | Bens Uhr |
