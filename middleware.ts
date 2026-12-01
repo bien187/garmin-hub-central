@@ -31,7 +31,10 @@ const CSP = [
   `connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com ${KARTEN_RASTER} https://brouter.de`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  "upgrade-insecure-requests",
+  // Nur in Produktion (HTTPS): Safari/WebKit würde sonst auch auf
+  // http://localhost alle CSS-/JS-/Font-Anfragen auf https umschreiben —
+  // der Dev-Server lädt dann ohne Styles.
+  ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 function mitCsp(res: NextResponse): NextResponse {
