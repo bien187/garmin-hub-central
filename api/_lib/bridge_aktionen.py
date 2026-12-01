@@ -13,11 +13,13 @@ from .garmin_client import get_client
 
 
 def sync(body: dict) -> dict:
-    """Ein Sync-Chunk. Body: {"typ": "activities" | "health" | "schlaf" | "zonen" | "gewicht"}
+    """Ein Sync-Chunk. Body: {"typ": "activities" | "health" | "schlaf" | "zonen" | "gewicht" | "kraft"}
 
     Antwort: {"ok": true, "typ": ..., "verarbeitet": n, "hasMore": bool}
     health/schlaf zusätzlich "schlafDaten" (Datumsstrings der geschriebenen
     Nächte); schlaf zusätzlich "fortschritt" und "backfillDone".
+    kraft (Gym-Bereich, Branch ben): Backfill der rohen Kraftsätze, mit
+    "fortschritt" {erledigt, gesamt}.
     """
     typ = body.get("typ", "activities")
     con = dbmod.connect()
@@ -25,6 +27,11 @@ def sync(body: dict) -> dict:
         if typ == "schlaf":
             # Backfill fertig → sofort hasMore=false, ohne Garmin-Login
             fertig = sync_logic.schlaf_backfill_fertig(con)
+            if fertig:
+                return {"ok": True, "typ": typ, **fertig}
+        if typ == "kraft":
+            # Nichts nachzuholen → sofort fertig, ohne Garmin-Login
+            fertig = sync_logic.kraft_backfill_fertig(con)
             if fertig:
                 return {"ok": True, "typ": typ, **fertig}
         garmin = get_client(con)
@@ -36,6 +43,8 @@ def sync(body: dict) -> dict:
             result = sync_logic.sync_hr_zonen(con, garmin)
         elif typ == "gewicht":
             result = sync_logic.sync_gewicht(con, garmin)
+        elif typ == "kraft":
+            result = sync_logic.sync_kraft(con, garmin)
         else:
             result = sync_logic.sync_activities(con, garmin)
         dbmod.append_sync_log(

@@ -7,6 +7,7 @@ wird pausiert (Rate-Limit-Schonung); ein Zeitbudget bricht den Chunk
 rechtzeitig vor dem Function-Timeout ab.
 """
 import datetime as dt
+import hashlib
 import json
 import time
 
@@ -191,12 +192,140 @@ def _lade_streams(con, garmin, activity_id):
             )
 
 
+# ---------------------------------------------------- Gym-Bereich (Ebene 1)
+# Persönliche Erweiterung (Branch ben, docs/GYM.md): die unveränderte
+# Garmin-Antwort je Abruf in gym_garmin_roh — nur anhängen, nie ändern.
+
+KRAFT_CHUNK = 10
+KRAFT_MAX_VERSUCHE = 3
+_KRAFT_TYP_SQL = "(a.typ LIKE '%strength%' OR a.typ LIKE '%fitness%')"
+
+
+def kraft_roh_hash(data) -> str:
+    """sha256 der kanonischen JSON-Form (Schlüsselreihenfolge egal)."""
+    kanonisch = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(kanonisch.encode("utf-8")).hexdigest()
+
+
+def _speichere_kraft_roh(con, activity_id, data) -> bool:
+    """Rohantwort anhängen (gleicher Hash = schon vorhanden). Fehlt die
+    Tabelle (Migration noch nicht gelaufen), bleibt alles andere unberührt."""
+    try:
+        con.run(
+            """
+            INSERT INTO gym_garmin_roh (activity_id, hash, antwort)
+            VALUES (:id, :h, CAST(:a AS jsonb))
+            ON CONFLICT (activity_id, hash) DO NOTHING
+            """,
+            id=activity_id,
+            h=kraft_roh_hash(data),
+            a=json.dumps(data, ensure_ascii=False),
+        )
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _gym_tabelle_da(con) -> bool:
+    rows = con.run("SELECT to_regclass('public.gym_garmin_roh') IS NOT NULL")
+    return bool(rows and rows[0][0])
+
+
+def _kraft_offen(con, gesperrt, limit):
+    """Kraft-Aktivitäten ohne Rohdaten, neueste zuerst (ohne gesperrte)."""
+    rows = con.run(
+        f"""
+        SELECT a.id FROM activities a
+        WHERE a.deleted_at IS NULL AND {_KRAFT_TYP_SQL}
+          AND NOT EXISTS (SELECT 1 FROM gym_garmin_roh r WHERE r.activity_id = a.id)
+        ORDER BY a.start_zeit DESC
+        LIMIT :n
+        """,
+        n=limit + len(gesperrt),
+    )
+    return [r[0] for r in rows if str(r[0]) not in gesperrt][:limit]
+
+
+def _kraft_fortschritt(con) -> dict:
+    rows = con.run(
+        f"""
+        SELECT count(*),
+               count(*) FILTER (WHERE EXISTS (
+                   SELECT 1 FROM gym_garmin_roh r WHERE r.activity_id = a.id))
+        FROM activities a
+        WHERE a.deleted_at IS NULL AND {_KRAFT_TYP_SQL}
+        """
+    )
+    gesamt, erledigt = (rows[0] if rows else (0, 0))
+    return {"erledigt": int(erledigt or 0), "gesamt": int(gesamt or 0)}
+
+
+def _kraft_gesperrt(state) -> set:
+    return {k for k, v in (state.get("fehlversuche") or {}).items() if v >= KRAFT_MAX_VERSUCHE}
+
+
+def kraft_backfill_fertig(con):
+    """Nichts mehr nachzuholen → Antwort ohne Garmin-Login, sonst None."""
+    if not _gym_tabelle_da(con):
+        return {"verarbeitet": 0, "hasMore": False, "hinweis": "gym_garmin_roh fehlt (Migration)"}
+    state = dbmod.get_sync_state(con, "kraft") or {}
+    if _kraft_offen(con, _kraft_gesperrt(state), 1):
+        return None
+    return {"verarbeitet": 0, "hasMore": False, "fortschritt": _kraft_fortschritt(con)}
+
+
+def sync_kraft(con, garmin) -> dict:
+    """Ein Chunk Kraft-Backfill: Rohantworten für historische Krafttrainings
+    nachholen (neue holt sync_activities direkt). Ein Garmin-Request pro
+    Aktivität, Pause dazwischen, Zeitbudget; Aktivitäten, die dreimal
+    scheitern, werden übersprungen (sichtbar in sync_state["kraft"])."""
+    start_ts = time.monotonic()
+    state = dbmod.get_sync_state(con, "kraft") or {}
+    fehlversuche = dict(state.get("fehlversuche") or {})
+    offen = _kraft_offen(con, _kraft_gesperrt(state), KRAFT_CHUNK)
+    verarbeitet = 0
+    for aid in offen:
+        if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+            break
+        try:
+            data = garmin.get_activity_exercise_sets(aid)
+            ok = _speichere_kraft_roh(con, aid, data)
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            state["letzterFehler"] = {
+                "activityId": aid,
+                "fehler": type(e).__name__,
+                "zeit": dt.datetime.utcnow().isoformat() + "Z",
+            }
+        if ok:
+            fehlversuche.pop(str(aid), None)
+        else:
+            fehlversuche[str(aid)] = fehlversuche.get(str(aid), 0) + 1
+        _pause()
+        verarbeitet += 1
+        if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+            break
+    state["fehlversuche"] = fehlversuche
+    has_more = bool(_kraft_offen(con, _kraft_gesperrt(state), 1))
+    state["backfillDone"] = not has_more
+    state["lastSyncAt"] = dt.datetime.utcnow().isoformat() + "Z"
+    dbmod.set_sync_state(con, "kraft", state)
+    return {
+        "verarbeitet": verarbeitet,
+        "hasMore": has_more,
+        "fortschritt": _kraft_fortschritt(con),
+        "uebersprungen": len(_kraft_gesperrt(state)),
+    }
+
+
 def _lade_kraft_saetze(con, garmin, activity_id):
     try:
         data = garmin.get_activity_exercise_sets(activity_id)
     except Exception:
         return
     _pause()
+    # Gym-Bereich, Ebene 1: Original sichern, bevor irgendetwas ausgewertet wird
+    _speichere_kraft_roh(con, activity_id, data)
     sets = (data or {}).get("exerciseSets") or []
     i = 0
     for s in sets:

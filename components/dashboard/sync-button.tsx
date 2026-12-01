@@ -14,6 +14,7 @@ type SyncPhase =
   | "activities"
   | "health"
   | "gewicht"
+  | "kraft"
   | "schlaf"
   | "finalize"
   | "fehler";
@@ -31,9 +32,9 @@ type SyncPhase =
  * `stand`: fertiger Text zum letzten Sync (z.B. „Stand 06:35"), auch vom
  * nächtlichen Cron — im Ruhezustand neben dem Symbol.
  */
-/** Sync-Phasen; die Wägungen der Waage nur mit features.gewicht (Ben) */
-const SYNC_TYPEN = (["zonen", "activities", "health", "gewicht", "schlaf"] as const).filter(
-  (t) => t !== "gewicht" || feature("gewicht")
+/** Sync-Phasen; die Wägungen der Waage nur mit features.gewicht (Ben), Kraft-Historie nur mit features.gym */
+const SYNC_TYPEN = (["zonen", "activities", "health", "gewicht", "kraft", "schlaf"] as const).filter(
+  (t) => (t !== "gewicht" || feature("gewicht")) && (t !== "kraft" || feature("gym"))
 );
 
 export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolean; stand?: string | null }) {
@@ -41,6 +42,7 @@ export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolea
   const [phase, setPhase] = useState<SyncPhase>("idle");
   const [chunks, setChunks] = useState(0);
   const [schlaf, setSchlaf] = useState<{ erledigt: number; gesamt: number } | null>(null);
+  const [kraft, setKraft] = useState<{ erledigt: number; gesamt: number } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [aktualisiert, starteAktualisierung] = useTransition();
   const laeuft = (phase !== "idle" && phase !== "fehler") || aktualisiert;
@@ -60,6 +62,7 @@ export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolea
     setFehler(null);
     setChunks(0);
     setSchlaf(null);
+    setKraft(null);
     let schlafFehler: string | null = null;
     try {
       for (const typ of SYNC_TYPEN) {
@@ -80,11 +83,17 @@ export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolea
                 : (data.error ?? "Sync fehlgeschlagen");
             // Schlaf- und Gewichts-Backfill blockieren die Berechnung nicht;
             // der Rest folgt beim nächsten Sync
-            if ((typ === "schlaf" || typ === "gewicht") && data.code !== "mfa_required") {
-              schlafFehler = `${typ === "schlaf" ? "Schlaf-Historie" : "Gewicht"}: ${meldung}`;
+            if ((typ === "schlaf" || typ === "gewicht" || typ === "kraft") && data.code !== "mfa_required") {
+              schlafFehler = `${typ === "schlaf" ? "Schlaf-Historie" : typ === "kraft" ? "Kraft-Historie" : "Gewicht"}: ${meldung}`;
               break;
             }
             throw new Error(meldung);
+          }
+          if (typ === "kraft" && data.fortschritt) {
+            setKraft({
+              erledigt: Number(data.fortschritt.erledigt) || 0,
+              gesamt: Number(data.fortschritt.gesamt) || 0,
+            });
           }
           if (typ === "schlaf" && data.fortschritt) {
             setSchlaf({
@@ -165,6 +174,10 @@ export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolea
           ? `Gesundheit ${chunks}`
           : phase === "gewicht"
             ? "Gewicht"
+            : phase === "kraft"
+              ? kraft && kraft.gesamt > 0
+                ? `Kraft-Historie ${kraft.erledigt}/${kraft.gesamt}`
+                : "Kraft-Historie"
             : phase === "schlaf"
               ? schlaf && schlaf.gesamt > 0
                 ? `Schlaf-Historie ${schlaf.erledigt}/${schlaf.gesamt}`

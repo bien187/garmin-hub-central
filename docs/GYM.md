@@ -57,8 +57,8 @@ Der Parser wird gegen echte Antworten geprüft (Projektregel: Feldnamen nie
 raten). Einmalig lokal:
 
 ```bash
-# 1. Python-Umgebung ausserhalb von iCloud
-python3 -m venv ~/.venvs/garmin-hub && ~/.venvs/garmin-hub/bin/pip install -r requirements.txt
+# 1. Python-Umgebung ausserhalb von iCloud (Homebrew-Python ≥ 3.10; die System-Python 3.9 ist zu alt für garminconnect)
+/opt/homebrew/bin/python3 -m venv ~/.venvs/garmin-hub && ~/.venvs/garmin-hub/bin/pip install -r requirements.txt
 # 2. Zugangsdaten der eigenen Instanz (DATABASE_URL, TOKEN_ENC_KEY) nach .env.local
 vercel link --project garmin-hub && vercel env pull .env.local --environment=production
 # 3. Die letzten 3 Krafttrainings sichern (IDs, Namen und Orte werden entfernt)
@@ -108,12 +108,26 @@ Ergebnis: `tests/fixtures/garmin/kraft/<nr>/exercise_sets.json` und
   `importiereKrafttrainings()` auf (idempotent, Fehler je Aktivität sichtbar).
   Keine neue Python-Datei, keine neue Vercel-Function.
 
+## Stand Phase 1 (Datenmodell und Import)
+
+| Teil | Datei |
+|---|---|
+| Schema (11 Tabellen, 3 Ebenen) | `lib/db/schema-gym.ts`, Migration `drizzle/gym/0001_gym.sql` (läuft nach den gemeinsamen, `GYM_MIGRATIONEN` in `scripts/db/migrationsplan.mjs`) |
+| Rohspeicher | `api/_lib/sync_logic.py`: `_lade_kraft_saetze` sichert die Antwort in `gym_garmin_roh`, bevor `strength_sets` wie bisher befüllt wird |
+| Backfill | Sync-Typ `kraft` (Bridge, `/api/sync`, Sync-Knopf „Kraft-Historie x/y", Cron zuletzt); 10 Aktivitäten je Chunk, nach 3 Fehlversuchen übersprungen (`sync_state["kraft"]`) |
+| Parser | `lib/gym/garmin/parser.ts` — Gramm → kg, fehlende Werte `null`, Pausen aus REST-Sätzen; `startTime` noch ungeprüft |
+| Übungsblöcke | `lib/gym/engine/bloecke.ts` — gleiche Kategorie, oder gleiches Gewicht + kurze Pause + überlappende bzw. fehlende Erkennung |
+| Import | `lib/gym/server/import.ts` (+ `import-service.ts`, aus `recomputeAll()` mit `features.gym`): idempotent, eine Transaktion je Workout, bestätigte/korrigierte Workouts nie überschrieben, Nicht-Kraft-Aktivitäten gemerkt (`sync_state["gym_ignoriert"]`), Stand in `sync_state["gym_import"]` |
+| Tests | `lib/gym/**/__tests__`, `lib/db/__tests__/schema-gym.test.ts` (PGlite), `scripts/garmin/test_kraft_sync.py` |
+
+Bis zum Matching (Phase 3) landen alle Workouts als „Prüfen" mit offenen Übungen.
+
 ## Phasen
 
 | Phase | Inhalt | Stand |
 |---|---|---|
 | 0 | Branch, Schalter `gym`, `persoenlicherBranch`, CI-Leckschutz, Push-Schutz, Fixture-Skript, Doku | erledigt — Fixtures stehen aus |
-| 1 | Datenmodell, Rohspeicher, Backfill `kraft`, Parser, Import-Gerüst | offen |
+| 1 | Datenmodell, Rohspeicher, Backfill `kraft`, Parser, Import-Gerüst | erledigt — Parser an echten Fixtures prüfen, sobald vorhanden |
 | 2 | Übungsbibliothek, Favoriten, Pläne/Vorlagen | offen |
 | 3 | Matching, Review, Alias-Lernen, Korrekturprotokoll | offen |
 | 4 | Verlauf, Kalender, Gym-Übersicht | offen |

@@ -15,6 +15,13 @@ export const FOLGEMIGRATIONEN = [
   "0005_rs_trainingssystem.sql",
 ];
 
+/**
+ * Gym-Bereich (persönliche Erweiterung, nur Branch `ben`, docs/GYM.md):
+ * eigener Ordner, damit die Nummern nie mit den gemeinsamen kollidieren.
+ * Läuft nach den gemeinsamen Migrationen, idempotent.
+ */
+export const GYM_MIGRATIONEN = ["gym/0001_gym.sql"];
+
 export function migrationsplan(datenbankHatTabellen) {
-  return [datenbankHatTabellen ? "angleichen.sql" : "0000_init.sql", ...FOLGEMIGRATIONEN];
+  return [datenbankHatTabellen ? "angleichen.sql" : "0000_init.sql", ...FOLGEMIGRATIONEN, ...GYM_MIGRATIONEN];
 }
