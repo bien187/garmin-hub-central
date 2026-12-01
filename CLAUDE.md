@@ -91,7 +91,7 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - Commit-Messages deutsch: `feat: …`, `fix: …`, `docs: …`, `test: …`.
 - Datum als ISO-String `YYYY-MM-DD`, „heute" in Europe/Zurich (`heuteIso()`, `addTage()`, `tageDiff()` in `lib/format.ts`).
 - Engine (`lib/engine/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
-- Trainingsplan Ben (fitness-block): fester Rhythmus Mo Gym · Di Intervalle · Mi Zone 2 · Do Gym ·
+- Trainingsplan Ben (fitness-block): fester Rhythmus Mo Gym · Di Intervalle (nur norwegisches 4×4) · Mi Zone 2 · Do Gym ·
   Fr Ruhe · Sa/So frei (`lib/engine/plan.ts`), 4-Wochen-Block ab `PROGRAMM_START`
   (= `ziel.vorbereitungAb`, `lib/engine/block.ts`). Planwochen davor sind Archiv (neutral,
   schreibgeschützt). In Bens App keine Noten-, Prüfungs- oder EP-Logik; das EP-Modul gehört

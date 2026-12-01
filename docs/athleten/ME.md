@@ -21,7 +21,7 @@ Rauschen der animierten Karte (≈ 100 Pixel, auch Original gegen Original).
 
 - Ziel **Personal Fitness & Running Performance** ohne Zieltermin
   (`ziel.art = "fitness"`), keine EP, kein Taper, kein EP-Modul.
-- Generator **`fitness-block`**: fester Wochenrhythmus Mo Gym · Di Intervalle ·
+- Generator **`fitness-block`**: fester Wochenrhythmus Mo Gym · Di Intervalle (nur norwegisches 4×4, Entlastungswoche 3×4) ·
   Mi Zone 2 · Do Gym · Fr Ruhe · Sa/So frei in 4-Wochen-Blöcken
   (`lib/engine/plan.ts`, `block.ts`), Anpassung nach jedem Sync
   (`plan-anpassung.ts`), Läufe auf Di/Mi verteilbar
