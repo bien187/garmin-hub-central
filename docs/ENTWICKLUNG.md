@@ -70,11 +70,18 @@ anderen aber **ausgeschaltet** und ihre Bundles enthalten keine Daten von Jere
 
 ## Andere Trainingslogik
 
-Grosse Unterschiede im Trainingsplan → eigener Generator in
-`lib/engine/generatoren/` mit der Schnittstelle aus `lib/engine/plan.ts`
-(`generiereWochenplan`, `z2Lauf`, `wendeTaperAn`, `erzwingeTaperGrenzen`),
-Eintrag im Enum `training.generator` und in `GENERATOREN`. Kleine
-Unterschiede über `jeVariante(gym, bodyweight)` bzw. Konfigurationswerte.
+Drei Plan-Familien (Wahl über `training.generator`, Weichen in
+`lib/engine/variante.ts`, Einstieg `lib/server/plan-service.ts`):
+
+- `fitness-block` (Ben): `lib/engine/plan.ts`, `lib/server/fitness-plan-service.ts`, `/api/plan*`
+- `ep-bodyweight` (Jere): `lib/engine/generatoren/zielplan.ts` (Dispatcher),
+  `lib/server/zielplan-service.ts`, `/api/zielplan*`
+- `rs-gym` (Joël): `lib/engine/generatoren/rs-gym.ts`, `lib/engine/rs/`,
+  `lib/server/rs-plan-service.ts`, `/api/rs/*`, `components/rs/`
+
+Grosse Unterschiede → eigene Familie bzw. eigener Generator mit eigenem
+Service und eigenen Routen; kleine Unterschiede über Konfigurationswerte oder
+`feature()`. Bens Dateien bleiben dabei unangetastet.
 
 ## Tests
 
@@ -127,3 +134,14 @@ ATHLETE_ID=me pnpm test:isolation
 ATHLETE_ID=me pnpm athlet:pruefen
 pnpm db:migrate              # eigene DB (DATABASE_URL in .env.local)
 ```
+
+## Nachweis „Bens App bleibt identisch"
+
+Vor jedem Merge, der geteilte Komponenten berührt: Bens Seiten mit dem
+letzten Stand von `athlete/me` (bzw. Bens Original) vergleichen —
+`scripts/athlet/vergleiche-seiten.mjs` (Anleitung im Dateikopf). Prüft alle
+Demo-Seiten mobil und Desktop auf Pixel, sichtbaren Text und DOM-Struktur.
+Erwartet: Text und Struktur überall gleich, Pixel 0 bis auf das bekannte
+Rauschen der animierten Karte (≈ 100 Pixel). Weichen für Joël/Jere so bauen,
+dass für Ben derselbe DOM entsteht (z. B. `feature("…") ? <Neu/> : <Alt/>`).
+

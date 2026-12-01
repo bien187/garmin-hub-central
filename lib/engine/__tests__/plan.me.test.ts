@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { erzwingeTaperGrenzen, generiereWochenplan, PlanEinheit, PlanInput } from "../plan";
-import { minutenAusTitel, passtZurRegel } from "../taper";
-import { planeVerfuegbarkeit } from "../verfuegbarkeit";
+import {
+  generiereWochenplan,
+  klimmzugMaxAusSaetzen,
+  LANGER_LAUF_AB,
+  PlanInput,
+  Z2_MAX,
+  Z2_MAX_ENTLASTUNG,
+  Z2_MIN,
+} from "../plan";
+import { geplanteDauerS } from "../einheit";
+import { istLaufTyp, minutenAusTitel } from "../plan-typen";
 
+/** Montag, 23.11.2026 = erste Woche des Programms */
 const basis: PlanInput = {
-  wochenstart: "2026-07-20",
-  phaseNr: 1,
-  restwochen: 17,
-  wochenIndex: 0,
-  vorwocheLaufMin: 180,
+  wochenstart: "2026-11-23",
+  blockWoche: 1,
+  vorwocheLaufMin: 95,
   tsb: 0,
   acwr: 1.0,
   muscleState: {},
-  benchmarks: { klimmzuege: 7, rumpfSeitlichS: 70, rumpfDorsalS: 90 },
+  klimmzugMax: 8,
   readiness: 70,
   paces: null,
   zonen: {
@@ -20,36 +27,116 @@ const basis: PlanInput = {
     z4: { von: 168, bis: 183 },
     z5: { von: 183, bis: 197 },
   },
-  letztesLastKg: 0,
 };
 
-describe("generiereWochenplan", () => {
-  it("Phase 1: Intervalle, langer Lauf, 3× Rumpf, Klimmzüge", () => {
-    const plan = generiereWochenplan(basis);
-    const typen = plan.einheiten.map((e) => e.typ);
-    expect(typen).toContain("intervalle");
-    expect(typen).toContain("langer_lauf");
-    expect(typen.filter((t) => t === "rumpf")).toHaveLength(3);
-    expect(typen).toContain("klimmzuege");
+const amTag = (plan: ReturnType<typeof generiereWochenplan>, i: number) =>
+  plan.einheiten.filter((e) => e.datum === ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"][i]);
+
+describe("generiereWochenplan — fester Wochenrhythmus", () => {
+  const plan = generiereWochenplan(basis);
+
+  it("Mo und Do Gym", () => {
+    expect(amTag(plan, 0).map((e) => e.typ)).toEqual(["kraft"]);
+    expect(amTag(plan, 3).map((e) => e.typ)).toEqual(["kraft"]);
   });
 
-  it("Phase 2: Lastlauf mit +2 kg Progression, Hügel-Intervalle", () => {
-    const plan = generiereWochenplan({ ...basis, phaseNr: 2, letztesLastKg: 8, wochenIndex: 5 });
-    const lastlauf = plan.einheiten.find((e) => e.typ === "lastlauf");
-    expect(lastlauf).toBeDefined();
-    expect(lastlauf!.titel).toContain("10 kg");
-    expect(plan.einheiten.some((e) => e.typ === "huegel_intervalle")).toBe(true);
+  it("Di Intervalle, Mi lockerer Lauf in Zone 2", () => {
+    expect(amTag(plan, 1).map((e) => e.typ)).toEqual(["intervalle"]);
+    expect(amTag(plan, 2).map((e) => e.typ)).toEqual(["lauf_z2"]);
   });
 
-  it("Lastlauf-Gewicht ist bei 20 kg gedeckelt", () => {
-    const plan = generiereWochenplan({ ...basis, phaseNr: 2, letztesLastKg: 20, wochenIndex: 8 });
-    expect(plan.einheiten.find((e) => e.typ === "lastlauf")!.titel).toContain("20 kg");
+  it("Fr Ruhetag, Sa und So ohne Pflichteinheit", () => {
+    expect(amTag(plan, 4).map((e) => e.typ)).toEqual(["ruhe"]);
+    expect(amTag(plan, 5)).toEqual([]);
+    expect(amTag(plan, 6)).toEqual([]);
   });
 
-  it("TSB < −20 → Extra-Ruhetag, Qualitätseinheit gestrichen", () => {
-    const plan = generiereWochenplan({ ...basis, tsb: -25 });
-    expect(plan.einheiten.some((e) => e.typ === "intervalle")).toBe(false);
-    expect(plan.hinweise.some((h) => h.includes("Extra-Ruhetag"))).toBe(true);
+  it("genau zwei Läufe und zwei Gym-Einheiten pro Woche", () => {
+    expect(plan.einheiten.filter((e) => istLaufTyp(e.typ))).toHaveLength(2);
+    expect(plan.einheiten.filter((e) => e.typ === "kraft")).toHaveLength(2);
+  });
+
+  it("keine Altlasten aus dem früheren Programm", () => {
+    const text = JSON.stringify(plan);
+    expect(text).not.toMatch(/\bEP\b|EP-|Lastlauf|Probe|Taper|Grenadier|Note|Prüfung|Metronom/);
+    for (const e of plan.einheiten) {
+      expect(["kraft", "intervalle", "huegel_intervalle", "lauf_z2", "langer_lauf", "ruhe"]).toContain(e.typ);
+    }
+  });
+
+  it("speichert die Blockwoche als Phase", () => {
+    expect(plan.phaseNr).toBe(1);
+  });
+});
+
+describe("Intervall-Schwerpunkt wechselt mit der Blockwoche", () => {
+  const quali = (blockWoche: 1 | 2 | 3 | 4) =>
+    generiereWochenplan({ ...basis, blockWoche }).einheiten.find((e) => e.datum === "2026-11-24")!;
+
+  it("Woche 1: VO₂max 5×3 Min", () => {
+    const e = quali(1);
+    expect(e.typ).toBe("intervalle");
+    expect(e.titel).toContain("5×3 Min");
+  });
+  it("Woche 2: Hügel-Intervalle", () => {
+    expect(quali(2).typ).toBe("huegel_intervalle");
+  });
+  it("Woche 3: Tempo 5×1 km mit Distanz-Wiederholungen", () => {
+    const e = quali(3);
+    expect(e.titel).toContain("5×1 km");
+    const wdh = e.struktur!.schritte!.find((s) => s.art === "wiederholung")!;
+    expect(wdh.wiederholungen).toBe(5);
+    expect(wdh.schritte![0]).toMatchObject({ dauerTyp: "distanz", dauerWert: 1000 });
+  });
+  it("Woche 4 (Entlastung): nur lockere Spitzen, Umfang −30 %, weniger Gym-Sätze", () => {
+    const normal = generiereWochenplan(basis);
+    const entlastung = generiereWochenplan({ ...basis, blockWoche: 4 });
+    expect(quali(4).titel).toContain("4×60 s");
+    expect(entlastung.hinweise.some((h) => h.includes("Entlastungswoche"))).toBe(true);
+    const saetze = (p: typeof normal) =>
+      p.einheiten
+        .filter((e) => e.typ === "kraft")
+        .flatMap((e) => e.struktur!.uebungen!)
+        .reduce((s, u) => s + u.saetze, 0);
+    expect(saetze(entlastung)).toBeLessThan(saetze(normal));
+  });
+});
+
+describe("Umfangssteuerung", () => {
+  const z2 = (inp: Partial<PlanInput>) =>
+    generiereWochenplan({ ...basis, ...inp }).einheiten.find((e) => e.typ === "lauf_z2" || e.typ === "langer_lauf")!;
+
+  it("lockerer Lauf aus dem Restumfang (+10 %) mit Zone-2-Ziel", () => {
+    const e = z2({});
+    const min = minutenAusTitel(e.titel)!;
+    expect(min).toBeGreaterThanOrEqual(Z2_MIN);
+    expect(min).toBeLessThanOrEqual(Z2_MAX);
+    expect(min % 5).toBe(0);
+    const kern = e.struktur!.schritte!.find((s) => s.art === "intervall")!;
+    expect(kern.ziel).toEqual({ typ: "hr", vonBpm: 137, bisBpm: 152 });
+  });
+
+  it("geplante Laufminuten steigen höchstens um 10 % gegenüber der Vorwoche", () => {
+    for (const vorwoche of [90, 120, 150, 180]) {
+      const plan = generiereWochenplan({ ...basis, vorwocheLaufMin: vorwoche });
+      const minuten = plan.einheiten
+        .filter((e) => istLaufTyp(e.typ))
+        .reduce((s, e) => s + (geplanteDauerS(e.struktur) ?? 0) / 60, 0);
+      expect(minuten).toBeLessThanOrEqual(vorwoche * 1.1 + 5); // Rundung auf 5 Min
+    }
+  });
+
+  it("viel Vorwochen-Umfang → langer Lauf am Mittwoch, gedeckelt", () => {
+    const e = z2({ vorwocheLaufMin: 220 });
+    expect(e.typ).toBe("langer_lauf");
+    expect(minutenAusTitel(e.titel)).toBe(Z2_MAX);
+    expect(Z2_MAX).toBeGreaterThanOrEqual(LANGER_LAUF_AB);
+  });
+
+  it("Entlastungswoche: lockerer Lauf höchstens 60 Min, kein langer Lauf — auch nach viel Umfang", () => {
+    const e = z2({ blockWoche: 4, vorwocheLaufMin: 200 });
+    expect(e.typ).toBe("lauf_z2");
+    expect(minutenAusTitel(e.titel)).toBeLessThanOrEqual(Z2_MAX_ENTLASTUNG);
   });
 
   it("ACWR > 1.3 → Hinweis auf Deckelung", () => {
@@ -57,160 +144,53 @@ describe("generiereWochenplan", () => {
     expect(plan.hinweise.some((h) => h.includes("ACWR"))).toBe(true);
   });
 
-  it("jede 4. Woche Entlastung", () => {
-    const plan = generiereWochenplan({ ...basis, wochenIndex: 3 });
-    expect(plan.hinweise.some((h) => h.includes("Entlastungswoche"))).toBe(true);
-  });
-
-  it("erschöpfte Beine verschieben die harte Einheit", () => {
-    const plan = generiereWochenplan({
-      ...basis,
-      muscleState: { quadrizeps: 75, waden: 40 },
-    });
-    const intervalle = plan.einheiten.find((e) => e.typ === "intervalle");
-    expect(intervalle!.datum).toBe("2026-07-22"); // Mi statt Di
-  });
-
-  it("GtG nur bei frischem Oberkörper", () => {
-    const frisch = generiereWochenplan(basis);
-    expect(frisch.einheiten.some((e) => e.typ === "gtg")).toBe(true);
-    const muede = generiereWochenplan({
-      ...basis,
-      muscleState: { bizeps: 55 },
-    });
-    expect(muede.einheiten.some((e) => e.typ === "gtg")).toBe(false);
-  });
-
-  it("Phase 3: Probe-EP in den richtigen Wochen", () => {
-    const probeWoche = generiereWochenplan({ ...basis, phaseNr: 3, restwochen: 5 });
-    expect(probeWoche.einheiten.some((e) => e.typ === "probe_ep")).toBe(true);
-    const normaleWoche = generiereWochenplan({ ...basis, phaseNr: 3, restwochen: 4 });
-    expect(normaleWoche.einheiten.some((e) => e.typ === "probe_ep")).toBe(false);
-  });
-
-  it("Klimmzug-Stolperkante wird erwähnt (7-8 Wdh)", () => {
-    const plan = generiereWochenplan(basis); // klimmzuege: 7
-    expect(plan.hinweise.some((h) => h.includes("Stolperkante"))).toBe(true);
-  });
-
-  it("Rumpf-Zielzeiten interpolieren Richtung EP-Ziel", () => {
-    const frueh = generiereWochenplan(basis); // 17 Restwochen
-    const spaet = generiereWochenplan({ ...basis, restwochen: 2 });
-    const zielVon = (p: typeof frueh) => {
-      const r = p.einheiten.find((e) => e.typ === "rumpf")!;
-      return parseInt(r.titel.match(/\((\d+)s/)![1], 10);
-    };
-    expect(zielVon(spaet)).toBeGreaterThan(zielVon(frueh));
+  it("TSB < −20 → Intervalle gestrichen, Extra-Ruhetag, kurzer lockerer Lauf", () => {
+    const plan = generiereWochenplan({ ...basis, tsb: -25, vorwocheLaufMin: 200 });
+    expect(plan.einheiten.some((e) => e.typ === "intervalle" || e.typ === "huegel_intervalle")).toBe(false);
+    expect(amTag(plan, 1).map((e) => e.titel)).toEqual(["Extra-Ruhetag"]);
+    expect(minutenAusTitel(z2({ tsb: -25, vorwocheLaufMin: 200 }).titel)).toBeLessThanOrEqual(40);
+    expect(plan.hinweise.some((h) => h.includes("Extra-Ruhetag"))).toBe(true);
   });
 });
 
-describe("Taper ab 05.11. und EP-Einträge", () => {
-  // Woche 02.–08.11. wird (Montag in Phase 3, 3 Restwochen) als Probe-EP-Woche
-  // generiert — der Taper muss das ab Donnerstag überstimmen.
-  const woche = (wochenstart: string, phaseNr: 3 | 4, restwochen: number) =>
-    generiereWochenplan({ ...basis, wochenstart, phaseNr, restwochen, wochenIndex: 16 });
-  const w1 = woche("2026-11-02", 3, 3);
-  const w2 = woche("2026-11-09", 4, 2);
-  const w3 = woche("2026-11-16", 4, 1);
-  const w4 = woche("2026-11-23", 4, 0);
-  const abTaper = [...w1.einheiten, ...w2.einheiten, ...w3.einheiten].filter((e) => e.datum >= "2026-11-05");
-
-  it("ohne Taper wäre am 07.11. eine Probe-EP — mit Taper nicht mehr", () => {
-    const ohneTaper = generiereWochenplan({ ...basis, wochenstart: "2026-10-19", phaseNr: 3, restwochen: 5 });
-    expect(ohneTaper.einheiten.some((e) => e.typ === "probe_ep")).toBe(true);
-    expect(w1.einheiten.find((e) => e.datum === "2026-11-07" && e.typ === "intervalle")?.titel).toContain(
-      "Letzte Intensität"
-    );
+describe("Muskel-Gates und Readiness", () => {
+  it("müde Beine → Intervalle und lockerer Lauf tauschen die Tage", () => {
+    const plan = generiereWochenplan({ ...basis, muscleState: { quadrizeps: 75 } });
+    expect(amTag(plan, 1).map((e) => e.typ)).toEqual(["lauf_z2"]);
+    expect(amTag(plan, 2).map((e) => e.typ)).toEqual(["intervalle"]);
+    expect(plan.hinweise.some((h) => h.includes("Quadrizeps"))).toBe(true);
   });
 
-  it("keine Probe-EP, kein Lastlauf, kein langer Lauf ab 05.11.", () => {
-    expect(abTaper.some((e) => ["probe_ep", "lastlauf", "langer_lauf"].includes(e.typ))).toBe(false);
+  it("tiefe Readiness → Hinweis", () => {
+    const plan = generiereWochenplan({ ...basis, readiness: 25 });
+    expect(plan.hinweise.some((h) => h.includes("Readiness"))).toBe(true);
+  });
+});
+
+describe("Klimmzüge aus Garmin-Kraftsätzen", () => {
+  it("Arbeitswiederholungen ≈ 60 % des Maximums", () => {
+    const plan = generiereWochenplan({ ...basis, klimmzugMax: 10 });
+    const ue = amTag(plan, 3)[0].struktur!.uebungen!.find((u) => u.name.startsWith("Klimmzüge"))!;
+    expect(ue.wdh).toBe(6);
   });
 
-  it("Tage vor dem Taper bleiben unverändert", () => {
-    const vorher = w1.einheiten.filter((e) => e.datum < "2026-11-05");
-    expect(vorher.some((e) => e.titel === "EP-Tempo: 5×1 km")).toBe(true);
+  it("ohne Messwert keine geratene Zahl, sondern eine Anleitung", () => {
+    const plan = generiereWochenplan({ ...basis, klimmzugMax: null });
+    const ue = amTag(plan, 3)[0].struktur!.uebungen!.find((u) => u.name.startsWith("Klimmzüge"))!;
+    expect(ue.wdh).toBeUndefined();
+    expect(ue.notiz).toMatch(/vor dem Versagen/);
   });
 
-  it("jede Einheit ab 05.11. passt zur Tagesregel", () => {
-    for (const e of abTaper) expect(passtZurRegel(e).ok, `${e.datum} ${e.titel}`).toBe(true);
-  });
-
-  it("05.–08.11.: Läufe höchstens 45 Min, nur eine Intensität (Sa 07.11.)", () => {
-    const laeufe = w1.einheiten.filter((e) => e.datum >= "2026-11-05" && e.struktur?.sport === "laufen");
-    expect(laeufe.every((e) => (minutenAusTitel(e.titel) ?? 0) <= 45)).toBe(true);
-    const hart = w1.einheiten.filter((e) => e.datum >= "2026-11-05" && e.typ === "intervalle");
-    expect(hart.map((e) => e.datum)).toEqual(["2026-11-07"]);
-  });
-
-  it("09.11.: Ganzkörper mit Beinen, kein Lastlauf; 10.11.: max. 20 Min Z4", () => {
-    const mo = w2.einheiten.filter((e) => e.datum === "2026-11-09");
-    expect(mo.map((e) => e.typ)).toEqual(["kraft"]);
-    expect(mo[0].titel).toContain("Beine");
-    const di = w2.einheiten.filter((e) => e.datum === "2026-11-10");
-    expect(di).toHaveLength(1);
-    const z4S = (di[0].struktur!.schritte ?? [])
-      .filter((s) => s.art === "wiederholung")
-      .reduce((sum, s) => sum + (s.wiederholungen ?? 1) * (s.schritte?.find((x) => x.art === "intervall")?.dauerWert ?? 0), 0);
-    expect(z4S).toBeLessThanOrEqual(20 * 60);
-  });
-
-  it("11.–15.11.: nur Z2 ≤ 30 Min, Rumpf nur am 12.11., keine Beinkraft", () => {
-    const tage = w2.einheiten.filter((e) => e.datum >= "2026-11-11" && e.datum <= "2026-11-15");
-    const laeufe = tage.filter((e) => e.struktur?.sport === "laufen");
-    expect(laeufe.length).toBeGreaterThan(0);
-    expect(laeufe.every((e) => e.typ === "lauf_z2" && (minutenAusTitel(e.titel) ?? 99) <= 30)).toBe(true);
-    expect(tage.filter((e) => e.typ === "rumpf").map((e) => e.datum)).toEqual(["2026-11-12"]);
-    expect(tage.some((e) => e.typ === "kraft")).toBe(false);
-    expect(tage.some((e) => /schwer/i.test(e.titel))).toBe(false);
-  });
-
-  it("Woche 16.–22.11. enthält genau je einen EP-Eintrag am 18./19.11. und nichts sonst an diesen Tagen", () => {
-    const ep = w3.einheiten.filter((e) => e.typ === "ep");
-    expect(ep.map((e) => [e.datum, e.titel])).toEqual([
-      ["2026-11-18", "EP – Tag 1"],
-      ["2026-11-19", "EP – Tag 2"],
-    ]);
-    expect(w3.einheiten.filter((e) => e.datum === "2026-11-18" || e.datum === "2026-11-19")).toHaveLength(2);
-    expect(ep.every((e) => e.struktur == null)).toBe(true);
-  });
-
-  it("16./17.11.: Spazieren bzw. max. 20 Min locker", () => {
-    expect(w3.einheiten.filter((e) => e.datum === "2026-11-16").map((e) => e.typ)).toEqual(["ruhe"]);
-    const di = w3.einheiten.filter((e) => e.datum === "2026-11-17");
-    expect(di.every((e) => e.typ === "ruhe" || (minutenAusTitel(e.titel) ?? 99) <= 20)).toBe(true);
-  });
-
-  it("nach der EP: Regeneration bis 22.11., danach kein Plan", () => {
-    expect(w3.einheiten.filter((e) => e.datum > "2026-11-19").every((e) => e.typ === "ruhe")).toBe(true);
-    expect(w4.einheiten).toHaveLength(0);
-    expect(w4.hinweise.some((h) => h.includes("Nach der EP"))).toBe(true);
-  });
-
-  it("Taper-Wochen haben Taper-Hinweise statt Wochenskelett-Hinweisen", () => {
-    expect(w2.hinweise.some((h) => h.startsWith("Taper ab"))).toBe(true);
-    expect(w2.hinweise.some((h) => h.includes("Stolperkante"))).toBe(false);
-    expect(w3.hinweise.some((h) => h.includes("EP am Mi 18.11."))).toBe(true);
-  });
-
-  it("verschobene Einheiten werden nach dem Verteilen erneut gekappt, EP-Tage nicht gesperrt", () => {
-    // 10.11. gesperrt → Zieltempo-Lauf rutscht in die Z2-Tage und muss Z2 werden
-    const verteilt = planeVerfuegbarkeit(w2, ["2026-11-10"], "2026-11-09");
-    const fix = erzwingeTaperGrenzen(verteilt.einheiten, basis.zonen);
-    for (const e of fix) expect(passtZurRegel(e).ok, `${e.datum} ${e.titel}`).toBe(true);
-    const eineProTag = (es: PlanEinheit[]) => {
-      const laeufe = es.filter((e) => e.struktur?.sport === "laufen");
-      return new Set(laeufe.map((e) => e.datum)).size === laeufe.length;
-    };
-    expect(eineProTag(fix)).toBe(true);
-
-    const epGesperrt = planeVerfuegbarkeit(w3, ["2026-11-18"], "2026-11-16");
-    expect(epGesperrt.einheiten.filter((e) => e.datum === "2026-11-18").map((e) => e.typ)).toEqual(["ep"]);
-  });
-
-  it("erzwingeTaperGrenzen ist idempotent und lässt Tage vor dem Taper in Ruhe", () => {
-    const einmal = erzwingeTaperGrenzen(w1.einheiten, basis.zonen);
-    expect(erzwingeTaperGrenzen(einmal, basis.zonen)).toEqual(einmal);
-    expect(einmal.filter((e) => e.datum < "2026-11-05")).toEqual(w1.einheiten.filter((e) => e.datum < "2026-11-05"));
+  it("klimmzugMaxAusSaetzen: nur Klimmzüge ohne Zusatzgewicht, plausible Werte", () => {
+    expect(
+      klimmzugMaxAusSaetzen([
+        { uebungName: "PULL_UP", wdh: 7, gewichtKg: null },
+        { uebungName: "PULL_UP", wdh: 9, gewichtKg: 0 },
+        { uebungName: "WEIGHTED_PULL_UP", wdh: 12, gewichtKg: 10 },
+        { uebungName: "CHIN_UP", wdh: 55, gewichtKg: null },
+        { uebungName: "BENCH_PRESS", wdh: 15, gewichtKg: null },
+      ])
+    ).toBe(9);
+    expect(klimmzugMaxAusSaetzen([])).toBeNull();
   });
 });

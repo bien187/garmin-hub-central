@@ -14,15 +14,11 @@
  *    Ermüdungslage nicht zu verantworten.
  *  - Höchstens eine Anpassung pro Einheit, und einmal angepasste Einheiten
  *    bleiben unangetastet — sonst degradiert jeder Sync die Woche weiter.
- *  - EP-Einträge (typ „ep") werden nie angefasst.
- *  - Im Taper (ab TAPER_START) bleibt jeder Ersatz innerhalb der Tagesregel:
- *    ein lockerer Lauf höchstens so lang wie erlaubt, sonst Ruhetag.
  */
 
 import { MuskelId } from "./muscle";
 import { addTage } from "@/lib/format";
-import { istLaufTyp, minutenAusTitel, taperRegelFuerTag } from "./taper";
-import { BODYWEIGHT, MAX_EINHEIT } from "./variante";
+import { istLaufTyp, minutenAusTitel } from "./plan-typen";
 
 export interface AnpassungsEinheit {
   id: string;
@@ -73,18 +69,16 @@ export interface Anpassung {
 }
 
 /** Einheiten, die echte Laufbelastung bedeuten */
-const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf", "marsch"];
+const HARTE_LAEUFE = ["intervalle", "huegel_intervalle", "langer_lauf"];
 
 export function istHarterLauf(typ: string): boolean {
-  // Bodyweight: probe_ep ist ein Krafttest am Boden (kein Lauf); in den
-  // Gym-Varianten enthält die Probe-EP den 5-km-Lastlauf und ist hart.
-  return HARTE_LAEUFE.includes(typ) || (!BODYWEIGHT && typ === "probe_ep");
+  return HARTE_LAEUFE.includes(typ);
 }
 
-/** Minuten aus dem Titel („Z2-Lauf 40 Min"), auf 20–Obergrenze geklemmt (maxEinheitMin bzw. 90) */
+/** Minuten aus dem Titel („Z2-Lauf 50 Min"), auf 20–90 geklemmt — für den Ersatztitel */
 function ersatzMinuten(titel: string, standard: number): number {
   const wert = minutenAusTitel(titel);
-  return wert != null ? Math.min(MAX_EINHEIT ?? 90, Math.max(20, wert)) : standard;
+  return wert != null ? Math.min(90, Math.max(20, wert)) : standard;
 }
 
 export function berechneAnpassungen(inp: AnpassungsInput): Anpassung[] {
@@ -112,7 +106,7 @@ export function berechneAnpassungen(inp: AnpassungsInput): Anpassung[] {
     if (e.datum < inp.heute) continue; // Vergangenes bleibt stehen
     if (e.status !== "geplant" && e.status !== "gepusht") continue;
     if (bereits.has(e.id)) continue;
-    if (e.typ === "ruhe" || e.typ === "gtg" || e.typ === "ep") continue;
+    if (!istLaufTyp(e.typ)) continue; // nur Läufe werden abgeschwächt
 
     const vortag = addTage(e.datum, -1);
     const belastungVortag = belastungAm(vortag);
@@ -130,15 +124,8 @@ export function berechneAnpassungen(inp: AnpassungsInput): Anpassung[] {
       bereitsGepusht: gepusht,
     });
 
-    const regel = taperRegelFuerTag(e.datum);
     const zuLocker = (grund: string): Anpassung => {
-      // Taper: Ersatz nie über die Tagesregel hinaus (Dauer, erlaubte Typen)
-      if (regel && (!regel.erlaubt.includes("lauf_z2") || regel.maxDauerMin < 20)) {
-        return zuRuhe(grund);
-      }
-      const min = regel
-        ? Math.min(regel.maxDauerMin, ersatzMinuten(e.titel, 30))
-        : ersatzMinuten(e.titel, 40);
+      const min = ersatzMinuten(e.titel, 40);
       return {
         einheitId: e.id,
         datum: e.datum,

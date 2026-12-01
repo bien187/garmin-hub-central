@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KachelKopf } from "@/components/ui/kachel";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { Ausgangswerte, Ausruestung } from "@/lib/profil-typen";
@@ -25,6 +26,8 @@ export function AusruestungForm() {
   const [niveau, setNiveau] = useState<Leistungsniveau>("sehr_fit");
   const [ausgang, setAusgang] = useState<Ausgangswerte | null>(null);
   const [kgText, setKgText] = useState("");
+  const [planModus, setPlanModus] = useState<"rad" | "ep">("rad");
+  const [ftpText, setFtpText] = useState("");
   const [gespeichert, setGespeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -36,6 +39,8 @@ export function AusruestungForm() {
         setNiveau(d.profil.niveau ?? "sehr_fit");
         setAusgang(d.profil.ausgangswerte ?? null);
         setKgText(d.profil.ausruestung?.marschgewichtKg != null ? String(d.profil.ausruestung.marschgewichtKg) : "");
+        setPlanModus(d.profil.planModus === "ep" ? "ep" : "rad");
+        setFtpText(d.profil.ftpW != null ? String(d.profil.ftpW) : "");
       })
       .catch(() => {});
   }, []);
@@ -48,10 +53,15 @@ export function AusruestungForm() {
       setFehler("Marschgewicht: 1–40 kg oder leer lassen.");
       return;
     }
+    const ftp = ftpText.trim() === "" ? null : Number(ftpText.replace(",", "."));
+    if (ftp != null && (!Number.isFinite(ftp) || ftp < 50 || ftp > 600)) {
+      setFehler("FTP: 50–600 Watt oder leer lassen.");
+      return;
+    }
     const res = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ niveau, ausruestung: { ...a, marschgewichtKg: kg } }),
+      body: JSON.stringify({ niveau, planModus, ftpW: ftp, ausruestung: { ...a, marschgewichtKg: kg } }),
     });
     if (res.ok) {
       setGespeichert(true);
@@ -63,12 +73,49 @@ export function AusruestungForm() {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Ausrüstung & Ausgangslage
-        </CardTitle>
-      </CardHeader>
+      <KachelKopf titel={<>Plan, Ausrüstung & Ausgangslage</>} />
       <CardContent className="space-y-4">
+        <div>
+          <div className="text-xs text-muted-foreground">Plan-Ausrichtung</div>
+          <div className="mt-1 grid grid-cols-2 gap-1.5">
+            {([
+              ["rad", "Rennrad"],
+              ["ep", "EP-Vorbereitung"],
+            ] as const).map(([wert, label]) => (
+              <button
+                key={wert}
+                type="button"
+                onClick={() => setPlanModus(wert)}
+                className={cn("min-h-11 rounded-lg text-sm", planModus === wert ? "bg-primary text-primary-foreground" : "bg-muted")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">
+            {planModus === "rad"
+              ? "Geführter Plan mit Rennrad-Schwerpunkt, Laufen und Bodyweight ergänzend. EP-Tage bleiben fix, kein Taper."
+              : "Plan auf die EP 14./15.01.2027 ausgerichtet: EP-Disziplinen, max. 45 Min, Taper ab 1. Januar."}{" "}
+            Wirkt ab der nächsten Planung (Woche neu generieren).
+          </p>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground" htmlFor="ftp">
+            FTP (Watt, optional)
+          </label>
+          <Input
+            id="ftp"
+            type="number"
+            inputMode="numeric"
+            placeholder="unbekannt"
+            value={ftpText}
+            onChange={(e) => setFtpText(e.target.value)}
+            className="mt-1 max-w-40"
+          />
+          <p className="mt-0.5 text-[10px] text-muted-foreground">
+            Nur eintragen, wenn gemessen (z. B. 20-Min-Test × 0.95). Leer = Rad-Intervalle nach Puls, die App schätzt keine FTP.
+          </p>
+        </div>
         <p className="text-xs text-muted-foreground">
           Der Plan nutzt nur Boden und Körpergewicht. Geräte kommen erst dazu, wenn du sie hier bestätigst.
         </p>

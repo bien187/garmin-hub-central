@@ -26,6 +26,10 @@ const pks = (await db.query(`
   where tc.table_schema = 'public' and tc.constraint_type = 'PRIMARY KEY' group by tc.table_name`)).rows;
 const pk = Object.fromEntries(pks.map((p) => [p.t, p.cols]));
 const idx = (await db.query(`select indexdef d from pg_indexes where schemaname = 'public' and indexname not like '%_pkey' order by indexname`)).rows;
+const fks = (await db.query(`
+  select c.conname n, t.relname t, pg_get_constraintdef(c.oid) d
+  from pg_constraint c join pg_class t on t.oid = c.conrelid join pg_namespace s on s.oid = t.relnamespace
+  where s.nspname = 'public' and c.contype = 'f' order by 1`)).rows;
 
 const nachTabelle = {};
 for (const s of spalten) (nachTabelle[s.t] ??= []).push(s);
@@ -33,7 +37,7 @@ const q = (x) => `"${x}"`;
 const def = (s) => (s.def ? ` DEFAULT ${s.def}` : "");
 const aus = [
   "-- ERZEUGT von scripts/db/erzeuge-angleichen.mjs — nicht von Hand ändern.",
-  "-- Idempotent: legt fehlende Tabellen, Spalten und Indexe an, ändert/löscht nie etwas.",
+  "-- Idempotent: legt fehlende Tabellen, Spalten, Indexe und Fremdschlüssel an, ändert/löscht nie etwas.",
   "-- NOT NULL ohne Default wird bei nachträglich ergänzten Spalten nicht erzwungen (bestehende Zeilen).",
 ];
 for (const [t, cols] of Object.entries(nachTabelle)) {
@@ -46,5 +50,12 @@ for (const [t, cols] of Object.entries(nachTabelle)) {
   }
 }
 for (const { d } of idx) aus.push(d.replace(/^CREATE (UNIQUE )?INDEX /, "CREATE $1INDEX IF NOT EXISTS ") + ";");
+// Fremdschlüssel nur anlegen, wenn es sie noch nicht gibt
+for (const f of fks) {
+  aus.push(
+    `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${f.n}') THEN ` +
+      `ALTER TABLE ${q(f.t)} ADD CONSTRAINT ${q(f.n)} ${f.d}; END IF; END $$;`
+  );
+}
 writeFileSync(path.join(wurzel, "drizzle", "angleichen.sql"), aus.join("\n--> statement-breakpoint\n") + "\n");
-console.log(`drizzle/angleichen.sql: ${Object.keys(nachTabelle).length} Tabellen, ${spalten.length} Spalten, ${idx.length} Indexe`);
+console.log(`drizzle/angleichen.sql: ${Object.keys(nachTabelle).length} Tabellen, ${spalten.length} Spalten, ${idx.length} Indexe, ${fks.length} Fremdschlüssel`);

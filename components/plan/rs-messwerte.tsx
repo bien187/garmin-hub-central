@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KachelKopf } from "@/components/ui/kachel";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import {
   BENCHMARK_DEFS,
@@ -30,7 +31,14 @@ const EINHEIT_LABEL: Record<string, string> = {
   wiederholungen: "Wiederholungen",
   kg: "kg",
   skala: "1–5",
+  kcal: "kcal",
+  gramm: "g",
 };
+
+/** Gewicht, Kalorien und Protein leben im Gewicht-Tab (RS-Trainingssystem) */
+function nurWerte(zeilen: BenchmarkZeile[]): BenchmarkZeile[] {
+  return zeilen.filter((z) => (BENCHMARK_REIHENFOLGE as string[]).includes(z.typ));
+}
 
 export function RsMesswerte() {
   const toast = useToast();
@@ -42,7 +50,7 @@ export function RsMesswerte() {
 
   const lade = useCallback(async () => {
     const res = await fetch("/api/messwerte");
-    if (res.ok) setZeilen((await res.json()).benchmarks);
+    if (res.ok) setZeilen(nurWerte((await res.json()).benchmarks));
     else setZeilen([]);
   }, []);
 
@@ -64,7 +72,7 @@ export function RsMesswerte() {
     });
     setSpeichert(false);
     if (res.ok) {
-      setZeilen((await res.json()).benchmarks);
+      setZeilen(nurWerte((await res.json()).benchmarks));
       setWert("");
       toast({ message: `${def.kurzname} erfasst.` });
     } else {
@@ -89,11 +97,7 @@ export function RsMesswerte() {
     <div className="space-y-4">
       {/* Erfassung */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Wert erfassen
-          </CardTitle>
-        </CardHeader>
+        <KachelKopf titel={<>Wert erfassen</>} />
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {BENCHMARK_REIHENFOLGE.map((t) => (
@@ -156,11 +160,7 @@ export function RsMesswerte() {
 
       {/* Aktueller Stand je Messwert */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Aktueller Stand
-          </CardTitle>
-        </CardHeader>
+        <KachelKopf titel={<>Aktueller Stand</>} />
         <CardContent className="grid gap-2 sm:grid-cols-2">
           {BENCHMARK_REIHENFOLGE.map((t) => {
             const { letzter, vorheriger } = verlauf(t);
@@ -175,7 +175,7 @@ export function RsMesswerte() {
                   : delta < 0;
             return (
               <div key={t} className="rounded-lg bg-muted p-3">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                <div className="kachel-titel">
                   {d.kurzname}
                 </div>
                 <div className="stat-display text-xl">
@@ -206,11 +206,7 @@ export function RsMesswerte() {
       {/* Ausgangslage Rekrutierung (aus der Athletenkonfiguration) */}
       {REKRUTIERUNG && (
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Ausgangslage · Rekrutierung {formatDatum(REKRUTIERUNG.datum)}
-          </CardTitle>
-        </CardHeader>
+        <KachelKopf titel={<>Ausgangslage · Rekrutierung {formatDatum(REKRUTIERUNG.datum)}</>} />
         <CardContent className="space-y-2">
           <div className="space-y-1">
             {REKRUTIERUNG.disziplinen.map((d) => (
@@ -238,11 +234,7 @@ export function RsMesswerte() {
       {/* Verlauf */}
       {zeilen && zeilen.length > 0 && (
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Verlauf
-            </CardTitle>
-          </CardHeader>
+          <KachelKopf titel={<>Verlauf</>} />
           <CardContent className="space-y-1">
             {zeilen.map((z) => (
               <div

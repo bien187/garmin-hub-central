@@ -10,6 +10,20 @@
 > Zusammenführung (z. B. `lib/engine/plan.ts` → heute
 > `lib/engine/generatoren/ep-bodyweight.ts`, `lib/jere.ts` → `design.easterEgg`).
 
+> **Stand 30.11.2026 — neues Design und Rennrad-Ausrichtung:** Jere nutzt das
+> Design „Understated Performance" aus Bens App (Dashboard als
+> Gesundheitsübersicht, Aerobic Performance, neue Schlaf-Seite, Diagramme,
+> Sync-Fixes) — **ohne** Bens Waage (`features.gewicht: false`). Seine
+> Trainingslogik bleibt unverändert, dazu kommt die Rennrad-Ausrichtung aus
+> `garmin-hub-jere` 4e6c6fc: geführter Plan mit Rennrad-Schwerpunkt in
+> Block-Wochen als Standard (`profil.planModus = "rad"`, EP-Ausrichtung in den
+> Einstellungen wählbar), Rad-Generator im „Freien Workout", Seite „Daten"
+> (`features.datenSeite`: Umfang, Summen, Bestwerte, VO2max, Gesundheitstrends),
+> Rad-Auswertung in der Aktivität (`features.radAnalyse`).
+> Code: `lib/engine/generatoren/{ep-bodyweight,rad-plan}.ts`,
+> `lib/server/zielplan-service.ts`, `components/plan/zielplan-*.tsx`,
+> `components/daten/`, Routen `/api/zielplan*`, `/api/daten`.
+
 # Garmin Hub – Jere-Edition: Abschlussdokumentation
 
 Stand: 7. November 2026. Basis: `bien187/garmin-hub` (Commit `8365f95`). Das

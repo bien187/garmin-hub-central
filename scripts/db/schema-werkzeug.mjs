@@ -5,7 +5,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-export const STANDARD_MIGRATIONEN = ["0000_init.sql", "0001_whole_wasp.sql", "0002_schlaf.sql", "0003_rs_messwerte.sql"];
+export const STANDARD_MIGRATIONEN = [
+  "0000_init.sql",
+  "0001_whole_wasp.sql",
+  "0002_schlaf.sql",
+  "0003_gewicht.sql",
+  "0004_rs_messwerte.sql",
+  "0005_rs_trainingssystem.sql",
+];
 
 export function befehle(datei) {
   return readFileSync(datei, "utf8").split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
@@ -31,3 +38,12 @@ export async function indexeVon(db) {
 }
 
 export const wurzel = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+
+/** Fremdschlüssel: { name: "tabelle: definition" } */
+export async function fremdschluesselVon(db) {
+  const r = await db.query(`
+    select c.conname n, t.relname t, pg_get_constraintdef(c.oid) d
+    from pg_constraint c join pg_class t on t.oid = c.conrelid join pg_namespace s on s.oid = t.relnamespace
+    where s.nspname = 'public' and c.contype = 'f' order by 1`);
+  return Object.fromEntries(r.rows.map((z) => [z.n, `${z.t}: ${z.d}`]));
+}

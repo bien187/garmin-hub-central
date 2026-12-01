@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -120,8 +121,8 @@ export const muscleState = pgTable(
 export const plannedWorkouts = pgTable("planned_workouts", {
   id: text("id").primaryKey(), // uuid
   datum: date("datum").notNull(),
-  phase: integer("phase").notNull(),
-  typ: text("typ").notNull(), // lauf_z2, intervalle, langer_lauf, lastlauf, huegel, kraft, klimmzuege, rumpf, liegestuetze, ruhe, probe_ep, ep (fixer EP-Tag)
+  phase: integer("phase").notNull(), // Woche im 4-Wochen-Block (1–4); ältere Einträge: frühere Phase
+  typ: text("typ").notNull(), // lauf_z2, intervalle, huegel_intervalle, langer_lauf, kraft, klimmzuege, ruhe (ältere Einträge auch weitere Typen)
   titel: text("titel").notNull(),
   beschreibung: text("beschreibung"),
   struktur: jsonb("struktur"), // WorkoutStruktur (lib/garmin/workout-json.ts)
@@ -131,8 +132,14 @@ export const plannedWorkouts = pgTable("planned_workouts", {
   // Explizites Flag statt Namens-Matching: false = nicht an Garmin senden
   // (z.B. Gym-Einheiten). Pro Einheit in der UI umschaltbar.
   syncToGarmin: boolean("sync_to_garmin").notNull().default(true),
-  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst
+  status: text("status").notNull().default("geplant"), // geplant | gepusht | absolviert | verpasst | ersetzt (rs-gym)
   matchedActivityId: bigint("matched_activity_id", { mode: "number" }),
+  /** rs-gym (Joël): geplante Dauer in Minuten — Basis für die Wochenbudget-Anzeige; sonst 0 */
+  dauerMin: integer("dauer_min").notNull().default(0),
+  /** rs-gym: feste Einheit (Oberkörpertraining Mo/Do) — der Generator baut sie nie um */
+  fest: boolean("fest").notNull().default(false),
+  /** rs-gym: ursprüngliches Datum, wenn die Einheit manuell verschoben wurde */
+  verschobenVon: date("verschoben_von"),
 });
 
 /** Gespeicherte Routen (Routen-Builder) */
@@ -147,11 +154,15 @@ export const courses = pgTable("courses", {
   erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Manuell erfasste EP-Testresultate */
+/**
+ * Manuell erfasste Testresultate des früheren Programms. Wird nicht mehr
+ * gelesen oder geschrieben; die Tabelle bleibt bestehen (keine destruktive
+ * Migration, historische Daten bleiben erhalten).
+ */
 export const epBenchmarks = pgTable("ep_benchmarks", {
   id: text("id").primaryKey(), // uuid
   datum: date("datum").notNull(),
-  disziplin: text("disziplin").notNull(), // lastlauf | klimmzuege | liegestuetze | rumpf_seitlich | rumpf_dorsal
+  disziplin: text("disziplin").notNull(),
   wert: doublePrecision("wert").notNull(), // Sekunden bzw. Wiederholungen
   notiz: text("notiz"),
 });
@@ -167,6 +178,59 @@ export const rsMesswerte = pgTable("benchmarks", {
   typ: text("typ").notNull(),
   wert: doublePrecision("wert").notNull(),
   notiz: text("notiz"),
+  /** Zeitpunkt der Messung (Gewicht: morgens/abends macht einen Unterschied) */
+  erfasstAm: timestamp("erfasst_am", { withTimezone: true }),
+});
+
+/**
+ * RS-Trainingssystem (features.rsTrainingssystem, Joël): Trainingstagebuch,
+ * eine Zeile pro absolvierter Einheit. `antworten` folgt dem Fragenkatalog
+ * des Typs (lib/engine/rs/tagebuch.ts). Für andere Athleten leer.
+ */
+export const trainingsTagebuch = pgTable("trainings_tagebuch", {
+  id: text("id").primaryKey(), // uuid
+  plannedWorkoutId: text("planned_workout_id"),
+  activityId: bigint("activity_id", { mode: "number" }),
+  datum: date("datum").notNull(),
+  typ: text("typ").notNull(), // lauf | kraft | marsch | mobility | ausdauer
+  antworten: jsonb("antworten").notNull(),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * RS-Trainingssystem: Beschwerden unabhängig von Garmin. Die Verknüpfung zu
+ * vorangegangenen Einheiten wird beim Lesen berechnet (lib/engine/rs/beschwerden.ts).
+ */
+export const beschwerden = pgTable("beschwerden", {
+  id: text("id").primaryKey(), // uuid
+  zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull(),
+  intensitaet: integer("intensitaet").notNull(), // 0–10
+  lokalisation: text("lokalisation").notNull(),
+  seite: text("seite").notNull(), // links | rechts | beide
+  art: text("art").notNull(), // muskelkater | ziehen | stechen | druck | schwellung | sonstiges
+  dauerTage: doublePrecision("dauer_tage"),
+  alltag: integer("alltag").notNull().default(0), // 0 keine … 3 stark
+  trainingAuswirkung: text("training_auswirkung").notNull().default("keine"), // keine | reduziert | ausgefallen
+  warnsignale: jsonb("warnsignale").$type<string[]>(), // zunehmend | gangbild | schwellung | knochenschmerz
+  notiz: text("notiz"),
+  erstelltAm: timestamp("erstellt_am", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * RS-Trainingssystem: Trainingsanpassungen als Vorschlag. Erst „angenommen"
+ * ersetzt die geplante Einheit (Original bekommt Status `ersetzt`).
+ */
+export const planVorschlaege = pgTable("plan_vorschlaege", {
+  id: text("id").primaryKey(), // uuid
+  datum: date("datum").notNull(),
+  plannedWorkoutId: text("planned_workout_id").notNull(),
+  art: text("art").notNull(), // reduziert | alternativ | ruhe
+  begruendung: jsonb("begruendung").$type<string[]>().notNull(),
+  ersatz: jsonb("ersatz").notNull(), // PlanEinheit (lib/engine/generatoren/rs-gym.ts)
+  status: text("status").notNull().default("offen"), // offen | angenommen | abgelehnt
+  vorgeschlagenAm: timestamp("vorgeschlagen_am", { withTimezone: true }).notNull().defaultNow(),
+  entschiedenAm: timestamp("entschieden_am", { withTimezone: true }),
 });
 
 /** Verschlüsselte garth-Token */
@@ -259,3 +323,49 @@ export const sleepZeitreihen = pgTable(
   },
   (t) => [primaryKey({ columns: [t.datum, t.metrik] })]
 );
+
+/**
+ * Gewichtsmessungen (Garmin Index S2 und andere Quellen) — eine Zeile pro
+ * Wägung, Schlüssel = Garmin-samplePk. Werte unverändert aus Garmin
+ * (Massen in kg umgerechnet), `raw` = Garmin-Antwort zur Messung.
+ * Schreibt nur der Sync (api/_lib/sync_logic.py, sync_gewicht).
+ */
+export const gewichtMessungen = pgTable(
+  "gewicht_messungen",
+  {
+    id: text("id").primaryKey(),
+    zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull(),
+    datum: date("datum").notNull(), // Kalendertag laut Garmin (Ortszeit)
+    gewichtKg: doublePrecision("gewicht_kg").notNull(),
+    bmi: doublePrecision("bmi"),
+    koerperfettProz: doublePrecision("koerperfett_proz"),
+    koerperwasserProz: doublePrecision("koerperwasser_proz"),
+    muskelmasseKg: doublePrecision("muskelmasse_kg"),
+    knochenmasseKg: doublePrecision("knochenmasse_kg"),
+    viszeralfett: doublePrecision("viszeralfett"),
+    stoffwechselalter: doublePrecision("stoffwechselalter"),
+    physiqueRating: doublePrecision("physique_rating"),
+    quelle: text("quelle"), // sourceType, z. B. INDEX_SCALE
+    raw: jsonb("raw"),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("gewicht_messungen_datum_idx").on(t.datum)]
+);
+
+/**
+ * Manuell ergänzte Messbedingungen je Wägung („Wie war deine Messung?").
+ * Eigene Tabelle: der Garmin-Sync fasst sie nie an. null = keine Angabe.
+ */
+export const gewichtBedingungen = pgTable("gewicht_bedingungen", {
+  messungId: text("messung_id")
+    .primaryKey()
+    .references(() => gewichtMessungen.id, { onDelete: "cascade" }),
+  nuechtern: boolean("nuechtern"),
+  vorFruehstueck: boolean("vor_fruehstueck"),
+  nachToilette: boolean("nach_toilette"),
+  mahlzeitVorMin: integer("mahlzeit_vor_min"),
+  fluessigkeitVorMin: integer("fluessigkeit_vor_min"),
+  trainingVorMin: integer("training_vor_min"),
+  badSauna: boolean("bad_sauna"),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});

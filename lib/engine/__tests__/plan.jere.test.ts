@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { erzwingeTaperGrenzen, generiereWochenplan, PlanEinheit, PlanInput } from "../plan";
+import { erzwingeTaperGrenzen, generiereWochenplan, PlanEinheit, PlanInput } from "../generatoren/zielplan";
 import { minutenAusTitel, passtZurRegel } from "../taper";
-import { planeVerfuegbarkeit } from "../verfuegbarkeit";
+import { planeVerfuegbarkeit } from "../generatoren/zielplan-verfuegbarkeit";
 
 /**
  * Regeln des Original-Generators, übertragen auf die Jere-Edition

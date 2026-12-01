@@ -15,7 +15,7 @@
  *  - Ziele ohne EP-Modul (RS) haben keinen Taper.
  */
 
-import type { PlanTyp } from "./plan";
+import type { PlanTyp } from "./generatoren/zielplan";
 import { BODYWEIGHT, jeVariante } from "./variante";
 import { athlet } from "@/config/athlet";
 import {

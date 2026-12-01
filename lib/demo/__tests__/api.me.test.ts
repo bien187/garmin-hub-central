@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DemoApi, IN_DER_DEMO_DEAKTIVIERT, type DemoKern } from "@/lib/demo/api";
 import { DEMO_HEUTE } from "@/lib/demo/konstanten";
-import { EP_DATUM } from "@/lib/ep/konstanten";
+import { PROGRAMM_START } from "@/lib/engine/block";
 
 /**
  * Prüft die Demo gegen den eingecheckten, fiktiven Datenstand in
@@ -43,9 +43,8 @@ const LESEPFADE = () => [
   "/api/body",
   "/api/model",
   "/api/courses",
-  "/api/benchmarks",
   "/api/plan",
-  `/api/ep-checkliste?datum=${EP_DATUM}`,
+  "/api/gewicht",
   `/api/schlaf/${kern.schlafNaechte.at(-1)}`,
 ];
 
@@ -65,12 +64,20 @@ describe("Demo-Datenstand", () => {
     expect(d.fitness.length).toBeGreaterThan(100);
     expect(d.heuteHealth.trainingReadiness).not.toBeNull();
     expect(d.tsbHeute).not.toBeNull();
-    expect(d.letzteAktivitaet).not.toBeNull();
+    expect(d.letzteAktivitaeten.length).toBe(5);
     expect(d.naechsteEinheit).not.toBeNull();
+    expect(d.woche.einheiten).toBeGreaterThan(0);
+    expect(d.wochenTage).toHaveLength(7);
+    expect(d.verlauf).toHaveLength(12);
+    expect(d.gewicht?.aktuellKg).toBeGreaterThan(60);
+    expect(d.gesundheitVerlauf.length).toBeGreaterThan(7);
+    expect(d.gesundheitVerlauf.at(-1)?.datum).toBe(kern.heute);
     expect(d.allTime.aktivitaeten).toBeGreaterThan(80);
-    expect(d.paceFortschritt.wochen.some((w) => w.paceSKm != null)).toBe(true);
+    // Aerobic Performance: alle Läufe analysiert, beide Reihen mit Werten
+    expect(d.aerobeLeistung?.transparenz.offen).toBe(0);
+    expect(d.aerobeLeistung?.hauptreihe.punkte.length).toBeGreaterThan(10);
+    expect(d.aerobeLeistung?.zone2.reihe.punkte.length).toBeGreaterThan(5);
     expect(Object.keys(d.muskelnHeute).length).toBeGreaterThan(5);
-    expect(Object.values(d.epPrognose.disziplinen).every((x) => x.aktuellerWert != null)).toBe(true);
     expect(kern.schlafKachel).not.toBeNull();
   });
 
@@ -86,7 +93,7 @@ describe("Demo-Datenstand", () => {
 
   it("enthält verschiedene Sportarten rund um Bern", () => {
     const typen = new Set(kern.aktivitaeten.map((a) => a.typ));
-    for (const t of ["running", "trail_running", "strength_training", "hiking", "cycling"]) expect(typen.has(t)).toBe(true);
+    for (const t of ["running", "trail_running", "strength_training", "hiking"]) expect(typen.has(t)).toBe(true);
     const det = lese(`aktivitaeten/${kern.aktivitaeten.find((a) => a.polyline)!.id}.json`);
     const lat = det.streams.lat.find((x: number | null) => x != null);
     const lng = det.streams.lng.find((x: number | null) => x != null);
@@ -96,11 +103,30 @@ describe("Demo-Datenstand", () => {
     expect(lng).toBeLessThan(7.6);
   });
 
-  it("zeigt absolvierte und geplante Einheiten sowie die fixen EP-Tage", () => {
+  it("zeigt absolvierte und geplante Einheiten im festen Wochenrhythmus", () => {
     const status = new Set(kern.plan.einheiten.map((e) => e.status));
     expect(status.has("absolviert")).toBe(true);
     expect(status.has("geplant")).toBe(true);
-    expect(kern.plan.einheiten.some((e) => e.typ === "ep" && e.datum === EP_DATUM)).toBe(true);
+    expect(kern.plan.einheiten.every((e) => e.datum >= PROGRAMM_START)).toBe(true);
+    // Wochenende frei: keine geplanten Einheiten am Samstag/Sonntag
+    expect(kern.plan.einheiten.some((e) => [0, 6].includes(new Date(e.datum + "T12:00:00").getDay()))).toBe(false);
+  });
+
+  it("enthält keine Altlasten des früheren Programms", () => {
+    const roh = readFileSync(path.join(DATEN, "kern.json"), "utf8");
+    expect(roh).not.toMatch(/Grenadier|Eignungspr|EP-|Probe-EP|Lastlauf|Notenstand|epPrognose|benchmark/i);
+  });
+
+  it("liefert Gewichtsmessungen mit Messqualität und Trend", () => {
+    const g = kern.gewicht;
+    expect(g.verfuegbar).toBe(true);
+    expect(g.messungen.length).toBeGreaterThan(60);
+    expect(g.trend7.length).toBeGreaterThan(20);
+    expect(new Set(g.messungen.map((m) => m.qualitaet.klasse)).size).toBeGreaterThan(2);
+    // mindestens ein Tag mit zwei Messungen (Morgen + Abend)
+    const proTag = new Map<string, number>();
+    for (const m of g.messungen) proTag.set(m.datum, (proTag.get(m.datum) ?? 0) + 1);
+    expect([...proTag.values()].some((n) => n >= 2)).toBe(true);
   });
 });
 
@@ -119,9 +145,7 @@ describe("Demo-API (nur lesend)", () => {
       ["POST", `/api/plan/${einheit}/push`],
       ["PATCH", `/api/plan/${einheit}`],
       ["POST", "/api/plan/adhoc"],
-      ["POST", "/api/benchmarks"],
-      ["DELETE", "/api/benchmarks?id=x"],
-      ["PUT", "/api/ep-checkliste"],
+      ["PUT", "/api/gewicht/bedingungen"],
       ["DELETE", `/api/activities/${id}`],
       ["POST", `/api/activities/${id}/resync`],
       ["POST", "/api/courses"],
@@ -149,10 +173,13 @@ describe("Demo-API (nur lesend)", () => {
     expect(kraft.d.aktivitaeten.every((a: { typ: string }) => a.typ.includes("strength"))).toBe(true);
   });
 
-  it("liefert die Planwoche mit Phase", async () => {
-    const w = await rufe("GET", "/api/plan?woche=2026-11-16");
-    expect(w.d.montag).toBe("2026-11-16");
-    expect(w.d.einheiten.filter((e: { typ: string }) => e.typ === "ep")).toHaveLength(2);
+  it("liefert die Planwoche mit Trainingsblock", async () => {
+    const w = await rufe("GET", `/api/plan?woche=${kern.heute}`);
+    expect(w.d.archiv).toBe(false);
+    expect([1, 2, 3, 4]).toContain(w.d.block.woche);
+    const typen = w.d.einheiten.map((e: { typ: string }) => e.typ);
+    expect(typen).toContain("kraft");
+    expect(typen.some((t: string) => t === "intervalle" || t === "huegel_intervalle" || t === "lauf_z2")).toBe(true);
   });
 
   it("fällt bei fehlender Datei nicht auf eine andere Quelle zurück (fail-closed)", async () => {

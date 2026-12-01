@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ladeProfil, speichereProfil, Profil } from "@/lib/profile";
 import { ladeGarminZonen } from "@/lib/server/zonen-service";
 import { aktiveZonen } from "@/lib/hr-zonen";
+import { feature } from "@/config/athlet";
 
 export async function GET() {
   const profil = await ladeProfil();
@@ -28,15 +29,6 @@ export async function POST(req: NextRequest) {
   if (typeof body.gewichtKg === "number" && body.gewichtKg > 40 && body.gewichtKg < 160) {
     patch.gewichtKg = body.gewichtKg;
   }
-  // epDatum wird nicht mehr angenommen (fixer Termin, lib/ep/konstanten.ts)
-  if (
-    typeof body.lastZuschlagSproKmPro10kg === "number" &&
-    body.lastZuschlagSproKmPro10kg >= 3 &&
-    body.lastZuschlagSproKmPro10kg <= 20
-  ) {
-    patch.lastZuschlagSproKmPro10kg = body.lastZuschlagSproKmPro10kg;
-  }
-
   if (typeof body.wochenBudgetH === "number" && body.wochenBudgetH > 0 && body.wochenBudgetH <= 40) {
     patch.wochenBudgetH = Math.round(body.wochenBudgetH * 10) / 10;
   }
@@ -60,6 +52,19 @@ export async function POST(req: NextRequest) {
     };
   }
   if (typeof body.profilBestaetigt === "boolean") patch.profilBestaetigt = body.profilBestaetigt;
+  if (body.planModus === "rad" || body.planModus === "ep") patch.planModus = body.planModus;
+  if (body.ftpW === null) patch.ftpW = null;
+  else if (typeof body.ftpW === "number" && body.ftpW >= 50 && body.ftpW <= 600) patch.ftpW = Math.round(body.ftpW);
+
+  /* RS-Trainingssystem: Start-/Zielgewicht und Jahrgang */
+  if (feature("rsTrainingssystem")) {
+    const gewichtOk = (v: unknown): v is number => typeof v === "number" && v > 40 && v < 250;
+    if (gewichtOk(body.startGewichtKg)) patch.startGewichtKg = body.startGewichtKg;
+    if (gewichtOk(body.zielGewichtKg)) patch.zielGewichtKg = body.zielGewichtKg;
+    if (typeof body.geburtsjahr === "number" && body.geburtsjahr > 1940 && body.geburtsjahr < 2020) {
+      patch.geburtsjahr = Math.round(body.geburtsjahr);
+    }
+  }
 
   const profil = await speichereProfil(patch);
   return NextResponse.json({ ok: true, profil });

@@ -320,13 +320,14 @@ export interface LaufLastInput {
   hmAuf: number;
   hmAb: number;
   distanzM: number;
-  istLastlauf: boolean;
+  /** Lauf mit Zusatzlast (Rucksack/Weste) */
+  mitZusatzlast: boolean;
 }
 
 /**
  * Last aus Läufen: Beinmuskulatur gewichtet nach TRIMP; Hm-Anteil verschiebt
  * Richtung Waden+Gesäss (bergauf) bzw. Quadrizeps (bergab, exzentrisch).
- * Lastläufe belasten zusätzlich Trapez/unteren Rücken/Rumpf.
+ * Läufe mit Zusatzlast (Rucksack/Weste) belasten zusätzlich Trapez/unteren Rücken/Rumpf.
  */
 export function lastenAusLauf(inp: LaufLastInput): Lasten {
   if (inp.trimp <= 0) return {};
@@ -350,7 +351,7 @@ export function lastenAusLauf(inp: LaufLastInput): Lasten {
   basis.waden = (basis.waden ?? 0) + 0.35 * bergauf;
   basis.gesaess = (basis.gesaess ?? 0) + 0.3 * bergauf;
   basis.quadrizeps = (basis.quadrizeps ?? 0) + 0.45 * bergab; // exzentrisch
-  if (inp.istLastlauf) {
+  if (inp.mitZusatzlast) {
     basis.nacken_trapez = 0.3;
     basis.unterer_ruecken = (basis.unterer_ruecken ?? 0) + 0.25;
     basis.bauch = (basis.bauch ?? 0) + 0.15;
@@ -409,12 +410,34 @@ export function stundenBisBelastbar(
   return tau * Math.log(aktuellProzent / zielProzent);
 }
 
-/** Ampelfarbe (HSL-interpoliert) für Rest-Erschöpfung 0–100 % */
+export type ErschoepfungsStufe = "frisch" | "leicht" | "belastet" | "erschoepft";
+
+/**
+ * Stufen der Rest-Erschöpfung mit klar getrennten Ampelfarben
+ * (Grün · Gelb · Orange · Rot). Bewusst Stufen statt Verlauf: Ein
+ * belasteter Muskel soll sich auf einen Blick von einem leicht belasteten
+ * unterscheiden. „frisch" deckt sich mit „voll belastbar" (≤ 20 %).
+ */
+export const ERSCHOEPFUNGS_STUFEN: readonly {
+  id: ErschoepfungsStufe;
+  label: string;
+  /** Obergrenze in Prozent (einschliesslich) */
+  bis: number;
+  farbe: string;
+}[] = [
+  { id: "frisch", label: "frisch", bis: 20, farbe: "#4fae6b" },
+  { id: "leicht", label: "leicht", bis: 50, farbe: "#e2c14b" },
+  { id: "belastet", label: "belastet", bis: 80, farbe: "#e48a3e" },
+  { id: "erschoepft", label: "erschöpft", bis: 100, farbe: "#e05a50" },
+];
+
+/** Stufe für eine Rest-Erschöpfung 0–100 % */
+export function erschoepfungsStufe(prozent: number): (typeof ERSCHOEPFUNGS_STUFEN)[number] {
+  const p = Number.isFinite(prozent) ? Math.min(100, Math.max(0, prozent)) : 0;
+  return ERSCHOEPFUNGS_STUFEN.find((s) => p <= s.bis) ?? ERSCHOEPFUNGS_STUFEN[ERSCHOEPFUNGS_STUFEN.length - 1];
+}
+
+/** Ampelfarbe der Stufe für eine Rest-Erschöpfung 0–100 % */
 export function erschoepfungFarbe(prozent: number): string {
-  // 0 % = Grün (145°), 50 % = Gelb (55°), 100 % = Rot (12°)
-  const p = Math.min(100, Math.max(0, prozent)) / 100;
-  const hue = p <= 0.5 ? 145 - (145 - 55) * (p / 0.5) : 55 - (55 - 12) * ((p - 0.5) / 0.5);
-  const sat = 60 + 15 * p;
-  const light = 42 + 8 * (1 - p);
-  return `hsl(${Math.round(hue)} ${Math.round(sat)}% ${Math.round(light)}%)`;
+  return erschoepfungsStufe(prozent).farbe;
 }

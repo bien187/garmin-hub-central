@@ -8,6 +8,7 @@
 
 import { addTage, tageDiff } from "@/lib/format";
 import { EP_DATUM, EP_TAG_2, TAPER_START } from "@/lib/ep/konstanten";
+import { athlet } from "@/config/athlet";
 import {
   PHASE,
   type HrvBaseline,
@@ -189,7 +190,14 @@ export interface SchlafAnalyse {
   warnungen: string[];
   hinweise: string[];
   fazit: string;
-  phaseKontext: { taper: boolean; epTag: 1 | 2 | null; tageBisEp: number | null };
+  /** EP-Kontext (nur mit features.epModul, sonst alles leer) */
+  phaseKontext: PhaseKontext;
+}
+
+export interface PhaseKontext {
+  taper: boolean;
+  epTag: 1 | 2 | null;
+  tageBisEp: number | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -677,10 +685,13 @@ export function regelBewertung(
 /* Empfehlungen, Warnungen, Fazit                                      */
 /* ------------------------------------------------------------------ */
 
-const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "lastlauf", "langer_lauf", "probe_ep"];
-const BEIN_TYPEN = ["lastlauf", "kraft", "huegel_intervalle", "langer_lauf"];
+// lastlauf/probe_ep/rad_intervalle gibt es nur in der Zielplan-Familie (Jere)
+const HARTE_TYPEN = ["intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", "probe_ep", "rad_intervalle"];
+const BEIN_TYPEN = ["kraft", "huegel_intervalle", "langer_lauf", "lastlauf"];
 
-export function phaseKontext(datum: string): SchlafAnalyse["phaseKontext"] {
+/** Taper/EP-Tag eines Datums — nur für Athleten mit EP-Modul (Jere) */
+export function phaseKontext(datum: string): PhaseKontext {
+  if (!athlet.features.epModul) return { taper: false, epTag: null, tageBisEp: null };
   const tageBisEp = tageDiff(datum, EP_DATUM);
   return {
     taper: datum >= TAPER_START && datum <= EP_TAG_2,
@@ -725,7 +736,7 @@ export function warnungen(a: Pick<SchlafAnalyse, "spo2" | "atem" | "vergleich">,
 }
 
 export function empfehlungen(
-  a: Pick<SchlafAnalyse, "zusammenfassung" | "hrv" | "phaseKontext">,
+  a: Pick<SchlafAnalyse, "zusammenfassung" | "hrv"> & { phaseKontext?: PhaseKontext },
   heute: SchlafKernwerte,
   historie: SchlafKernwerte[],
   kontext: SchlafKontext
@@ -734,7 +745,7 @@ export function empfehlungen(
   const geplant = kontext.geplant ?? [];
   const hart = geplant.find((g) => HARTE_TYPEN.includes(g.typ));
   const bein = geplant.find((g) => BEIN_TYPEN.includes(g.typ));
-  const { taper, epTag, tageBisEp } = a.phaseKontext;
+  const { taper, epTag, tageBisEp } = a.phaseKontext ?? { taper: false, epTag: null, tageBisEp: null };
 
   if (epTag) {
     out.push(
@@ -749,7 +760,6 @@ export function empfehlungen(
         : "Taper-Phase: Schlaf ist jetzt der wichtigste Erholungsfaktor. Ziel sind 8 h im Bett und ein fester Rhythmus bis zur EP."
     );
   }
-
   // < 7 h in den letzten drei Nächten (heute + zwei Vornächte, alle mit Wert)
   const vornaechte = historie
     .filter((h) => h.datum < heute.datum && h.datum >= addTage(heute.datum, -2))
@@ -776,7 +786,7 @@ export function empfehlungen(
   const m30 = mittel(tief30);
   if (heute.tiefS != null && m30 != null && tief30.length >= 5 && heute.tiefS < 0.75 * m30) {
     out.push(
-      `Deutlich weniger Tiefschlaf als im 30-Tage-Mittel (${Math.round(heute.tiefS / 60)} statt ${Math.round(m30 / 60)} Min): heute keinen Lastlauf${bein ? ` und «${bein.titel}» nur moderat` : " und keine schwere Beineinheit"}.`
+      `Deutlich weniger Tiefschlaf als im 30-Tage-Mittel (${Math.round(heute.tiefS / 60)} statt ${Math.round(m30 / 60)} Min): heute ${athlet.features.epModul ? "keinen Lastlauf" : "keine harte Einheit"}${bein ? ` und «${bein.titel}» nur moderat` : " und keine schwere Beineinheit"}.`
     );
   }
 
@@ -835,6 +845,24 @@ function fazitSatz(a: SchlafAnalyse): string {
       ? " HRV unter deinem Bereich."
       : "";
   return `${teile.join(", ")}${vergleich}.${sorge}`;
+}
+
+export interface ScoreStufe {
+  label: "Exzellent" | "Gut" | "Ausreichend" | "Schlecht";
+  ampel: "gruen" | "gelb" | "rot";
+}
+
+/**
+ * Bewertung des Garmin Sleep Scores nach Garmins Bereichen:
+ * 90–100 exzellent, 80–89 gut, 60–79 ausreichend, darunter schlecht.
+ * Die Ampel entspricht `ampelVon` (≥ 80 grün, ≥ 60 gelb).
+ */
+export function schlafScoreStufe(score: number | null | undefined): ScoreStufe | null {
+  if (score == null || !Number.isFinite(score)) return null;
+  if (score >= 90) return { label: "Exzellent", ampel: "gruen" };
+  if (score >= 80) return { label: "Gut", ampel: "gruen" };
+  if (score >= 60) return { label: "Ausreichend", ampel: "gelb" };
+  return { label: "Schlecht", ampel: "rot" };
 }
 
 function ampelVon(score: number | null, regel: number | null): SchlafAnalyse["ampel"] {

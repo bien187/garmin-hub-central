@@ -10,9 +10,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
       <div className="flex items-center justify-between">
-        <h1 className="stat-display text-2xl uppercase tracking-wide">
-          Einstellungen
-        </h1>
+        <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Einstellungen</h1>
         <LogoutButton />
       </div>
       <GarminCard />

@@ -1,29 +1,26 @@
 "use client";
+import { athlet } from "@/config/athlet";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Activity,
-  CalendarRange,
-  LayoutDashboard,
-  Map as MapIcon,
-  PersonStanding,
-  Settings,
-  Mountain,
-} from "lucide-react";
+import { BarChart3, CalendarCheck2, Footprints, Gauge, HeartPulse, Route, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ToastProvider } from "@/components/ui/toast";
+import { Logo } from "@/components/logo";
 import { BasisPfadProvider } from "@/components/basis-pfad";
 import { DEMO_BASIS, istDemoPfad, mitBasis, ohneBasis } from "@/lib/demo/pfade";
 
 const TABS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/activities", label: "Aktivitäten", icon: Activity },
-  { href: "/map", label: "Karte", icon: MapIcon },
-  { href: "/plan", label: "Plan", icon: CalendarRange },
-  { href: "/body", label: "Körper", icon: PersonStanding },
+  { href: "/", label: "Dashboard", icon: Gauge },
+  { href: "/activities", label: "Aktivitäten", icon: Footprints },
+  { href: "/map", label: "Karte", icon: Route },
+  { href: "/plan", label: "Plan", icon: CalendarCheck2 },
+  { href: "/body", label: "Körper", icon: HeartPulse },
 ] as const;
+
+/** Seite „Daten" — nur mit features.datenSeite (Jere), nicht in der Demo */
+const DATEN_TAB = { href: "/daten", label: "Daten", icon: BarChart3 } as const;
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -72,6 +69,29 @@ function useAppHeight() {
         window.visualViewport?.height ?? 0
       );
       document.documentElement.style.setProperty("--app-h", `${h}px`);
+
+      // iOS-26-PWA: Im Standalone-Modus ist das Layout-Viewport um die
+      // obere Safe-Area (Dynamic Island, 59 px) kürzer als der Bildschirm,
+      // und WebKit zeichnet `position: fixed`-Inhalte unterhalb davon gar
+      // nicht (dort sässe im Browser die Adressleiste). Die Navbar kann
+      // also nicht tiefer — aber der Home-Indikator liegt dann ohnehin
+      // ausserhalb der Seite, die Freihaltung unter den Labels entfällt.
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone ===
+          true;
+      let luecke = false;
+      if (standalone) {
+        const hoch = window.innerHeight >= window.innerWidth;
+        const bildschirm = hoch
+          ? Math.max(screen.height, screen.width)
+          : Math.min(screen.height, screen.width);
+        const viewport = document.documentElement.clientHeight || h;
+        const diff = Math.round(bildschirm - viewport);
+        // Nur plausible Werte (Safe-Area-Grösse), nie bei offener Tastatur
+        luecke = diff > 20 && diff <= 80;
+      }
+      document.documentElement.toggleAttribute("data-vp-luecke", luecke);
     };
     setzen();
     window.addEventListener("resize", setzen);
@@ -89,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const vollerPfad = usePathname();
   // Öffentliche Demo unter /demo: gleiche Shell, alle Links bleiben in /demo
   const demo = istDemoPfad(vollerPfad);
+  const tabs = athlet.features.datenSeite && !demo ? [...TABS, DATEN_TAB] : TABS;
   const basis = demo ? DEMO_BASIS : "";
   const pathname = ohneBasis(vollerPfad);
   const ziel = (href: string) => mitBasis(basis, href);
@@ -99,7 +120,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!demo && pathname === "/login") return <>{children}</>;
 
   const fullBleed = pathname === "/map";
-  const aktiverIndex = TABS.findIndex((t) => isActive(pathname, t.href));
 
   // Fester App-Rahmen mit gemessener Höhe (`--app-h`), weil 100dvh im
   // iOS-Standalone die Bildschirmhöhe unterschätzt.
@@ -117,51 +137,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       style={{ height: "var(--app-h, 100dvh)" }}
     >
       {/* Sidebar (Desktop) */}
-      <aside className="hidden md:flex md:w-56 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar fixed inset-y-0 z-40">
-        <Link href={ziel("/")} className="flex items-center gap-2.5 px-5 py-5">
-          <Mountain className="size-6 text-primary" strokeWidth={2.5} />
-          <span className="stat-display text-xl tracking-wide uppercase">
-            Garmin Hub
-          </span>
-          {demo && (
-            <span className="rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary">
-              Demo
+      <aside className="fixed inset-y-0 z-40 hidden md:flex md:w-56 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar">
+        <Link href={ziel("/")} className="flex items-center gap-2.5 px-5 pt-6 pb-8">
+          <Logo className="size-8" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-medium tracking-tight">
+              Garmin Hub
+              {demo && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">Demo</span>}
             </span>
-          )}
+            <span className="block text-[11px] leading-tight text-muted-foreground">
+              {athlet.design.untertitel}
+            </span>
+          </span>
         </Link>
-        <nav className="flex flex-1 flex-col gap-1 px-3">
-          {TABS.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={ziel(href)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive(pathname, href)
-                  ? "bg-sidebar-accent text-primary"
-                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-              )}
-            >
-              <Icon className="size-5" />
-              {label}
-            </Link>
-          ))}
+        <nav className="flex flex-1 flex-col gap-0.5 px-3">
+          {tabs.map(({ href, label, icon: Icon }) => {
+            const aktiv = isActive(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={ziel(href)}
+                aria-current={aktiv ? "page" : undefined}
+                className={cn(
+                  "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+                  aktiv ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className={cn("size-[18px]", aktiv && "text-primary")} strokeWidth={1.8} />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
         {/* Einstellungen/Garmin-Verbindung gibt es in der Demo nicht */}
         {!demo && (
-        <div className="px-3 pb-4">
-          <Link
-            href={ziel("/settings")}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              isActive(pathname, "/settings")
-                ? "bg-sidebar-accent text-primary"
-                : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-            )}
-          >
-            <Settings className="size-5" />
-            Einstellungen
-          </Link>
-        </div>
+          <div className="px-3 pb-5">
+            <Link
+              href={ziel("/settings")}
+              aria-current={isActive(pathname, "/settings") ? "page" : undefined}
+              className={cn(
+                "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+                isActive(pathname, "/settings") ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Settings className={cn("size-[18px]", isActive(pathname, "/settings") && "text-primary")} strokeWidth={1.8} />
+              Einstellungen
+            </Link>
+          </div>
         )}
       </aside>
 
@@ -187,32 +209,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             eine Lücke — im Dunkelmodus nicht als Lücke erkennbar, sondern
             als zu hohe Navigationsleiste. */}
         {!tastaturOffen && (
-          <nav className="nav-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-sidebar/95 backdrop-blur md:hidden">
-            <div className="relative grid h-full grid-cols-5">
-              {/* Aktiv-Indikator: fährt per translateX zur aktiven Zelle (§6 Nr.1) */}
-              {aktiverIndex >= 0 && (
-                <div
-                  className="pointer-events-none absolute top-0 left-0 h-0.5 w-1/5"
-                  style={{
-                    transform: `translateX(${aktiverIndex * 100}%)`,
-                    transition: "transform var(--dur-base) var(--ease-base)",
-                  }}
-                >
-                  <div className="mx-auto h-full w-8 rounded-full bg-primary" />
-                </div>
-              )}
-              {TABS.map(({ href, label, icon: Icon }) => {
+          <nav className="nav-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur md:hidden">
+            <div className={cn("grid h-full", tabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
+              {tabs.map(({ href, label, icon: Icon }) => {
                 const active = isActive(pathname, href);
                 return (
                   <Link
                     key={href}
                     href={ziel(href)}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-full flex-col items-center justify-center gap-0.5 text-[9px] font-medium leading-none",
-                      active ? "text-primary" : "text-muted-foreground"
+                      "flex h-full flex-col items-center justify-center gap-1 text-[10px] leading-none transition-colors",
+                      active ? "text-foreground" : "text-dim-foreground"
                     )}
                   >
-                    <Icon className="size-4.5" strokeWidth={active ? 2.5 : 2} />
+                    <Icon className={cn("size-[19px]", active && "text-primary")} strokeWidth={active ? 2 : 1.7} />
                     {label}
                   </Link>
                 );

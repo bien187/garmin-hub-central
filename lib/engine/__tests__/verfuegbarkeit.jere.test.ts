@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { generiereWochenplan, type PlanInput } from '../plan';
-import { GYM_TAGE, istGymTag, normalisiereZeitfenster, planeVerfuegbarkeit } from '../verfuegbarkeit';
+import { generiereWochenplan, type PlanInput } from "../generatoren/zielplan";
+import { GYM_TAGE, istGymTag, normalisiereZeitfenster, planeVerfuegbarkeit } from "../generatoren/zielplan-verfuegbarkeit";
 
 /* Nachträgliches Verteilen (planeVerfuegbarkeit) — die Invarianten des
    Originals gelten weiter, nur ohne fixe Gymtage (Jere trainiert flexibel). */

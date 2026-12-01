@@ -7,15 +7,17 @@
  * RELATIV zum EP-Datum abgeleitet (gleiche Abstände für alle Athleten).
  *
  * Für ein RS-Ziel (ohne zweiten Prüfungstag) ist EP_TAG_2 = EP_DATUM.
+ * Ziele ohne Termin (fitness, Ben) nutzen weder EP-Modul noch Zielplan; damit
+ * die Konstanten trotzdem definiert sind, steht dort der Programmstart.
  */
 import { addTage } from "@/lib/format";
 import { athlet } from "@/config/athlet";
 
 /** Tag 1 der Prüfung bzw. Zieltermin */
-export const EP_DATUM = athlet.ziel.datum;
+export const EP_DATUM: string = athlet.ziel.datum ?? athlet.ziel.vorbereitungAb;
 
 /** Tag 2 der EP (bei Zielen ohne zweiten Tag = Tag 1) */
-export const EP_TAG_2 = athlet.ziel.datumTag2 ?? athlet.ziel.datum;
+export const EP_TAG_2: string = athlet.ziel.datumTag2 ?? EP_DATUM;
 
 /** Montag, ab dem die Vorbereitung läuft (Anker für Phasen und Entlastungsrhythmus) */
 export const PLAN_START = athlet.ziel.vorbereitungAb;

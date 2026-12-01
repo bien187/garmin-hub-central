@@ -28,10 +28,13 @@ export default definiereAthlet({
     groesseCm: 180,
     ruhepuls: 60,
     hfMax: 195,
-    wochenBudgetH: 4.5,
+    wochenBudgetH: 7, // Rennrad-Schwerpunkt (seit 08.11.2026)
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: true,
+    geburtsjahr: null,
+    startGewichtKg: null,
+    zielGewichtKg: null,
   },
   training: {
     generator: "ep-bodyweight",
@@ -86,17 +89,21 @@ export default definiereAthlet({
     },
   },
   features: {
+    gewicht: false, // keine Waage (Smart Weight Tracking nur bei Ben)
     demo: false,
     epModul: true,
     rsMesswerte: false,
+    rsTrainingssystem: false,
     rennrad: true,
     radAnalyse: true,
+    datenSeite: true,
     leistungsanalyse: true,
     ausruestungEinstellungen: true,
     wocheNachSyncNeuBewerten: true,
   },
   dashboard: { ausgeblendet: [] },
   design: {
+    untertitel: "EP-Vorbereitung · Grenadier",
     beschreibung: "Jeres persönliches Trainings-HQ für die Eignungsprüfung der Schweizer Armee (14./15. Januar 2027).",
     easterEgg: "Jere du Sigma",
     akzent: null,

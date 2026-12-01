@@ -1,54 +1,42 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WeekView } from "@/components/plan/week-view";
 import { WorkoutGenerator } from "@/components/plan/workout-generator";
-import { BenchmarkForm } from "@/components/plan/benchmark-form";
-import { ProbeEp } from "@/components/plan/probe-ep";
-import { BenchmarkListe } from "@/components/plan/benchmark-liste";
-import { Leistungsanalyse } from "@/components/plan/leistungsanalyse";
-import { RsMesswerte } from "@/components/plan/rs-messwerte";
-import { feature } from "@/config/athlet";
+import { ZielplanAnsicht } from "@/components/plan/zielplan-ansicht";
+import { zielplanStartTab } from "@/components/plan/zielplan-tabs";
+import { RS_PLAN, ZIELPLAN } from "@/lib/engine/variante";
+import { RsPlanAnsicht } from "@/components/rs/rs-plan-ansicht";
+import { rsPlanStartTab } from "@/components/rs/rs-plan-tabs";
 
-/** Alle Tabs; welche eine Instanz zeigt, bestimmt die Athletenkonfiguration */
-export const PLAN_TABS = ["woche", "generator", "benchmarks", "probe", "werte"] as const;
+export const PLAN_TABS = ["woche", "generator"] as const;
 
-const EP = feature("epModul");
-const WERTE = feature("rsMesswerte");
-const AKTIVE_TABS: readonly string[] = PLAN_TABS.filter(
-  (t) => (t !== "benchmarks" && t !== "probe") || EP
-).filter((t) => t !== "werte" || WERTE);
+/** Ruhige Unterstrich-Tabs statt gefüllter Segmente */
+const TAB =
+  "-mb-px h-10 flex-none rounded-none! border-0 border-b-2 border-transparent bg-transparent! px-0 text-sm font-normal text-muted-foreground shadow-none! data-active:border-primary! data-active:bg-transparent! data-active:text-foreground! dark:data-active:border-primary! dark:data-active:bg-transparent!";
 
-/** Tab-Wert aus `?tab=` prüfen (unbekannt oder für diesen Athleten aus → Woche) */
+/** Tab-Wert aus `?tab=` prüfen (unbekannt → Woche) */
 export function planStartTab(tab: string | undefined): string {
-  return tab && AKTIVE_TABS.includes(tab) ? tab : "woche";
+  // RS-Trainingssystem (Joël) bzw. Zielplan (Jere): eigene Tabs
+  if (RS_PLAN) return rsPlanStartTab(tab);
+  if (ZIELPLAN) return zielplanStartTab(tab);
+  return PLAN_TABS.includes(tab as (typeof PLAN_TABS)[number]) ? (tab as string) : "woche";
 }
 
-/** Plan-Seite (Woche, Generator, Benchmarks, Probe-EP) — regulär und in der Demo */
+/** Plan-Seite (Wochenplan und Workout-Generator) — regulär und in der Demo */
 export function PlanAnsicht({ start }: { start: string }) {
+  // RS-Trainingssystem (Joël) bzw. Zielplan (Jere): eigene Plan-Seite im selben Design
+  if (RS_PLAN) return <RsPlanAnsicht start={start} />;
+  if (ZIELPLAN) return <ZielplanAnsicht start={start} />;
   return (
-    <div className="mx-auto max-w-3xl space-y-4 px-4 pt-2 pb-4 md:px-6">
+    <div className="mx-auto max-w-3xl space-y-4 px-4 pt-5 pb-8 md:px-8 md:pt-8">
+      <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Plan</h1>
       <Tabs defaultValue={start}>
-        <TabsList className="w-full">
-          <TabsTrigger value="woche" className="min-h-10 flex-1">
-            Woche
+        <TabsList className="h-10! w-full justify-start gap-6 rounded-none! border-b border-border bg-transparent! p-0">
+          <TabsTrigger value="woche" className={TAB}>
+            Wochenplan
           </TabsTrigger>
-          <TabsTrigger value="generator" className="min-h-10 flex-1">
-            Generator
+          <TabsTrigger value="generator" className={TAB}>
+            Freies Workout
           </TabsTrigger>
-          {EP && (
-            <TabsTrigger value="benchmarks" className="min-h-10 flex-1">
-              Benchmarks
-            </TabsTrigger>
-          )}
-          {EP && (
-            <TabsTrigger value="probe" className="min-h-10 flex-1">
-              Probe-EP
-            </TabsTrigger>
-          )}
-          {WERTE && (
-            <TabsTrigger value="werte" className="min-h-10 flex-1">
-              Werte
-            </TabsTrigger>
-          )}
         </TabsList>
         <TabsContent value="woche" className="mt-4">
           <WeekView />
@@ -56,23 +44,6 @@ export function PlanAnsicht({ start }: { start: string }) {
         <TabsContent value="generator" className="mt-4">
           <WorkoutGenerator />
         </TabsContent>
-        {EP && (
-          <TabsContent value="benchmarks" className="mt-4 space-y-6">
-            {feature("leistungsanalyse") && <Leistungsanalyse />}
-            <BenchmarkForm />
-            <BenchmarkListe />
-          </TabsContent>
-        )}
-        {EP && (
-          <TabsContent value="probe" className="mt-4">
-            <ProbeEp />
-          </TabsContent>
-        )}
-        {WERTE && (
-          <TabsContent value="werte" className="mt-4">
-            <RsMesswerte />
-          </TabsContent>
-        )}
       </Tabs>
     </div>
   );
