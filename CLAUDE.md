@@ -11,16 +11,16 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
   nur durch `config/athlete.lock` — nie Code dort ändern, nie nach `main` mergen.
 - **Bens App ist das Original** (bien187/garmin-hub): Seine Seiten müssen
   pixelgenau so bleiben. Änderungen für Joël/Jere als eigene Dateien bzw. als
-  Weiche, die für Ben nie greift (`ZIELPLAN`, `feature()`); Nachweis mit dem
+  Weiche, die für Ben nie greift (`ZIELPLAN`, `RS_PLAN`, `feature()`); Nachweis mit dem
   Pixel-Vergleich der Demo-Seiten (docs/ENTWICKLUNG.md).
 - App-Code liest den Athleten NUR über `@/config/athlet` (`athlet`, `feature()`),
   nie `config/athletes/index.ts` oder eine Athletendatei (sonst fremde Daten im Bundle).
 - Kein `if (athlet.id === …)`: Unterschiede als Feature-Schalter, Konfigurationswert
-  oder Plan-Familie (`lib/engine/variante.ts`: `ZIELPLAN`, `BODYWEIGHT`).
+  oder Plan-Familie (`lib/engine/variante.ts`: `ZIELPLAN`, `BODYWEIGHT`, `RS_PLAN`).
 - Keine persönlichen Daten (Termine, Namen, Messwerte, Domains) im gemeinsamen Code.
 - Neue Feature-Schalter in `schema.ts` UND allen drei Konfigurationen setzen,
-  Begründung in `docs/athleten/<ID>.md`; Routen mit `nurMitFeature()` bzw.
-  `nurZielplan()` absichern.
+  Begründung in `docs/athleten/<ID>.md`; Routen mit `nurMitFeature()`,
+  `nurZielplan()` bzw. `rsZugang()` absichern.
 - Tests: `*.test.ts` laufen für alle drei Athleten, `*.<id>.test.ts` nur für einen.
   Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
 - Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
@@ -30,12 +30,17 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
 - **fitness-block (Ben):** `lib/engine/plan.ts`, `block.ts`, `plan-anpassung.ts`,
   `plan-bestand.ts`, `verfuegbarkeit.ts`, `lib/server/fitness-plan-service.ts`,
   `components/plan/week-view.tsx`, Routen `/api/plan*` — Bens Original.
-- **Zielplan (Jere `ep-bodyweight`, Joël `rs-gym`):** `lib/engine/generatoren/`
-  (`zielplan*.ts`, Generatoren), `lib/engine/taper.ts`, `lib/ep/`,
-  `lib/server/zielplan-*.ts`, `components/plan/zielplan-*.tsx`, Routen
-  `/api/zielplan*`. Jere: nur Körpergewicht, Geräte nur nach Bestätigung,
-  ≤ `maxEinheitMin`, Zeitfenster, Verpasstes nie nachholen, Selbstangaben sind
-  keine Messungen. Joël: kein EP-Modul, kein Taper, Phasen aus den Restwochen.
+- **Zielplan (Jere `ep-bodyweight`):** `lib/engine/generatoren/`
+  (`zielplan*.ts`, `ep-bodyweight.ts`, `rad-plan.ts`), `lib/engine/taper.ts`,
+  `lib/ep/`, `lib/server/zielplan-*.ts`, `components/plan/zielplan-*.tsx`,
+  Routen `/api/zielplan*` (`nurZielplan()`). Nur Körpergewicht, Geräte nur nach
+  Bestätigung, ≤ `maxEinheitMin`, Zeitfenster, Verpasstes nie nachholen,
+  Selbstangaben sind keine Messungen.
+- **RS-Trainingssystem (Joël `rs-gym`, `features.rsTrainingssystem`):**
+  `lib/engine/generatoren/rs-gym.ts`, `lib/engine/rs/`, `lib/server/rs-plan-service.ts`,
+  `components/rs/`, Routen `/api/rs/*` (`rsZugang()`). Kein EP-Modul, kein Taper,
+  Phasen 1–5 relativ zu `ziel.vorbereitungAb`/`ziel.datum`; feste Gym-Einheiten
+  werden nie umgebaut; Anpassungen nur als Vorschlag, nie automatisch.
 - Einstieg für Routen: `lib/server/plan-service.ts` (Fassade).
 - Smart Weight Tracking (Waage) nur mit `features.gewicht` (Ben).
 

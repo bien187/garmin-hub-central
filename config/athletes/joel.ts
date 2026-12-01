@@ -91,8 +91,8 @@ export default definiereAthlet({
     vercelProjektId: "prj_MT9dWs26ygVZqLY6iJoBL3EGLbxT",
     domains: ["garmin-hub-joel.vercel.app"],
     datenbank: { anbieter: "supabase", fingerprint: "7b3bb61a76eda570" },
-    // Joels Datenbank braucht vor dem Umstieg eine geprüfte Migration
-    // (docs/MIGRATION.md → „Joel"). Erst danach auf true stellen.
-    migrationBeimBuild: false,
+    // Angleichung an das gemeinsame Schema ist eingespielt (docs/MIGRATION.md);
+    // Folgemigrationen (0004, 0005 …) laufen idempotent und additiv im Build.
+    migrationBeimBuild: true,
   },
 });

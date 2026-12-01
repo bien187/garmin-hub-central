@@ -83,6 +83,8 @@ export default definiereAthlet({
     vercelProjektId: "prj_B5oU0uZADSuQeOSIEPiOGX4LjbA8",
     domains: ["garmin-hub.vercel.app"],
     datenbank: { anbieter: "supabase", fingerprint: "d03796b225204390" },
-    migrationBeimBuild: false,
+    // Folgemigrationen der gemeinsamen Codebasis (0004, 0005 …: nur leere
+    // Tabellen/Spalten mit Default) laufen idempotent im Build.
+    migrationBeimBuild: true,
   },
 });

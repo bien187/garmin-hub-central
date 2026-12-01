@@ -6,9 +6,12 @@ Gemeinsam ist nur der Code.
 
 | Athlet | Branch | Vercel-Projekt | Domain | Datenbank | Migration beim Build |
 |---|---|---|---|---|---|
-| `me` | `athlete/me` | `garmin-hub` (`prj_B5oU…`) | garmin-hub.vercel.app | Supabase | nein |
-| `joel` | `athlete/joel` | `garmin-hub-joel` (`prj_MT9d…`) | garmin-hub-joel.vercel.app | Supabase | nein (erst nach geprüfter Migration) |
+| `me` | `athlete/me` | `garmin-hub` (`prj_B5oU…`) | garmin-hub.vercel.app | Supabase | ja |
+| `joel` | `athlete/joel` | `garmin-hub-joel` (`prj_MT9d…`) | garmin-hub-joel.vercel.app | Supabase | ja |
 | `jere` | `athlete/jere` | `garmin-hub-jere` (`prj_SqAD…`) | garmin-hub-jere.vercel.app | Neon | ja |
+
+Functions laufen in Dublin (`regions: ["dub1"]` in `vercel.json`, wie in
+Bens Original).
 
 Die Werte stehen in `config/athletes/<id>.ts → deployment`.
 
@@ -28,31 +31,36 @@ gibt der Guard eine Warnung mit dem berechneten Wert aus — diesen in
 `config/athletes/jere.ts` eintragen (PR nach `main`). Fremde Daten sind auch
 ohne eigenen Fingerprint gesperrt. Der Guard gibt nie Zugangsdaten aus.
 
-## Vercel-Projekte auf das zentrale Repository umstellen
+## Finaler Deploy: Vercel-Projekte auf das zentrale Repository umstellen
 
-**Noch nicht erledigt** — die drei Projekte deployen weiterhin aus den alten
-Repositories, bis du sie umstellst. Pro Projekt:
+Stand 01.12.2026: `garmin-hub-jere` ist bereits mit `bien187/garmin-hub-central`
+verbunden (Ignored Build Step gesetzt, Production Branch noch `main`).
+`garmin-hub` (Ben) und `garmin-hub-joel` deployen noch aus ihren eigenen
+Repositories. Die Athleten-Branches enthalten den fertigen Stand (Sync nach
+grünen Tests, Build und Bundle-Isolation).
 
-1. *Settings → Git*: Repository trennen und `bien187/garmin-hub-central` verbinden.
-2. *Settings → Git → Production Branch*: `athlete/<id>`.
+Pro Projekt im Vercel-Dashboard:
+
+1. *Settings → Git*: falls noch nicht geschehen, Repository trennen und
+   `bien187/garmin-hub-central` verbinden.
+2. *Settings → Git → Production Branch*: `athlete/<id>` (geht nur im Dashboard).
 3. *Settings → Git → Ignored Build Step* → *Custom*:
-   `[[ "$VERCEL_GIT_COMMIT_REF" != "athlete/<id>" ]]`
-   (sonst baut jedes Projekt auch die Branches der anderen — der Guard würde
-   das zwar abbrechen, es spart aber Builds).
-4. *Settings → Environment Variables*: `ATHLETE_ID=<id>` für alle Umgebungen
-   ergänzen (zweite, unabhängige Absicherung neben der Lock-Datei). Alle
-   bestehenden Variablen bleiben unverändert.
+   `[ "$VERCEL_GIT_COMMIT_REF" != "athlete/<id>" ]`
+   (baut nur den eigenen Athleten-Branch; der Guard würde fremde ohnehin abbrechen).
+4. *Settings → Environment Variables*: `ATHLETE_ID=<id>` (Production und
+   Preview). Alle bestehenden Variablen bleiben.
 5. *Settings → Build & Development*: Build Command leer lassen (kommt aus
-   `vercel.json`), Node.js 24.x (Jere: 26.x geht ebenfalls).
-6. *Deployments → Redeploy* bzw. den nächsten Push auf `athlete/<id>`
-   abwarten und im Build-Log prüfen: `✓ Athlet: …`, `✓ Datenbank: … ✓`,
-   `✓ Garmin-Konto: … ✓`, `Deploy-Guard: OK`.
-7. App öffnen, einloggen, Sync auslösen, Plan ansehen.
+   `vercel.json`), Node.js 24.x.
+6. Deployment auslösen: GitHub → *Actions → Athleten-Sync → Run workflow*,
+   Athlet wählen, „Deployment auslösen" ankreuzen (leerer Commit unter deiner
+   Identität, erst nach grünen Tests). Alternativ im Dashboard *Redeploy*
+   des neuesten `athlete/<id>`-Deployments.
+7. Build-Log prüfen: `✓ Athlet: …`, `✓ Datenbank: … ✓`, `✓ Garmin-Konto: … ✓`,
+   `→ Migration`, `Deploy-Guard: OK`.
+8. App öffnen, einloggen, Sync auslösen, Plan ansehen.
 
-Empfohlene Reihenfolge: **Jere** (Code entspricht seiner Edition am
-genauesten) → **Ben nach der EP** (ab 20.11.2026; während des Tapers kein
-Risiko eingehen) → **Joël** zuletzt, erst nach der Datenbank-Migration
-(siehe [MIGRATION.md](MIGRATION.md) → „Joël").
+Empfohlene Reihenfolge: **Jere** → **Joël** → **Ben**. Schlägt ein Build fehl,
+bleibt das bisherige Deployment live.
 
 Deployment Protection für Preview-Deploys bleibt in jedem Projekt aktiv.
 
