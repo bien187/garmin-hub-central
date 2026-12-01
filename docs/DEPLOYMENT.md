@@ -26,7 +26,7 @@ Die Werte stehen in `config/athletes/<id>.ts → deployment`.
 - Pflichtvariablen fehlen (`APP_PASSWORD`, `SESSION_SECRET`, `INTERNAL_API_KEY`, `DATABASE_URL`, `TOKEN_ENC_KEY` (64 Hex), `CRON_SECRET`, `GARMIN_EMAIL`, `GARMIN_PASSWORD`),
 - die Datenbank oder das Garmin-Konto (SHA-256-Fingerprint) **einem anderen Athleten gehört** oder nicht zum hinterlegten Fingerprint passt.
 
-Fehlt ein Fingerprint noch (Jere: Werte nur als Sensitive-Variablen in Vercel),
+Fehlt ein Fingerprint noch (Jere: Garmin-Konto, Zugang nur im Production-Build),
 gibt der Guard eine Warnung mit dem berechneten Wert aus — diesen in
 `config/athletes/jere.ts` eintragen (PR nach `main`). Fremde Daten sind auch
 ohne eigenen Fingerprint gesperrt. Der Guard gibt nie Zugangsdaten aus.
@@ -58,6 +58,10 @@ Pro Projekt im Vercel-Dashboard:
 7. Build-Log prüfen: `✓ Athlet: …`, `✓ Datenbank: … ✓`, `✓ Garmin-Konto: … ✓`,
    `→ Migration`, `Deploy-Guard: OK`.
 8. App öffnen, einloggen, Sync auslösen, Plan ansehen.
+
+Hinweis: Hat ein Projekt die Datenbank-URL auch für Preview gesetzt (Jere,
+Neon-Integration), migriert schon ein Preview-Build dieselbe Datenbank — das
+ist gewollt unkritisch, weil alle Migrationen nur ergänzen und idempotent sind.
 
 Empfohlene Reihenfolge: **Jere** → **Joël** → **Ben**. Schlägt ein Build fehl,
 bleibt das bisherige Deployment live.
