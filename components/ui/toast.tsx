@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {/* Über der Navbar, Safe-Area-bewusst */}
       <div
         className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4"
-        style={{ bottom: "calc(var(--nav-h) + var(--sab) + 12px)" }}
+        style={{ bottom: "calc(var(--nav-h) + var(--nav-sab) + 12px)" }}
       >
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onClose={() => entfernen(t.id)} />
@@ -88,7 +88,7 @@ function ToastItem({
               onClose();
             }}
             // sichtbar kompakt, Hit-Area 44px
-            className="-my-3 -mr-1.5 flex min-h-11 shrink-0 items-center px-2.5 text-[13px] font-semibold text-primary"
+            className="-my-3 -mr-1.5 flex min-h-11 shrink-0 items-center px-2.5 text-[13px] font-medium text-primary"
           >
             {toast.actionLabel}
           </button>

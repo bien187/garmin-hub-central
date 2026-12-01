@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { formatDatumLang } from "@/lib/format";
-import { ZEITRAEUME, zeitraumVon, type Zeitraum } from "@/lib/engine/zeitachse";
+import { ZEITRAEUME, zeitraumVon, type Zeitraum, type ZeitraumOption } from "@/lib/engine/zeitachse";
 
 /*
  * Gemeinsamer Zeitraum einer Verlaufs-Karte: Kartentitel und Untertitel
@@ -32,8 +32,10 @@ export function useZeitraum(): ZeitraumZustand {
 
 const TITEL: Record<Zeitraum, string> = {
   alles: "seit Trainingsstart",
+  "1j": "letztes Jahr",
   "6m": "letzte 6 Monate",
   "90t": "letzte 90 Tage",
+  "30t": "letzte 30 Tage",
 };
 
 /** Kartentitel mit aktivem Zeitraum, z. B. „Fitness · seit Trainingsstart" */
@@ -64,16 +66,19 @@ export function ZeitraumUmschalter({
   verfuegbar,
   onChange,
   className,
+  liste = ZEITRAEUME,
 }: {
   wert: Zeitraum;
   verfuegbar: readonly Zeitraum[];
   onChange: (z: Zeitraum) => void;
   className?: string;
+  /** angebotene Zeiträume (Standard: 90 Tage · 6 Mon. · Alles) */
+  liste?: readonly ZeitraumOption[];
 }) {
-  const optionen = ZEITRAEUME.filter((z) => verfuegbar.includes(z.id));
+  const optionen = liste.filter((z) => verfuegbar.includes(z.id));
   if (optionen.length < 2) return null;
   return (
-    <div role="group" aria-label="Zeitraum" className={cn("flex w-fit rounded-lg bg-muted p-0.5", className)}>
+    <div role="group" aria-label="Zeitraum" className={cn("flex w-fit gap-0.5", className)}>
       {optionen.map((o) => (
         <button
           key={o.id}
@@ -81,8 +86,8 @@ export function ZeitraumUmschalter({
           aria-pressed={wert === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            "min-h-11 min-w-11 whitespace-nowrap rounded-md px-3 text-[13px] transition-colors",
-            wert === o.id ? "bg-background font-semibold" : "text-muted-foreground hover:text-foreground"
+            "min-h-10 min-w-10 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors",
+            wert === o.id ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {o.label}

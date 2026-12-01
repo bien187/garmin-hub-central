@@ -26,8 +26,22 @@
     {
       "idx": 3,
       "version": "7",
-      "when": 1794158084316,
-      "tag": "0003_rs_messwerte",
+      "when": 1795176305149,
+      "tag": "0003_gewicht",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796070343162,
+      "tag": "0004_rs_messwerte",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796073010269,
+      "tag": "0005_rs_trainingssystem",
       "breakpoints": true
     }
   ]

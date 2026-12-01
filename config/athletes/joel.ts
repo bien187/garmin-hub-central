@@ -18,13 +18,13 @@ export default definiereAthlet({
     kurz: "RS",
     datum: "2027-02-15",
     datumTag2: null,
-    vorbereitungAb: "2026-08-10",
+    vorbereitungAb: "2026-11-11", // Start des RS-Trainingssystems (Phase 1)
     regenerationTage: 0,
     rsDirektDanach: false,
   },
   profil: {
     name: "Joël",
-    gewichtKg: 110,
+    gewichtKg: 106,
     groesseCm: 188,
     ruhepuls: 60,
     hfMax: 195,
@@ -32,6 +32,9 @@ export default definiereAthlet({
     lastZuschlagSproKmPro10kg: 8.5,
     stiefelMalusSproKm: 10,
     platzhalter: false,
+    geburtsjahr: 2007,
+    startGewichtKg: 106, // Gewicht am Start des RS-Trainingssystems (11.11.2026)
+    zielGewichtKg: 99.9, // Zwischenziel „unter 100 kg" bis zum RS-Eintritt
   },
   training: {
     generator: "rs-gym",
@@ -60,17 +63,21 @@ export default definiereAthlet({
     ausgangswerte: null,
   },
   features: {
+    gewicht: false, // keine Waage (Smart Weight Tracking nur bei Ben)
     demo: false,
     epModul: false,
     rsMesswerte: true,
+    rsTrainingssystem: true,
     rennrad: false,
     radAnalyse: false,
+    datenSeite: false,
     leistungsanalyse: false,
     ausruestungEinstellungen: false,
     wocheNachSyncNeuBewerten: false,
   },
   dashboard: { ausgeblendet: [] },
   design: {
+    untertitel: "RS-Vorbereitung · Stingersoldat",
     beschreibung: "Persönliches Trainings-HQ für die Vorbereitung auf die Rekrutenschule als Stingersoldat.",
     easterEgg: null,
     akzent: null,
@@ -84,8 +91,8 @@ export default definiereAthlet({
     vercelProjektId: "prj_MT9dWs26ygVZqLY6iJoBL3EGLbxT",
     domains: ["garmin-hub-joel.vercel.app"],
     datenbank: { anbieter: "supabase", fingerprint: "7b3bb61a76eda570" },
-    // Joels Datenbank braucht vor dem Umstieg eine geprüfte Migration
-    // (docs/MIGRATION.md → „Joel"). Erst danach auf true stellen.
-    migrationBeimBuild: false,
+    // Angleichung an das gemeinsame Schema ist eingespielt (docs/MIGRATION.md);
+    // Folgemigrationen (0004, 0005 …) laufen idempotent und additiv im Build.
+    migrationBeimBuild: true,
   },
 });

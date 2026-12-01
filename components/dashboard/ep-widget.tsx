@@ -1,10 +1,9 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/basis-pfad";
+import { Abschnitt } from "@/components/ui/kachel";
 import { BESTEHEN_SCHNITT, EP_DISZIPLINEN, DisziplinId, berechneNote, notenFarbe } from "@/lib/ep/disziplinen";
 import { EpPrognose } from "@/lib/ep/prognose";
-import { formatDatum, formatNote, formatDauer } from "@/lib/format";
+import { formatDatum, formatDauer } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { cn } from "@/lib/utils";
 
 function wertLabel(id: DisziplinId, wert: number | null): string {
@@ -16,9 +15,10 @@ function wertLabel(id: DisziplinId, wert: number | null): string {
 }
 
 /**
- * EP-Noten nach dem aktuellen Stand: je Disziplin der zuletzt erfasste Wert
- * (keine Prognose) als Notenbalken (1.0–5.0) mit Zielmarke,
- * Bestehens-Linie (3.60) und Klimmzug-Stolperkante.
+ * EP-Noten nach dem aktuellen Stand (EP-Modul): je Disziplin der zuletzt
+ * erfasste Wert (keine Prognose) als schlanker Notenbalken (1.0–5.0) mit
+ * Zielmarke, Bestehens-Linie (3.60) und Klimmzug-Stolperkante. Flacher
+ * Abschnitt, Ampelfarben nur für die Noten (Status).
  */
 export function EpWidget({ prognose }: { prognose: EpPrognose }) {
   const reihenfolge: DisziplinId[] = [
@@ -31,15 +31,19 @@ export function EpWidget({ prognose }: { prognose: EpPrognose }) {
 
   const skala = (note: number) => ((note - 1) / 4) * 100; // 1.0 → 0 %, 5.0 → 100 %
 
-  // Balken beim ersten Mount 0→x fahren (§6 Nr. 10); reduced-motion: sofort
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
   return (
+    <Abschnitt
+      titel="EP-Noten"
+      aktion={
+        <Link href="/plan?tab=benchmarks" className="text-xs text-muted-foreground hover:text-foreground">
+          Benchmarks ›
+        </Link>
+      }
+    >
     <div className="space-y-3">
       <div className="flex items-end justify-between">
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
+          <div className="text-xs text-muted-foreground">
             Gesamtschnitt{prognose.fehlendeDisziplinen.length > 0 ? ` · ${5 - prognose.fehlendeDisziplinen.length} von 5 Disziplinen` : ""}
           </div>
           <div
@@ -61,7 +65,7 @@ export function EpWidget({ prognose }: { prognose: EpPrognose }) {
       </div>
 
       <div className="space-y-2.5">
-        {reihenfolge.map((id, i) => {
+        {reihenfolge.map((id) => {
           const d = EP_DISZIPLINEN[id];
           const p = prognose.disziplinen[id];
           const note = p.prognoseNote;
@@ -85,15 +89,13 @@ export function EpWidget({ prognose }: { prognose: EpPrognose }) {
                   </span>
                 </span>
               </div>
-              <div className="relative h-2.5 overflow-hidden rounded-full bg-muted">
+              <div className="relative h-1.5 overflow-hidden rounded-full bg-surface">
                 {note != null && (
                   <div
                     className="absolute inset-y-0 left-0 rounded-full"
                     style={{
-                      width: `${mounted ? skala(note) : 0}%`,
+                      width: `${skala(note)}%`,
                       background: notenFarbe(note),
-                      transition: "width var(--dur-emphasis) var(--ease-emphasis)",
-                      transitionDelay: `${i * 40}ms`,
                     }}
                   />
                 )}
@@ -128,12 +130,6 @@ export function EpWidget({ prognose }: { prognose: EpPrognose }) {
         })}
       </div>
 
-      <Link
-        href="/plan?tab=benchmarks"
-        className="flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline"
-      >
-        Einträge erfassen, anpassen oder löschen → Plan · Benchmarks
-      </Link>
       {prognose.fehlendeDisziplinen.length > 0 && (
         <p className="text-xs text-muted-foreground">
           {prognose.fehlendeDisziplinen.length} Disziplin(en) ohne Benchmark —{" "}
@@ -144,5 +140,6 @@ export function EpWidget({ prognose }: { prognose: EpPrognose }) {
         </p>
       )}
     </div>
+    </Abschnitt>
   );
 }

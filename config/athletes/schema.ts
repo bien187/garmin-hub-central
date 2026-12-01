@@ -25,18 +25,19 @@ const fingerprint = z
   .string()
   .regex(/^[0-9a-f]{16}$/, "Fingerprint: 16 Hex-Zeichen (sha256-Präfix, siehe config/athletes/fingerprint.ts)");
 
-/** Dashboard-Kacheln (components/dashboard/dashboard-ansicht.tsx) */
+/** Dashboard-Abschnitte (components/dashboard/dashboard-ansicht.tsx) */
 export const DASHBOARD_KACHELN = [
-  "readiness",
-  "ep-noten",
+  "ziel",
+  "bereitschaft",
+  "gesundheit",
   "schlaf",
-  "fitness",
-  "pace-bei-puls",
-  "konsistenz",
-  "body-map",
+  "aktivitaeten",
   "woche",
-  "all-time",
-  "insights",
+  "gewicht",
+  "ep-noten",
+  "entwicklung",
+  "zusammenhaenge",
+  "gesamtbilanz",
 ] as const;
 export type DashboardKachel = (typeof DASHBOARD_KACHELN)[number];
 
@@ -51,17 +52,21 @@ const phaseSchema = z.object({
 });
 
 const zielSchema = z.object({
-  /** "ep" = Eignungsprüfung (Notentabelle, Taper, Probe-EP); "rs" = Einrücken in die RS ohne benotete Prüfung */
-  art: z.enum(["ep", "rs"]),
+  /**
+   * "ep" = Eignungsprüfung (Notentabelle, Taper, Probe-EP);
+   * "rs" = Einrücken in die RS ohne benotete Prüfung;
+   * "fitness" = kein Zieltermin, laufende Trainingsblöcke (Personal Fitness & Running Performance)
+   */
+  art: z.enum(["ep", "rs", "fitness"]),
   /** Überschrift im Dashboard-Countdown, z. B. „Eignungsprüfung Grenadier" */
   titel: z.string().min(1),
   /** Kurzform für Countdown/Plan, z. B. „EP" oder „RS" */
   kurz: z.string().min(1),
-  /** Haupttermin (EP Tag 1 bzw. Einrückungstag) */
-  datum: isoDatum,
+  /** Haupttermin (EP Tag 1 bzw. Einrückungstag); null bei "fitness" */
+  datum: isoDatum.nullable(),
   /** Zweiter Prüfungstag (EP) oder null */
   datumTag2: isoDatum.nullable(),
-  /** Beginn der Vorbereitung — Anker für Phasen und Entlastungsrhythmus (Montag) */
+  /** Beginn der Vorbereitung bzw. des Programms — Anker für Phasen/Blöcke und Entlastungsrhythmus (Montag) */
   vorbereitungAb: isoDatum,
   /** Tage Regenerationsvorgabe nach dem letzten Prüfungstag */
   regenerationTage: z.number().int().min(0).max(14),
@@ -81,6 +86,12 @@ const profilSchema = z.object({
   stiefelMalusSproKm: z.number().min(0).max(60),
   /** true = Werte sind Platzhalter, bis der Athlet sie bestätigt */
   platzhalter: z.boolean(),
+  /** Jahrgang (RS-Trainingssystem: Plausibilitäten), null = nicht erfasst */
+  geburtsjahr: z.number().int().min(1940).max(2020).nullable(),
+  /** Gewicht am Trainingsstart (RS-Gewichtsverlauf), null = keins */
+  startGewichtKg: z.number().min(30).max(250).nullable(),
+  /** Zwischenziel Gewicht bis zum Zieltermin (RS-Gewichtsverlauf), null = keins */
+  zielGewichtKg: z.number().min(30).max(250).nullable(),
 });
 
 const ausruestungSchema = z.object({
@@ -95,15 +106,17 @@ const ausruestungSchema = z.object({
 
 const trainingSchema = z.object({
   /**
-   * Trainingsplan-Generator (lib/engine/generatoren/):
-   *  - "ep-gym":        EP Grenadier mit Gym, festen Gym-Tagen, Lastläufen (Ben)
+   * Trainingsplan-Generator:
+   *  - "fitness-block": fester Wochenrhythmus (Mo Gym · Di Intervalle · Mi Z2 · Do Gym ·
+   *                     Fr Ruhe · Sa/So frei) in 4-Wochen-Blöcken — lib/engine/plan.ts (Ben)
    *  - "ep-bodyweight": EP Grenadier nur Körpergewicht, flexible Tage, ≤ maxEinheitMin (Jere)
-   *  - "rs-gym":        RS-Vorbereitung mit Gym-/Rumpf-Tagen und 2 Läufen (Joel)
+   *  - "rs-gym":        RS-Vorbereitung mit Gym-/Rumpf-Tagen und 2 Läufen (Joël)
+   * Die beiden letzten bilden die Zielplan-Familie (lib/engine/generatoren/zielplan.ts).
    */
-  generator: z.enum(["ep-gym", "ep-bodyweight", "rs-gym"]),
+  generator: z.enum(["fitness-block", "ep-bodyweight", "rs-gym"]),
   niveau: z.enum(["sehr_fit", "fit", "einsteiger"]),
-  /** Phasen: "fest" = Kalendergrenzen aus `phasen`; "abgeleitet" = aus Zeitraum + Niveau berechnet */
-  phasenModell: z.enum(["fest", "abgeleitet"]),
+  /** Phasen: "fest" = Kalendergrenzen aus `phasen`; "abgeleitet" = aus Zeitraum + Niveau berechnet; "keine" = Blöcke ohne Zieltermin */
+  phasenModell: z.enum(["fest", "abgeleitet", "keine"]),
   /** Nur bei phasenModell "fest": genau 4 Phasen, lückenlos */
   phasen: z.array(phaseSchema).nullable(),
   trainingstage: z.object({
@@ -145,16 +158,26 @@ const trainingSchema = z.object({
 });
 
 const featuresSchema = z.object({
+  /** Smart Weight Tracking: Garmin-Waage (Index S2), Messprotokoll, Körperzusammensetzung, Gewichts-Sync — Ben */
+  gewicht: z.boolean(),
   /** öffentliche Demo unter /demo (fiktive Daten) */
   demo: z.boolean(),
   /** EP-Modul: EP-Noten, Benchmarks mit Notentabelle, Probe-EP, Checkliste, Taper */
   epModul: z.boolean(),
   /** RS-Werte-Tab (Plank, Liegestütze, Globaltest, Gewicht, Befinden) — Joel */
   rsMesswerte: z.boolean(),
+  /**
+   * RS-Trainingssystem — Joël: Verträglichkeitsprüfung, Tagesempfehlung,
+   * Trainingstagebuch, Beschwerden, Plan-Vorschläge, Einheiten verschieben,
+   * manuelles Gewicht mit Ernährung. Nur mit Generator rs-gym.
+   */
+  rsTrainingssystem: z.boolean(),
   /** Rennrad an üblichen Tagen einplanen — Jere */
   rennrad: z.boolean(),
   /** radspezifische Auswertung vergangener Fahrten (km/h, Anstiege, Watt) */
   radAnalyse: z.boolean(),
+  /** Seite „Daten" (Umfang, Summen, Bestwerte, VO2max, Gesundheitstrends) — Jere */
+  datenSeite: z.boolean(),
   /** Leistungsanalyse (Plan → Benchmarks) */
   leistungsanalyse: z.boolean(),
   /** Einstellungen → Ausrüstung & Ausgangslage */
@@ -164,6 +187,8 @@ const featuresSchema = z.object({
 });
 
 const designSchema = z.object({
+  /** Untertitel unter „Garmin Hub" (Seitenleiste, Login) */
+  untertitel: z.string().min(1),
   /** Meta-/Manifest-Beschreibung */
   beschreibung: z.string().min(1),
   /** kleiner Text neben dem Dashboard-Titel (nur auf `/`), null = keiner */
@@ -219,10 +244,18 @@ export const athletenSchema = z
       ctx.addIssue({ code: "custom", path: pfad, message });
 
     if (a.deployment.branch !== `athlete/${a.id}`) fehler(["deployment", "branch"], `muss athlete/${a.id} sein`);
-    if (a.ziel.vorbereitungAb >= a.ziel.datum) fehler(["ziel", "vorbereitungAb"], "muss vor dem Zieltermin liegen");
-    if (a.ziel.datumTag2 && a.ziel.datumTag2 <= a.ziel.datum) fehler(["ziel", "datumTag2"], "muss nach Tag 1 liegen");
+    if (a.ziel.art === "fitness") {
+      if (a.ziel.datum != null || a.ziel.datumTag2 != null) fehler(["ziel", "datum"], "fitness hat keinen Zieltermin");
+      if (a.training.phasenModell !== "keine") fehler(["training", "phasenModell"], "fitness plant in Blöcken: \"keine\"");
+    } else if (a.ziel.datum == null) {
+      fehler(["ziel", "datum"], `Ziel ${a.ziel.art} braucht einen Termin`);
+    } else {
+      if (a.ziel.vorbereitungAb >= a.ziel.datum) fehler(["ziel", "vorbereitungAb"], "muss vor dem Zieltermin liegen");
+      if (a.ziel.datumTag2 && a.ziel.datumTag2 <= a.ziel.datum) fehler(["ziel", "datumTag2"], "muss nach Tag 1 liegen");
+      if (a.training.phasenModell === "keine") fehler(["training", "phasenModell"], "Zieltermin braucht Phasen");
+    }
     if (a.ziel.art === "ep" && !a.features.epModul) fehler(["features", "epModul"], "Ziel EP braucht das EP-Modul");
-    if (a.ziel.art === "rs" && a.features.epModul) fehler(["features", "epModul"], "Ziel RS hat keine benotete Prüfung");
+    if (a.ziel.art !== "ep" && a.features.epModul) fehler(["features", "epModul"], "nur Ziel EP hat eine benotete Prüfung");
     if (a.ziel.art === "rs" && a.ziel.datumTag2) fehler(["ziel", "datumTag2"], "RS hat keinen zweiten Prüfungstag");
     if (a.profil.ruhepuls >= a.profil.hfMax) fehler(["profil", "ruhepuls"], "muss unter hfMax liegen");
 
@@ -234,7 +267,9 @@ export const athletenSchema = z
       if (a.training.maxEinheitMin == null) fehler(["training", "maxEinheitMin"], "Bodyweight-Generator braucht eine Obergrenze");
       if (!a.training.trainingstage.flexibel) fehler(["training", "trainingstage", "flexibel"], "Bodyweight-Generator plant flexibel");
     }
-    if ((g === "ep-gym" || g === "rs-gym") && !a.training.ausruestung.gym)
+    if (g === "fitness-block" && a.ziel.art !== "fitness") fehler(["training", "generator"], "fitness-block braucht Ziel fitness");
+    if (g !== "fitness-block" && a.ziel.art === "fitness") fehler(["training", "generator"], "Ziel fitness braucht fitness-block");
+    if ((g === "fitness-block" || g === "rs-gym") && !a.training.ausruestung.gym)
       fehler(["training", "ausruestung", "gym"], `${g} braucht Gym-Zugang`);
     if (g === "rs-gym" && a.training.trainingstage.rumpfTag == null)
       fehler(["training", "trainingstage", "rumpfTag"], "rs-gym braucht einen Rumpf-Tag");
@@ -254,6 +289,12 @@ export const athletenSchema = z
       fehler(["training", "phasen"], "abgeleitet: phasen muss null sein");
     }
     if (a.ziel.art === "ep" && !a.training.zielwerte) fehler(["training", "zielwerte"], "EP braucht Zielwerte");
+    if (a.features.rsTrainingssystem && g !== "rs-gym")
+      fehler(["features", "rsTrainingssystem"], "RS-Trainingssystem gibt es nur mit Generator rs-gym");
+    if (g === "rs-gym" && !a.features.rsTrainingssystem)
+      fehler(["features", "rsTrainingssystem"], "rs-gym plant über das RS-Trainingssystem");
+    if (a.features.rsTrainingssystem && (a.profil.startGewichtKg == null || a.profil.zielGewichtKg == null))
+      fehler(["profil", "zielGewichtKg"], "RS-Trainingssystem braucht Start- und Zielgewicht");
     if (a.features.rsMesswerte && !a.training.rekrutierung)
       fehler(["training", "rekrutierung"], "RS-Werte-Tab braucht die Rekrutierungs-Ausgangslage");
   });

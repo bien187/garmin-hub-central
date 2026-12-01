@@ -299,3 +299,9 @@ export function benchmarkWertAlsText(b: { disziplin: DisziplinId; wert: number }
   const s = Math.round(b.wert);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Note mit einer Nachkommastelle („–" ohne Wert) */
+export function formatNote(n: number | null | undefined): string {
+  if (n == null || !isFinite(n)) return "–";
+  return n.toFixed(1);
+}
