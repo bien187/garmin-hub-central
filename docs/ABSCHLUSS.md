@@ -67,7 +67,7 @@ Jede Datei `config/athletes/<id>.ts` enthält (validiert durch
 | Training | `generator`, `niveau`, `phasenModell`, `phasen`, `trainingstage`, `maxEinheitMin`, `ausruestung`, `prioritaeten`, `zielwerte`, `rekrutierung`, `ausgangswerte` | fitness-block, Gym Mo/Do | rs-gym, feste Gym-Einheiten Mo/Do | ep-bodyweight, flexibel, ≤ 45 Min, keine Geräte |
 | Features | `gewicht`, `demo`, `epModul`, `rsMesswerte`, `rsTrainingssystem`, `rennrad`, `radAnalyse`, `datenSeite`, `leistungsanalyse`, `ausruestungEinstellungen`, `wocheNachSyncNeuBewerten` | gewicht, demo | rsMesswerte, rsTrainingssystem | epModul, rennrad, radAnalyse, datenSeite + weitere Jere-Features |
 | Dashboard/Design | `dashboard.ausgeblendet`, `design.untertitel`, `beschreibung`, `easterEgg`, `akzent`, `uhr`, `hinweisHmWaden` | FR 265 | „RS-Vorbereitung · Stingersoldat" | „Jere du Sigma" |
-| Garmin | `kontoFingerprint` | ✓ | ✓ | nach 1. Produktions-Build |
+| Garmin | `kontoFingerprint` | ✓ | ✓ | ✓ |
 | Deployment | `branch`, `vercelProjekt(Id)`, `domains`, `datenbank.{anbieter,fingerprint}`, `migrationBeimBuild` | Supabase, Migration im Build | Supabase, Migration im Build | Neon, Migration im Build |
 
 **Auswahl beim Build:** `config/athlete.lock` (Branch) und/oder
