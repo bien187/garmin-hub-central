@@ -8,7 +8,8 @@
  *
  * Fester Wochenrhythmus:
  *  - Mo  Gym (Brust/Trizeps + Rumpf)
- *  - Di  Intervalle: immer das norwegische 4×4 (Entlastungswoche 3×4)
+ *  - Di  Intervalle: norwegisches 4×4 (Entlastungswoche 3 Intervalle); pro
+ *        4-Wochen-Block genau eine Abwechslung — Hügel, Tempo oder Spitzen (block.ts)
  *  - Mi  Lockerer Dauerlauf in Zone 2 (ab 70 Min als langer Lauf)
  *  - Do  Gym (Rücken/Bizeps, Klimmzüge, Läufer-Kraft für die Beine)
  *  - Fr  Ruhetag
@@ -26,7 +27,7 @@ import { addTage } from "@/lib/format";
 import { TrainingsPaces } from "./paces";
 import { MuskelId } from "./muscle";
 import { WorkoutStruktur } from "@/lib/garmin/workout-types";
-import type { BlockWoche } from "./block";
+import type { BlockWoche, IntervallForm } from "./block";
 import { geplanteDauerS } from "./einheit";
 import type { PlanTyp } from "./plan-typen";
 
@@ -43,6 +44,11 @@ export interface PlanInput {
   wochenstart: string;
   /** Woche im 4-Wochen-Block: 1–3 Aufbau, 4 Entlastung */
   blockWoche: BlockWoche;
+  /**
+   * Form der harten Laufeinheit (`trainingsblock().intervall`). Ohne Angabe
+   * das norwegische 4×4 (Entlastungswoche: 3 Intervalle).
+   */
+  intervallForm?: IntervallForm;
   /** Lauf-Minuten der Vorwoche Mo–Fr (tatsächlich absolviert, ohne freie Wochenend-Läufe) */
   vorwocheLaufMin: number;
   tsb: number | null;
@@ -102,6 +108,95 @@ export function z2Lauf(min: number, zonen: HrZonenInput, name: string): WorkoutS
         notiz: "Strikt Zone 2 — so locker, dass du dich unterhalten könntest",
       },
       { art: "auslaufen", dauerTyp: "zeit", dauerWert: 300 },
+    ],
+  };
+}
+
+function intervalle(
+  anzahl: number,
+  dauerS: number,
+  pauseS: number,
+  zonen: HrZonenInput,
+  paces: TrainingsPaces | null,
+  name: string
+): WorkoutStruktur {
+  return {
+    name,
+    sport: "laufen",
+    schritte: [
+      { art: "aufwaermen", dauerTyp: "zeit", dauerWert: 900, notiz: "Einlaufen + Steigerungen" },
+      {
+        art: "wiederholung",
+        dauerTyp: "offen",
+        wiederholungen: anzahl,
+        schritte: [
+          {
+            art: "intervall",
+            dauerTyp: "zeit",
+            dauerWert: dauerS,
+            ziel: paces
+              ? { typ: "pace", vonSproKm: paces.intervall * 1.03, bisSproKm: paces.intervall * 0.97 }
+              : { typ: "hr", vonBpm: zonen.z5.von, bisBpm: zonen.z5.bis },
+            notiz: "Zone 5 / VO₂max",
+          },
+          { art: "erholung", dauerTyp: "zeit", dauerWert: pauseS, notiz: "Trab-Pause" },
+        ],
+      },
+      { art: "auslaufen", dauerTyp: "zeit", dauerWert: 600 },
+    ],
+  };
+}
+
+function huegelIntervalle(anzahl: number, dauerS: number, name: string): WorkoutStruktur {
+  return {
+    name,
+    sport: "laufen",
+    schritte: [
+      { art: "aufwaermen", dauerTyp: "zeit", dauerWert: 900 },
+      {
+        art: "wiederholung",
+        dauerTyp: "offen",
+        wiederholungen: anzahl,
+        schritte: [
+          {
+            art: "intervall",
+            dauerTyp: "zeit",
+            dauerWert: dauerS,
+            notiz: "Bergauf zügig, aufrechte Haltung, kurze Schritte",
+          },
+          { art: "erholung", dauerTyp: "zeit", dauerWert: 150, notiz: "Locker zurücktraben" },
+        ],
+      },
+      { art: "auslaufen", dauerTyp: "zeit", dauerWert: 600 },
+    ],
+  };
+}
+
+/** 5 × 1 km im 5-km-Tempo — Distanz-Wiederholungen */
+function tempoKilometer(zonen: HrZonenInput, paces: TrainingsPaces | null, name: string): WorkoutStruktur {
+  return {
+    name,
+    sport: "laufen",
+    schritte: [
+      { art: "aufwaermen", dauerTyp: "zeit", dauerWert: 900, notiz: "Einlaufen + Steigerungen" },
+      {
+        art: "wiederholung",
+        dauerTyp: "offen",
+        wiederholungen: 5,
+        schritte: [
+          {
+            art: "intervall",
+            dauerTyp: "distanz",
+            dauerWert: 1000,
+            ziel: paces
+              ? { typ: "pace", vonSproKm: paces.rennpace5k * 1.02, bisSproKm: paces.rennpace5k * 0.98 }
+              : { typ: "hr", vonBpm: zonen.z4.von, bisBpm: zonen.z5.bis },
+            notiz: "5-km-Tempo, gleichmässig",
+          },
+          { art: "erholung", dauerTyp: "zeit", dauerWert: 90, notiz: "Trab-Pause" },
+        ],
+      },
+      { art: "auslaufen", dauerTyp: "zeit", dauerWert: 600 },
     ],
   };
 }
@@ -223,36 +318,69 @@ function skaliereSaetze(struktur: WorkoutStruktur, faktor: number): WorkoutStruk
 const runde5 = (n: number) => Math.round(n / 5) * 5;
 
 /* ------------------------------------------------------------------ */
-/* Qualitätseinheit: norwegisches 4×4                                 */
+/* Qualitätseinheit: norwegisches 4×4, vereinzelt Abwechslung        */
 /* ------------------------------------------------------------------ */
 
 /**
- * Die harte Laufeinheit ist jede Woche das norwegische 4×4 — keine anderen
- * Intervallformen. In der Entlastungswoche 3 statt 4 Intervalle bei gleicher
- * Intensität. Nach Bedarf greifen weiterhin die Regeln im Generator bzw. in
- * der laufenden Anpassung (TSB, müde Beine, Readiness): Verschieben oder
- * Ersatz durch Ruhetag/lockeren Lauf — nie eine andere Intervallform.
+ * Die harte Laufeinheit ist in der Regel das norwegische 4×4. Pro
+ * 4-Wochen-Block kommt genau eine Abwechslung (Hügel, Tempo oder lockere
+ * Spitzen, reihum — `intervallForm()` in block.ts). Nach Bedarf greifen
+ * weiterhin die Regeln im Generator bzw. in der laufenden Anpassung (TSB,
+ * müde Beine, Readiness): verschieben oder ersetzen durch Ruhetag/lockeren Lauf.
  */
 function qualitaetsEinheit(datum: string, inp: PlanInput): PlanEinheit {
+  const form: IntervallForm = inp.intervallForm ?? (inp.blockWoche === 4 ? "norwegisch_entlastung" : "norwegisch");
   const { vonBpm, bisBpm } = norwegischPuls(inp.zonen);
-  if (inp.blockWoche === 4) {
-    return {
-      datum,
-      typ: "intervalle",
-      titel: "Norwegisches 4×4 · 3 Intervalle",
-      beschreibung: `Entlastungswoche: 3 statt 4 Intervalle à 4 Min bei 85–95 % HFmax (${vonBpm}–${bisBpm} bpm), dazwischen 3 Min locker weitertraben. Die Intensität bleibt, nur der Umfang sinkt.`,
-      struktur: norwegisch4x4(3, inp.zonen, "Norwegisches 4×4 (3 Intervalle)"),
-      erwarteterTrimp: 70,
-    };
+  switch (form) {
+    case "huegel":
+      return {
+        datum,
+        typ: "huegel_intervalle",
+        titel: "Hügel-Intervalle 8×75 s",
+        beschreibung:
+          "Abwechslung zum 4×4 (einmal pro Block): 8 × 75 s bergauf zügig, locker zurücktraben. Baut Laufkraft und eine ökonomische Technik auf — ohne harte Landungen.",
+        struktur: huegelIntervalle(8, 75, "Hügel-Intervalle 8×75 s"),
+        erwarteterTrimp: 85,
+      };
+    case "tempo":
+      return {
+        datum,
+        typ: "intervalle",
+        titel: "Tempo 5×1 km",
+        beschreibung:
+          "Abwechslung zum 4×4 (einmal pro Block): 5 × 1 km im 5-km-Tempo mit 90 s Trab-Pause. Verschiebt die Schwelle nach oben und schärft das Tempogefühl.",
+        struktur: tempoKilometer(inp.zonen, inp.paces, "Tempo 5×1 km"),
+        erwarteterTrimp: 95,
+      };
+    case "spitzen":
+      return {
+        datum,
+        typ: "intervalle",
+        titel: "Lockere Spitzen 4×60 s",
+        beschreibung:
+          "Entlastungswoche mit Abwechslung (einmal pro Block statt 3×4): 4 × 60 s zügig, 2 Min Trab-Pause. Hält die Beine schnell, ohne Ermüdung aufzubauen.",
+        struktur: intervalle(4, 60, 120, inp.zonen, inp.paces, "Lockere Spitzen 4×60 s"),
+        erwarteterTrimp: 45,
+      };
+    case "norwegisch_entlastung":
+      return {
+        datum,
+        typ: "intervalle",
+        titel: "Norwegisches 4×4 · 3 Intervalle",
+        beschreibung: `Entlastungswoche: 3 statt 4 Intervalle à 4 Min bei 85–95 % HFmax (${vonBpm}–${bisBpm} bpm), dazwischen 3 Min locker weitertraben. Die Intensität bleibt, nur der Umfang sinkt.`,
+        struktur: norwegisch4x4(3, inp.zonen, "Norwegisches 4×4 (3 Intervalle)"),
+        erwarteterTrimp: 70,
+      };
+    case "norwegisch":
+      return {
+        datum,
+        typ: "intervalle",
+        titel: "Norwegisches 4×4",
+        beschreibung: `4 × 4 Min bei 85–95 % HFmax (${vonBpm}–${bisBpm} bpm), dazwischen 3 Min locker weitertraben. Hebt die maximale Sauerstoffaufnahme (VO₂max) — nach Puls laufen, nicht nach Tempo: In den ersten 1–2 Minuten jedes Intervalls steigt er noch.`,
+        struktur: norwegisch4x4(4, inp.zonen, "Norwegisches 4×4"),
+        erwarteterTrimp: 90,
+      };
   }
-  return {
-    datum,
-    typ: "intervalle",
-    titel: "Norwegisches 4×4",
-    beschreibung: `4 × 4 Min bei 85–95 % HFmax (${vonBpm}–${bisBpm} bpm), dazwischen 3 Min locker weitertraben. Hebt die maximale Sauerstoffaufnahme (VO₂max) — nach Puls laufen, nicht nach Tempo: In den ersten 1–2 Minuten jedes Intervalls steigt er noch.`,
-    struktur: norwegisch4x4(4, inp.zonen, "Norwegisches 4×4"),
-    erwarteterTrimp: 90,
-  };
 }
 
 /* ------------------------------------------------------------------ */
