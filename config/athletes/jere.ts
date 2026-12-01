@@ -112,7 +112,7 @@ export default definiereAthlet({
   },
   // Jeres Zugangsdaten liegen nur als Sensitive-Variablen in Vercel: Fingerprints
   // aus dem ersten Build-Log übernehmen (der Guard gibt sie aus).
-  garmin: { kontoFingerprint: null },
+  garmin: { kontoFingerprint: "354db5bf096954a4" }, // aus dem ersten Produktions-Build (01.12.2026)
   deployment: {
     branch: "athlete/jere",
     vercelProjekt: "garmin-hub-jere",
