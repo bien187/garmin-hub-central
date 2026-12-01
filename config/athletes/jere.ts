@@ -118,7 +118,7 @@ export default definiereAthlet({
     vercelProjekt: "garmin-hub-jere",
     vercelProjektId: "prj_SqADh2UsrqMux7Q5aICSppAWR4r4",
     domains: ["garmin-hub-jere.vercel.app"],
-    datenbank: { anbieter: "neon", fingerprint: null },
+    datenbank: { anbieter: "neon", fingerprint: "0433a1e3f0498d90" }, // aus dem Build-Log (01.12.2026)
     migrationBeimBuild: true,
   },
 });
