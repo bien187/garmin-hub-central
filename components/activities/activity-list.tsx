@@ -1,18 +1,24 @@
 "use client";
+import { feature } from "@/config/athlet";
+import { istRadTyp } from "@/lib/engine/rad-analyse";
+
+/** Radfahrten in km/h statt Pace (features.radAnalyse, Jere) */
+const RAD_ANALYSE = feature("radAnalyse");
+/** RS-Trainingssystem (Joël): Hinweis „Tagebuch offen" je Aktivität */
+const RS_SYSTEM = feature("rsTrainingssystem");
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink as Link, useIstDemo } from "@/components/basis-pfad";
-import { RefreshCw } from "lucide-react";
+import { NotebookPen, RefreshCw } from "lucide-react";
+import { Pill } from "@/components/ui/pill";
 import { PolylineSvg } from "./polyline-svg";
+import { SportIcon } from "@/components/sport-icon";
+import { sportName } from "@/lib/engine/sport";
 import { SwipeRow } from "./swipe-row";
 import { useActivityDelete } from "./use-activity-delete";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmSheet } from "@/components/ui/sheet-confirm";
 import { formatDauer, formatPace, heuteIso, isoDatum, jetztMs, montagVon } from "@/lib/format";
-import { istRadTyp } from "@/lib/engine/rad-analyse";
-import { feature } from "@/config/athlet";
-
-const RAD_ANALYSE = feature("radAnalyse");
 import { cn } from "@/lib/utils";
 
 interface ListenAktivitaet {
@@ -75,7 +81,7 @@ function syncStatusText(lastSync: string | null): string {
   return `zuletzt synchronisiert · ${tag}, ${zeit}`;
 }
 
-export function ActivityList() {
+export function ActivityList({ kopf = true }: { kopf?: boolean } = {}) {
   const [aktivitaeten, setAktivitaeten] = useState<ListenAktivitaet[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [fertig, setFertig] = useState(false);
@@ -96,6 +102,26 @@ export function ActivityList() {
   const [einzelResync, setEinzelResync] = useState<number | null>(null);
   const heute = heuteIso();
   const demo = useIstDemo();
+  /** Aktivitäten, zu denen das Tagebuch noch fehlt (letzte 7 Tage) — nur RS-Trainingssystem */
+  const [tagebuchOffen, setTagebuchOffen] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    if (!RS_SYSTEM || demo) return;
+    let aktiv = true;
+    fetch("/api/rs/tagebuch?offen=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!aktiv || !d) return;
+        const ids = (d.offen ?? [])
+          .map((o: { activityId: number | null }) => o.activityId)
+          .filter((x: number | null): x is number => x != null);
+        setTagebuchOffen(new Set(ids));
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [demo]);
 
   const entferneAusListe = useCallback((id: number) => {
     setKollabiert((s) => new Set(s).add(id));
@@ -222,14 +248,15 @@ export function ActivityList() {
     wert: T,
     setzen: (v: T) => void
   ) => (
-    <div className="flex shrink-0 rounded-lg bg-muted p-0.5">
+    <div className="flex shrink-0 gap-0.5">
       {optionen.map((o) => (
         <button
           key={o.id}
           onClick={() => setzen(o.id)}
+          aria-pressed={wert === o.id}
           className={cn(
-            "min-h-10 whitespace-nowrap rounded-md px-2 text-[13px]",
-            wert === o.id ? "bg-background font-semibold" : "text-muted-foreground"
+            "min-h-9 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors",
+            wert === o.id ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {o.label}
@@ -247,12 +274,19 @@ export function ActivityList() {
     else gruppen.push({ label, items: [a] });
   }
 
-  let globalIdx = 0;
-
   return (
-    <div>
+    <div className="pb-6">
+      {kopf ? (
+        <header className="px-4 pt-5 pb-3 md:px-8 md:pt-8">
+          <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Aktivitäten</h1>
+          <p className="mt-0.5 text-xs text-dim-foreground tabular-nums">{syncStatusText(lastSync)}</p>
+        </header>
+      ) : (
+        // Kopf trägt die umgebende Seite (RS-Tabs); hier nur der Sync-Stand
+        <p className="px-4 pt-3 pb-2 text-xs text-dim-foreground tabular-nums md:px-8">{syncStatusText(lastSync)}</p>
+      )}
       {/* Filterzeile */}
-      <div className="flex items-center gap-1.5 px-4 pt-2 pb-1.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 pb-2 md:px-8">
         {segment(FILTER, typ, setTyp)}
         {segment(ZEITRAUM, zeitraum, setZeitraum)}
         {/* Garmin-Abgleich gibt es in der Demo nicht */}
@@ -261,7 +295,7 @@ export function ActivityList() {
           onClick={alleAktualisieren}
           disabled={resync != null}
           aria-label="Alle aktualisieren"
-          className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-muted px-2.5"
+          className="ml-auto flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground"
         >
           <RefreshCw className={cn("size-4.25", resync != null && "gh-spin")} />
           {resync != null && (
@@ -273,20 +307,16 @@ export function ActivityList() {
         )}
       </div>
 
-      {/* Sync-Statuszeile */}
-      <div className="stat-mono px-4 pb-1 text-[10px] text-dim-foreground">
-        {syncStatusText(lastSync)}
-      </div>
 
       {/* Skeleton (exakt 60px-Zeilen) */}
       {ersteLadung && laedt && (
         <div>
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="flex h-15 items-center gap-3 px-4">
-              <div className="size-11 shrink-0 animate-pulse rounded-lg bg-muted" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
+              <div className="size-10 shrink-0 animate-pulse rounded-md bg-surface" />
               <div className="flex-1 space-y-1.5">
-                <div className="h-3.5 w-3/5 animate-pulse rounded bg-muted" />
-                <div className="h-2.5 w-9/12 animate-pulse rounded bg-muted" />
+                <div className="h-3.5 w-3/5 animate-pulse rounded bg-surface" />
+                <div className="h-2.5 w-9/12 animate-pulse rounded bg-surface" />
               </div>
             </div>
           ))}
@@ -301,7 +331,7 @@ export function ActivityList() {
           </p>
           <button
             onClick={() => lade(true)}
-            className="mt-3 min-h-11 rounded-lg bg-muted px-4 text-sm font-medium"
+            className="mt-3 min-h-10 rounded-md bg-surface px-4 text-sm"
           >
             Erneut versuchen
           </button>
@@ -320,101 +350,95 @@ export function ActivityList() {
         </div>
       )}
 
-      {/* Gruppen + Zeilen */}
+      {/* Gruppen + Zeilen: flache Liste mit Trennlinien */}
       {gruppen.map((g) => {
         const laeufe = g.items.filter((a) => !istKraft(a.typ));
         const km = laeufe.reduce((s, a) => s + (a.distanzM ?? 0), 0) / 1000;
         return (
-          <div key={g.label}>
-            <div className="flex items-center justify-between px-4 pt-3.5 pb-1.5">
-              <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-dim-foreground">
-                {g.label}
-              </span>
-              <span className="stat-mono text-[10.5px] text-dim-foreground">
-                {g.items.length}
+          <section key={g.label}>
+            <div className="flex items-baseline justify-between px-4 pt-5 pb-1.5 md:px-8">
+              <h2 className="text-[13px] font-medium">{g.label}</h2>
+              <span className="text-xs text-muted-foreground">
+                {g.items.length} {g.items.length === 1 ? "Einheit" : "Einheiten"}
                 {km > 0.05 ? ` · ${km.toFixed(1)} km` : ""}
               </span>
             </div>
-            {g.items.map((a) => {
-              const d = new Date(a.startZeit);
-              const kraft = istKraft(a.typ);
-              const idx = globalIdx++;
-              const meta = kraft
-                ? [kurzDatum(d), a.avgHr != null ? `Ø ${Math.round(a.avgHr)} bpm` : null]
-                : [
-                    kurzDatum(d),
-                    formatDauer(a.dauerS),
-                    a.avgPace != null
-                      ? RAD_ANALYSE && istRadTyp(a.typ)
-                        ? `${(3600 / a.avgPace).toFixed(1)} km/h`
-                        : formatPace(a.avgPace)
-                      : null,
-                    a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
-                    a.avgHr != null ? `${Math.round(a.avgHr)} bpm` : null,
-                  ];
-              return (
-                <SwipeRow
-                  key={a.id}
-                  onDelete={() => setZuLoeschen(a)}
-                  collapsed={kollabiert.has(a.id)}
-                  deaktiviert={demo}
-                >
-                  <Link
-                    href={`/activities/${a.id}`}
-                    className="relative grid h-15 items-center gap-x-3 px-4 active:bg-[oklch(0.175_0.015_252)]"
-                    style={{
-                      gridTemplateColumns: "44px 1fr auto",
-                      ...(idx < 8
-                        ? { animation: `gh-row-in var(--dur-base) var(--ease-base) both`, animationDelay: `${idx * 25}ms` }
-                        : {}),
-                    }}
+            <div className="border-t border-border">
+              {g.items.map((a) => {
+                const d = new Date(a.startZeit);
+                const kraft = istKraft(a.typ);
+                const hatKarte = !kraft && a.polyline;
+                const meta = [
+                  kurzDatum(d),
+                  sportName(a.typ),
+                  !kraft && a.distanzM ? formatDauer(a.dauerS) : null,
+                  !kraft && a.avgPace != null
+                    ? RAD_ANALYSE && istRadTyp(a.typ)
+                      ? `${(3600 / a.avgPace).toFixed(1)} km/h`
+                      : formatPace(a.avgPace)
+                    : null,
+                  a.avgHr != null ? `${Math.round(a.avgHr)} bpm` : null,
+                  !kraft && a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
+                ].filter(Boolean);
+                return (
+                  <SwipeRow
+                    key={a.id}
+                    onDelete={() => setZuLoeschen(a)}
+                    collapsed={kollabiert.has(a.id)}
+                    deaktiviert={demo}
+                    hoehe={68}
                   >
-                    <PolylineSvg
-                      encoded={kraft ? null : a.polyline}
-                      strokeWidth={3.5}
-                      className="size-11"
-                    />
-                    <div className="col-start-2 row-start-1 min-w-0 self-end">
-                      <div className="truncate text-[14.5px] font-medium">
-                        {a.name ?? a.typ}
-                      </div>
-                    </div>
-                    <div className="col-start-3 row-start-1 self-end text-right">
-                      {kraft ? (
-                        <span className="stat-display text-[17px]">
-                          {formatDauer(a.dauerS)}
-                        </span>
+                    <Link
+                      href={`/activities/${a.id}`}
+                      className="relative flex h-full items-center gap-3 border-b border-border px-4 transition-colors hover:bg-card md:px-8"
+                    >
+                      {hatKarte ? (
+                        <PolylineSvg encoded={a.polyline} strokeWidth={4} className="size-10 rounded-md bg-surface" />
                       ) : (
-                        <span className="stat-display text-[17px]">
-                          {((a.distanzM ?? 0) / 1000).toFixed(2)}
-                          <span className="ml-0.75 text-[10px] font-normal text-dim-foreground">
-                            km
-                          </span>
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface">
+                          <SportIcon typ={a.typ} groesse="sm" />
                         </span>
                       )}
-                    </div>
-                    <div className="stat-mono col-span-2 col-start-2 row-start-2 -mt-0.5 self-start truncate text-[10.5px] text-muted-foreground">
-                      {meta.filter(Boolean).join(" · ")}
-                    </div>
-                    {einzelResync === a.id && (
-                      <RefreshCw className="col-start-3 row-start-2 size-3 justify-self-end text-primary gh-spin" />
-                    )}
-                    <div className="absolute right-0 bottom-0 left-18 h-px bg-border" />
-                  </Link>
-                </SwipeRow>
-              );
-            })}
-          </div>
+                      <div className="min-w-0 flex-1">
+                        {tagebuchOffen.has(a.id) ? (
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <div className="truncate text-[15px]">{a.name ?? sportName(a.typ)}</div>
+                            <Pill ton="lime" icon={NotebookPen} className="shrink-0">
+                              Tagebuch offen
+                            </Pill>
+                          </div>
+                        ) : (
+                          <div className="truncate text-[15px]">{a.name ?? sportName(a.typ)}</div>
+                        )}
+                        <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {kraft || !a.distanzM ? (
+                          <span className="stat-display text-[17px]">{formatDauer(a.dauerS)}</span>
+                        ) : (
+                          <span className="stat-display text-[17px]">
+                            {(a.distanzM / 1000).toFixed(2)}
+                            <span className="ml-0.5 text-[11px] text-muted-foreground">km</span>
+                          </span>
+                        )}
+                        {einzelResync === a.id && <RefreshCw className="gh-spin mt-1 ml-auto size-3 text-primary" />}
+                      </div>
+                    </Link>
+                  </SwipeRow>
+                );
+              })}
+            </div>
+          </section>
         );
       })}
 
       {/* Nachlade-Skeleton */}
       {!ersteLadung && laedt && (
-        <div className="flex h-15 items-center gap-3 px-4">
-          <div className="size-11 shrink-0 animate-pulse rounded-lg bg-muted" />
+        <div className="flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
+          <div className="size-10 shrink-0 animate-pulse rounded-md bg-surface" />
           <div className="flex-1 space-y-1.5">
-            <div className="h-3.5 w-3/5 animate-pulse rounded bg-muted" />
-            <div className="h-2.5 w-9/12 animate-pulse rounded bg-muted" />
+            <div className="h-3.5 w-3/5 animate-pulse rounded bg-surface" />
+            <div className="h-2.5 w-9/12 animate-pulse rounded bg-surface" />
           </div>
         </div>
       )}

@@ -15,6 +15,13 @@ export interface PaceZiel {
   bisSproKm: number;
 }
 
+/** Leistungsziel (Watt) — nur mit bekannter FTP */
+export interface WattZiel {
+  typ: "watt";
+  vonW: number;
+  bisW: number;
+}
+
 export interface HrZiel {
   typ: "hr";
   vonBpm: number;
@@ -26,7 +33,7 @@ export interface WorkoutSchritt {
   dauerTyp: "zeit" | "distanz" | "offen";
   /** Sekunden bzw. Meter */
   dauerWert?: number;
-  ziel?: PaceZiel | HrZiel;
+  ziel?: PaceZiel | HrZiel | WattZiel;
   wiederholungen?: number;
   schritte?: WorkoutSchritt[];
   notiz?: string;
@@ -47,17 +54,27 @@ export interface KraftUebung {
   sekProWdh?: number;
   /** Abschnitt der Einheit — Warm-up/Cool-down/Finisher für Anzeige und Kürzung */
   teil?: "warmup" | "haupt" | "finisher" | "cooldown";
-  /** Übungs-ID aus lib/engine/bodyweight.ts (Muskelzuordnung) */
+  /** Übungs-ID aus lib/engine/bodyweight.ts bzw. lib/engine/rs/uebungen.ts */
   uebungId?: string;
+  /** Wiederholungsbereich „8–12" — wenn gesetzt, hat er Vorrang vor `wdh` (RS-Trainingssystem) */
+  wdhVon?: number;
+  wdhBis?: number;
+  /** Bestehende Übung — Dosis nicht vorgegeben („wie gewohnt", RS-Trainingssystem) */
+  bestehend?: boolean;
 }
+
+/** laufen/kraft (alle), rad (Rennrad, Jere), mobility/ausdauer/wandern (RS-Trainingssystem, Joël) */
+export type WorkoutSport = "laufen" | "kraft" | "rad" | "mobility" | "ausdauer" | "wandern";
 
 export interface WorkoutStruktur {
   name: string;
-  sport: "laufen" | "kraft" | "rad";
+  sport: WorkoutSport;
   schritte?: WorkoutSchritt[];
   uebungen?: KraftUebung[];
-  /** Für Rumpf-Einheiten: Metronom in der App nutzen */
+  /** Für Rumpf-Einheiten: Metronom in der App nutzen (EP-Modul) */
   metronom?: boolean;
   /** Berechnete Gesamtdauer in Minuten (lib/engine/dauer.ts), für die Anzeige */
   dauerMin?: number;
+  /** Zielbereiche als Text für die Anzeige (z. B. Pace-Orientierung, RS-Trainingssystem) */
+  ziele?: { label: string; wert: string }[];
 }

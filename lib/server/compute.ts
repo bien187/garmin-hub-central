@@ -1,20 +1,13 @@
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, tables } from "@/lib/db";
 import { ladeProfil, speichereProfil } from "@/lib/profile";
-import { aktiveZonen, zonenAusGarmin, zonenMitte } from "@/lib/hr-zonen";
+import { zonenAusGarmin } from "@/lib/hr-zonen";
 import { ladeGarminZonen } from "./zonen-service";
-import {
-  fasseZusammen,
-  medianPaceBeiHr,
-  referenzPulsAusLaeufen,
-  type PaceBeiHrErgebnis,
-} from "@/lib/engine/pace-bei-hr";
+import { aktualisiereAerobeAnalyse } from "./aerob-service";
 import { trimpFuerEinheit } from "@/lib/engine/trimp";
 import { berechneFitnessSerie } from "@/lib/engine/fitness";
 import { effizienzIndex } from "@/lib/engine/efficiency";
 import { bestEffort, fuenfKmPrognose } from "@/lib/engine/riegel";
-import { gapAusStreams } from "@/lib/engine/gap";
-import { kalibriereZuschlag, LastlaufMessung } from "@/lib/engine/paces";
 import {
   LastEreignis,
   lastenAusKraft,
@@ -23,27 +16,22 @@ import {
   MUSKELGRUPPEN,
   restErschoepfung,
 } from "@/lib/engine/muscle";
-import { addTage, heuteIso, isoDatum, tageDiff } from "@/lib/format";
+import { addTage, heuteIso, isoDatum, lokalDatum, tageDiff } from "@/lib/format";
+import { istLaufTyp } from "@/lib/engine/plan-typen";
+import { geplanteDauerS, type StrukturLose } from "@/lib/engine/einheit";
 import { bereiteSchlafAuf } from "./sleep-service";
-import { einheitDauerS } from "@/lib/engine/dauer";
+import { ZIELPLAN } from "@/lib/engine/variante";
 import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
 import { istRennrad } from "@/lib/engine/rennrad";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
-import { BODYWEIGHT } from "@/lib/engine/variante";
+import { zielplanMatchRegel, type MatchRegel } from "./zielplan-matching";
 
-const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
-// Bodyweight: HIIT-Aufzeichnungen sind meist Körpergewichts-Einheiten aus dem Plan
-const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", ...(BODYWEIGHT ? ["hiit"] : [])];
+import { istAusdauerGeraet, istGehen, istKraft, istLauf, istMobility } from "@/lib/engine/sport";
 
-export function istLauf(typ: string): boolean {
-  return LAUF_TYPEN.includes(typ) || typ.includes("running");
-}
+export { istKraft, istLauf } from "@/lib/engine/sport";
 
-export function istKraft(typ: string): boolean {
-  return KRAFT_TYPEN.includes(typ) || typ.includes("strength");
-}
-
-function istLastlaufAktivitaet(name: string | null): boolean {
+/** Lauf mit Zusatzlast (Rucksack/Weste) — erkennbar am Aktivitätsnamen */
+export function istLaufMitZusatzlast(name: string | null): boolean {
   const n = (name ?? "").toLowerCase();
   return n.includes("lastlauf") || n.includes("ruck") || n.includes("weste");
 }
@@ -51,8 +39,9 @@ function istLastlaufAktivitaet(name: string | null): boolean {
 /**
  * Materialisiert alle abgeleiteten Daten nach einem Sync:
  *  - computed_daily (TRIMP, CTL/ATL/TSB, ACWR, km, Hm, EF)
+ *  - Aerobic Performance: Abschnitts-Analyse neuer Läufe (aerob-service)
  *  - muscle_state (letzte 60 Tage)
- *  - Lauf-Modell (5-km-Prognose aus Best Efforts) + Lastlauf-Kalibrierung
+ *  - Lauf-Modell (5-km-Prognose aus Best Efforts)
  *  - Ruhepuls-Update im Profil
  *  - Matching geplanter Einheiten mit Aktivitäten
  */
@@ -173,30 +162,13 @@ export async function recomputeAll(): Promise<void> {
     proTag.set(datum, agg);
   }
 
-  /* ---- Pace bei Referenzpuls (Fortschrittskurve) ----
-     Referenz ist der typische Puls der eigenen lockeren Läufe — dort wird
-     die aerobe Grundlage tatsächlich gebaut. Ändert sich die Referenz (z.B.
-     nach neuen Läufen um 4 bpm), wird die Historie einmalig neu
-     gerechnet, sonst nur das laufende Fenster. Bei einem Wechsel werden
-     vorher alle gespeicherten Pace-Werte verworfen — sonst hielte der
-     COALESCE-Upsert Tage vor dem 400-Tage-Fenster mit dem alten
-     Referenzpuls fest und die Kurve mischte zwei Referenzen. */
-  // Referenz = Puls der eigenen lockeren Läufe (siehe referenzPulsAusLaeufen);
-  // die Zone-2-Mitte ist nur noch Fallback und traf bei zu tief liegenden
-  // Garmin-Zonen keinen einzigen Lauf.
-  const laufZonen = aktiveZonen(profil, garminZonen, "running");
-  const refHr = referenzPulsAusLaeufen(
-    alleAktivitaeten.filter((a) => istLauf(a.typ)),
-    { von: laufZonen.z2.von, bis: laufZonen.z3.bis },
-    zonenMitte(laufZonen.z2)
-  );
-  const refHrAlt = await ladeRefHr();
-  const refHrGewechselt = refHrAlt !== refHr;
-  const paceProTag = await berechnePaceBeiRefHr(
-    alleAktivitaeten,
-    refHr,
-    refHrGewechselt ? 400 : 120
-  );
+  /* ---- Aerobic Performance ----
+     Neue oder geänderte Läufe in stabile Abschnitte zerlegen; Modell,
+     Normierung und Trend rechnet das Dashboard aus diesem Cache. Mit
+     Zeitbudget, damit der Backfill aller historischen Läufe die Function
+     nicht sprengt — der Rest folgt beim nächsten Aufruf. Die frühere
+     Tageskurve (computed_daily.pace_ref_hr_*) wird nicht mehr geschrieben. */
+  await aktualisiereAerobeAnalyse(20_000).catch(() => {});
 
   /* ---- Lückenlose Tagesserie + Fitness ---- */
   const daten = [...proTag.keys()].sort();
@@ -210,7 +182,6 @@ export async function recomputeAll(): Promise<void> {
   const computedRows = fitness.map((f) => {
     const agg = proTag.get(f.datum);
     const efWerte = agg?.efWerte ?? [];
-    const pace = paceProTag.get(f.datum);
     return {
       datum: f.datum,
       trimpGesamt: f.trimp,
@@ -223,16 +194,8 @@ export async function recomputeAll(): Promise<void> {
       effizienzIndex: efWerte.length
         ? efWerte.reduce((a, b) => a + b, 0) / efWerte.length
         : null,
-      paceRefHrSKm: pace?.paceSKm ?? null,
-      paceRefHrSekunden: pace?.sekunden ?? null,
     };
   });
-
-  if (refHrGewechselt) {
-    await db
-      .update(tables.computedDaily)
-      .set({ paceRefHrSKm: null, paceRefHrSekunden: null });
-  }
 
   // Upsert in Batches
   for (let i = 0; i < computedRows.length; i += 500) {
@@ -251,29 +214,24 @@ export async function recomputeAll(): Promise<void> {
           laufKm: sql`excluded.lauf_km`,
           hm: sql`excluded.hm`,
           effizienzIndex: sql`excluded.effizienz_index`,
-          // COALESCE: ausserhalb des Analysefensters liefert der Lauf
-          // NULL — bereits berechnete Tage sollen davon nicht verlieren.
-          paceRefHrSKm: sql`coalesce(excluded.pace_ref_hr_s_km, ${tables.computedDaily.paceRefHrSKm})`,
-          paceRefHrSekunden: sql`coalesce(excluded.pace_ref_hr_sekunden, ${tables.computedDaily.paceRefHrSekunden})`,
         },
       });
   }
 
-  // Erst nach dem Upsert: scheitert er, wird beim nächsten Lauf erneut voll gerechnet
-  await speichereRefHr(refHr);
-
-  /* ---- Geplante Einheiten zuordnen (vor dem Muskelmodell: zugeordnete
-         Bodyweight-Einheiten liefern die Übungen für die Body-Map) ---- */
-  await matcheGeplanteEinheiten();
+  /* ---- Zielplan: geplante Einheiten zuerst zuordnen — zugeordnete
+         Bodyweight-Einheiten liefern die Übungen für die Body-Map ---- */
   const bodyweightProAktivitaet = new Map<number, WorkoutStruktur>();
-  const zugeordnet = await db
-    .select({ aktivitaet: tables.plannedWorkouts.matchedActivityId, struktur: tables.plannedWorkouts.struktur })
-    .from(tables.plannedWorkouts)
-    .where(gte(tables.plannedWorkouts.datum, addTage(heute, -60)));
-  for (const z of zugeordnet) {
-    const st = z.struktur as WorkoutStruktur | null;
-    if (z.aktivitaet != null && st?.sport === "kraft" && st.uebungen?.some((u) => u.uebungId)) {
-      bodyweightProAktivitaet.set(z.aktivitaet, st);
+  if (ZIELPLAN) {
+    await matcheGeplanteEinheiten();
+    const zugeordnet = await db
+      .select({ aktivitaet: tables.plannedWorkouts.matchedActivityId, struktur: tables.plannedWorkouts.struktur })
+      .from(tables.plannedWorkouts)
+      .where(gte(tables.plannedWorkouts.datum, addTage(heute, -60)));
+    for (const z of zugeordnet) {
+      const st = z.struktur as WorkoutStruktur | null;
+      if (z.aktivitaet != null && st?.sport === "kraft" && st.uebungen?.some((u) => u.uebungId)) {
+        bodyweightProAktivitaet.set(z.aktivitaet, st);
+      }
     }
   }
 
@@ -304,11 +262,8 @@ export async function recomputeAll(): Promise<void> {
           ),
         });
       } else if (bodyweightProAktivitaet.has(a.id)) {
-        // Jere: Bodyweight-Einheit aus dem Plan liefert die Übungen
-        ereignisse.push({
-          zeitpunktMs,
-          lasten: lastenAusBodyweight(bodyweightProAktivitaet.get(a.id)),
-        });
+        // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen
+        ereignisse.push({ zeitpunktMs, lasten: lastenAusBodyweight(bodyweightProAktivitaet.get(a.id)) });
       } else {
         // Kraft ohne Satzdaten und ohne Template: Ganzkörper-Fallback aus TRIMP
         ereignisse.push({
@@ -324,7 +279,7 @@ export async function recomputeAll(): Promise<void> {
           hmAuf: a.hmAuf ?? 0,
           hmAb: a.hmAb ?? 0,
           distanzM: a.distanzM ?? 0,
-          istLastlauf: istLastlaufAktivitaet(a.name),
+          mitZusatzlast: istLaufMitZusatzlast(a.name),
         }),
       });
     }
@@ -361,90 +316,8 @@ export async function recomputeAll(): Promise<void> {
   /* ---- Lauf-Modell: Best Efforts der letzten 6 Wochen ---- */
   await berechneLaufModell(alleAktivitaeten);
 
-  /* ---- Geplante Einheiten: Matching lief bereits vor dem Muskelmodell ---- */
-}
-
-const REF_HR_KEY = "pace_ref_hr";
-
-async function ladeRefHr(): Promise<number | null> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(tables.appSettings)
-    .where(eq(tables.appSettings.key, REF_HR_KEY));
-  const wert = rows[0]?.value as { refHr?: number } | undefined;
-  return typeof wert?.refHr === "number" ? wert.refHr : null;
-}
-
-async function speichereRefHr(refHr: number): Promise<void> {
-  const db = getDb();
-  await db
-    .insert(tables.appSettings)
-    .values({ key: REF_HR_KEY, value: { refHr } })
-    .onConflictDoUpdate({
-      target: tables.appSettings.key,
-      set: { value: { refHr } },
-    });
-}
-
-/**
- * Höhenkorrigierte Pace bei Referenzpuls je Tag. Streams werden in
- * Häppchen geladen — sie sind das mit Abstand grösste Datum in der DB und
- * `recomputeAll` läuft auch mal nach einem einzelnen Klick.
- */
-async function berechnePaceBeiRefHr(
-  alleAktivitaeten: {
-    id: number;
-    typ: string;
-    startZeit: Date;
-    distanzM: number | null;
-  }[],
-  refHr: number,
-  fensterTage: number
-): Promise<Map<string, PaceBeiHrErgebnis>> {
-  const db = getDb();
-  const grenze = addTage(heuteIso(), -fensterTage);
-  const laeufe = alleAktivitaeten.filter(
-    (a) =>
-      istLauf(a.typ) &&
-      (a.distanzM ?? 0) >= 1500 &&
-      isoDatum(new Date(a.startZeit)) >= grenze
-  );
-
-  const proTag = new Map<string, PaceBeiHrErgebnis[]>();
-  for (let i = 0; i < laeufe.length; i += 12) {
-    const chunk = laeufe.slice(i, i + 12);
-    const streams = await db
-      .select()
-      .from(tables.activityStreams)
-      .where(
-        inArray(
-          tables.activityStreams.activityId,
-          chunk.map((c) => c.id)
-        )
-      );
-    for (const s of streams) {
-      if (!s.zeitS || !s.distanzM || !s.hr) continue;
-      const akt = chunk.find((c) => c.id === s.activityId);
-      if (!akt) continue;
-      const ergebnis = medianPaceBeiHr(
-        { zeitS: s.zeitS, distanzM: s.distanzM, hr: s.hr, ele: s.ele },
-        { refHr }
-      );
-      if (!ergebnis) continue;
-      const datum = isoDatum(new Date(akt.startZeit));
-      const liste = proTag.get(datum) ?? [];
-      liste.push(ergebnis);
-      proTag.set(datum, liste);
-    }
-  }
-
-  const out = new Map<string, PaceBeiHrErgebnis>();
-  for (const [datum, liste] of proTag) {
-    const zusammen = fasseZusammen(liste);
-    if (zusammen) out.set(datum, zusammen);
-  }
-  return out;
+  /* ---- Geplante Einheiten mit Aktivitäten matchen (Zielplan: bereits oben) ---- */
+  if (!ZIELPLAN) await matcheGeplanteEinheiten();
 }
 
 async function berechneLaufModell(
@@ -467,7 +340,7 @@ async function berechneLaufModell(
         istLauf(a.typ) &&
         (a.distanzM ?? 0) >= 1000 &&
         isoDatum(new Date(a.startZeit)) >= grenze &&
-        !istLastlaufAktivitaet(a.name)
+        !istLaufMitZusatzlast(a.name)
     )
     .sort((a, b) => (b.distanzM ?? 0) - (a.distanzM ?? 0))
     .slice(0, 20);
@@ -502,38 +375,6 @@ async function berechneLaufModell(
 
   const fuenfKm = fuenfKmPrognose(efforts);
 
-  /* Lastlauf-Kalibrierung: Lastläufe vs. unbelastete GAP-Pace */
-  const lastlaeufe = alleAktivitaeten.filter(
-    (a) => istLauf(a.typ) && istLastlaufAktivitaet(a.name) && (a.distanzM ?? 0) >= 2000
-  );
-  const messungen: LastlaufMessung[] = [];
-  if (fuenfKm != null && lastlaeufe.length > 0) {
-    const lastStreams = await db
-      .select()
-      .from(tables.activityStreams)
-      .where(inArray(tables.activityStreams.activityId, lastlaeufe.map((l) => l.id)));
-    const basisPace = fuenfKm / 5;
-    for (const a of lastlaeufe) {
-      const kg = extrahiereKg(a.name);
-      if (kg == null) continue;
-      const s = lastStreams.find((x) => x.activityId === a.id);
-      let pace: number | null = null;
-      if (s?.zeitS && s.distanzM && s.ele) {
-        pace = gapAusStreams(s.zeitS, s.distanzM, s.ele)?.gapPaceSKm ?? null;
-      }
-      if (pace == null && a.distanzM) {
-        pace = a.dauerS / (a.distanzM / 1000);
-      }
-      if (pace != null) {
-        messungen.push({ zusatzlastKg: kg, paceDifferenzSproKm: pace - basisPace });
-      }
-    }
-  }
-  const kalibriert = kalibriereZuschlag(messungen);
-  if (kalibriert != null) {
-    await speichereProfil({ lastZuschlagSproKmPro10kg: kalibriert });
-  }
-
   await db
     .insert(tables.appSettings)
     .values({
@@ -548,9 +389,32 @@ async function berechneLaufModell(
     });
 }
 
-function extrahiereKg(name: string | null): number | null {
-  const m = (name ?? "").match(/(\d{1,2})\s*kg/i);
-  return m ? parseInt(m[1], 10) : null;
+/** Plan-Typen, die eine Kraft-Aktivität erwarten (inkl. älterer Einträge) */
+const KRAFT_PLAN_TYPEN = ["kraft", "klimmzuege", "liegestuetze", "rumpf"];
+
+/** fitness-block (Ben): Läufe und Kraft-Typen, erwartete Dauer aus der Struktur */
+function fitnessMatchRegel(p: { typ: string; struktur: unknown }): MatchRegel {
+  const brauchtLauf = istLaufTyp(p.typ);
+  if (!brauchtLauf && !KRAFT_PLAN_TYPEN.includes(p.typ)) return { braucht: null, erwartetS: null };
+  return { braucht: brauchtLauf ? "lauf" : "kraft", erwartetS: geplanteDauerS(p.struktur as StrukturLose | null) };
+}
+
+/** Passt eine Aktivitätsart zur Regel? (gehen/ausdauer/mobility nur bei rs-gym) */
+function passtZuRegel(braucht: NonNullable<MatchRegel["braucht"]>, typ: string): boolean {
+  switch (braucht) {
+    case "rad":
+      return istRennrad(typ);
+    case "lauf":
+      return istLauf(typ);
+    case "kraft":
+      return istKraft(typ);
+    case "gehen":
+      return istGehen(typ);
+    case "ausdauer":
+      return istAusdauerGeraet(typ) || istGehen(typ);
+    case "mobility":
+      return istMobility(typ);
+  }
 }
 
 /** Geplante Einheiten automatisch abhaken: Typ + Datum + Dauer-Toleranz ±35 % */
@@ -583,19 +447,15 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       )
     );
 
-  // Gym-Varianten: die Probe-EP enthält den Lastlauf und wird gegen einen Lauf gematcht
-  const laufPlanTypen = ["lauf_z2", "intervalle", "huegel_intervalle", "langer_lauf", "lastlauf", ...(BODYWEIGHT ? [] : ["probe_ep"]), "run_walk", "marsch"];
-
   for (const p of offene) {
-    // EP-Tage werden nicht automatisch abgehakt oder als verpasst markiert
-    if (p.typ === "ruhe" || p.typ === "gtg" || p.typ === "ep") continue;
+    // Nur echte Trainingseinheiten abhaken — Ruhetage und Hinweise nie
+    const regel: MatchRegel = ZIELPLAN ? zielplanMatchRegel(p) : fitnessMatchRegel(p);
+    const braucht = regel.braucht;
+    if (braucht == null) continue;
     const kandidaten = aktivitaeten.filter((a) => {
-      if (isoDatum(new Date(a.startZeit)) !== p.datum) return false;
-      // Probe-EP Teil 1 und alle Bodyweight-Einheiten sind Kraft (Struktur entscheidet)
-      const sport = (p.struktur as { sport?: string } | null)?.sport;
-      if (sport === "rad") return istRennrad(a.typ);
-      const brauchtLauf = sport ? sport === "laufen" : laufPlanTypen.includes(p.typ);
-      return brauchtLauf ? istLauf(a.typ) : istKraft(a.typ);
+      const tag = regel.tagZurich ? lokalDatum(new Date(a.startZeit)) : isoDatum(new Date(a.startZeit));
+      if (tag !== p.datum) return false;
+      return passtZuRegel(braucht, a.typ);
     });
     if (kandidaten.length === 0) {
       // Verpasst, wenn Datum > 1 Tag vorbei
@@ -608,11 +468,7 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       continue;
     }
     // Dauer-Toleranz, wenn erwartete Dauer bekannt
-    // Rennrad: Dauer schwankt naturgemäss stark — Datum + Sportart reichen
-    const erwartetS =
-      (p.struktur as { sport?: string } | null)?.sport === "rad"
-        ? null
-        : erwarteteDauerS(p.struktur as Record<string, unknown> | null);
+    const erwartetS = regel.erwartetS;
     let bester = kandidaten[0];
     if (erwartetS != null) {
       bester = kandidaten.reduce((b, k) =>
@@ -627,27 +483,4 @@ export async function matcheGeplanteEinheiten(): Promise<void> {
       .set({ status: "absolviert", matchedActivityId: bester.id })
       .where(eq(tables.plannedWorkouts.id, p.id));
   }
-}
-
-function erwarteteDauerS(struktur: Record<string, unknown> | null): number | null {
-  // Nur Läufe: Bodyweight-Einheiten werden in Garmin oft kürzer/länger
-  // aufgezeichnet als geplant — dort entscheidet Datum + Sportart.
-  if (!struktur || !Array.isArray(struktur.schritte)) return null;
-  if (BODYWEIGHT) return einheitDauerS(struktur as unknown as WorkoutStruktur);
-  // Gym-Varianten: grobe 6:00/km-Annahme für Distanzschritte (Original-Verhalten)
-  let summe = 0;
-  const addiere = (schritte: unknown[]): void => {
-    for (const s of schritte as Record<string, unknown>[]) {
-      const wdh = typeof s.wiederholungen === "number" ? s.wiederholungen : 1;
-      if (Array.isArray(s.schritte)) {
-        for (let i = 0; i < wdh; i++) addiere(s.schritte);
-      } else if (s.dauerTyp === "zeit" && typeof s.dauerWert === "number") {
-        summe += s.dauerWert;
-      } else if (s.dauerTyp === "distanz" && typeof s.dauerWert === "number") {
-        summe += (s.dauerWert / 1000) * 360;
-      }
-    }
-  };
-  addiere(struktur.schritte);
-  return summe > 0 ? summe : null;
 }

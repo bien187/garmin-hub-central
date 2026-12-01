@@ -1,4 +1,5 @@
 "use client";
+import { feature } from "@/config/athlet";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -8,11 +9,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { KachelKopf } from "@/components/ui/kachel";
 import { BodyMap } from "./body-map";
+import { GewichtBereich } from "./gewicht-bereich";
 import { MiniSparkline } from "@/components/dashboard/fitness-chart";
 import {
   erschoepfungFarbe,
+  erschoepfungsStufe,
+  ERSCHOEPFUNGS_STUFEN,
   MUSKEL_NAME,
   MuskelId,
 } from "@/lib/engine/muscle";
@@ -38,6 +43,9 @@ interface BodyDaten {
   };
 }
 
+/** Smart Weight Tracking (Waage) nur mit features.gewicht (Ben) */
+const GEWICHT = feature("gewicht");
+
 export function BodyTab() {
   const [daten, setDaten] = useState<BodyDaten | null>(null);
   const [ausgewaehlt, setAusgewaehlt] = useState<MuskelId | null>(null);
@@ -56,10 +64,28 @@ export function BodyTab() {
       .sort((a, b) => (b.lasten[ausgewaehlt] ?? 0) - (a.lasten[ausgewaehlt] ?? 0));
   }, [daten, ausgewaehlt]);
 
+  const kopf = (
+    <header className="space-y-1">
+      <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Körper</h1>
+      <nav aria-label="Bereiche" className="flex gap-4 text-[13px] text-muted-foreground">
+        {GEWICHT && (
+          <a href="#gewicht" className="flex min-h-9 items-center hover:text-foreground">
+            Gewicht
+          </a>
+        )}
+        <a href="#muskeln" className="flex min-h-9 items-center hover:text-foreground">
+          Muskeln &amp; Erholung
+        </a>
+      </nav>
+    </header>
+  );
+
   if (!daten) {
     return (
-      <div className="space-y-3">
-        <div className="h-105 animate-pulse rounded-xl bg-muted" />
+      <div className="space-y-4">
+        {kopf}
+        {GEWICHT && <GewichtBereich />}
+        <div className="h-105 animate-pulse rounded-xl bg-card" />
       </div>
     );
   }
@@ -71,54 +97,42 @@ export function BodyTab() {
 
   return (
     <div className="space-y-4">
-      {/* Map ist das Hero-Element — ohne Karten-Hülle, direkt auf dem Grund */}
-      <div>
+      {kopf}
+      {GEWICHT && <GewichtBereich />}
+
+      {/* Muskelstatus: Body-Map als Hero der Karte */}
+      <Card id="muskeln" className="scroll-mt-4">
+        <KachelKopf titel="Muskelstatus" untertitel="Rest-Erschöpfung · tippe auf einen Muskel" />
+        <div className="px-(--card-spacing)">
         <BodyMap
           werte={daten.heute as Partial<Record<MuskelId, number>>}
           onSelect={setAusgewaehlt}
           ausgewaehlt={ausgewaehlt}
         />
-        {/* Legende: auch ohne Farbe unterscheidbar (Outline / halb / voll) */}
-        <div className="mt-3 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
-          {[
-            { label: "frisch", p: 5, fill: 0 },
-            { label: "leicht", p: 35, fill: 1 },
-            { label: "belastet", p: 65, fill: 2 },
-            { label: "erschöpft", p: 90, fill: 3 },
-          ].map((l) => (
-            <span key={l.label} className="flex items-center gap-1">
-              <span
-                className="size-2.5 rounded-full border"
-                style={{
-                  borderColor: erschoepfungFarbe(l.p),
-                  borderWidth: l.fill === 3 ? 2 : 1,
-                  background:
-                    l.fill === 0
-                      ? "transparent"
-                      : l.fill === 1
-                        ? `linear-gradient(90deg, ${erschoepfungFarbe(l.p)} 50%, transparent 50%)`
-                        : erschoepfungFarbe(l.p),
-                }}
-              />
-              {l.label}
+        {/* Legende: vier Stufen mit Grenzwerten; Farbe und Text zusammen */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          {ERSCHOEPFUNGS_STUFEN.map((s, i) => (
+            <span key={s.id} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ background: s.farbe }} />
+              {s.label}
+              <span className="text-dim-foreground">
+                {i === ERSCHOEPFUNGS_STUFEN.length - 1 ? `> ${ERSCHOEPFUNGS_STUFEN[i - 1].bis} %` : `≤ ${s.bis} %`}
+              </span>
             </span>
           ))}
         </div>
         <p className="mt-2 text-center text-[10px] text-dim-foreground">
           Modellbasierte Schätzung aus Kraft- und Laufeinheiten — kein Messwert.
         </p>
-      </div>
+        </div>
+      </Card>
 
       {/* Systemische Ermüdung */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Systemische Ermüdung
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-3 gap-3">
-          <div className="rounded-lg bg-muted p-3">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">TSB</div>
+        <KachelKopf titel="Systemische Ermüdung" untertitel="Form, Belastungsverhältnis und HRV" />
+        <div className="grid grid-cols-3 gap-4 px-(--card-spacing)">
+          <div className="min-w-0">
+            <div className="text-xs text-muted-foreground">TSB</div>
             <div
               className={cn(
                 "stat-display text-xl",
@@ -140,8 +154,8 @@ export function BodyTab() {
                     : "ermüdet"}
             </div>
           </div>
-          <div className="rounded-lg bg-muted p-3">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">ACWR</div>
+          <div className="min-w-0">
+            <div className="text-xs text-muted-foreground">ACWR</div>
             <div
               className={cn(
                 "stat-display text-xl",
@@ -164,10 +178,8 @@ export function BodyTab() {
                       : "zu wenig Daten"}
             </div>
           </div>
-          <div className="rounded-lg bg-muted p-3">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              HRV 7 Tage
-            </div>
+          <div className="min-w-0">
+            <div className="text-xs text-muted-foreground">HRV 7 Tage</div>
             {hrvWerte.length >= 2 ? (
               <MiniSparkline
                 daten={hrvWerte as unknown as Record<string, unknown>[]}
@@ -177,7 +189,7 @@ export function BodyTab() {
               <div className="stat-display text-xl">–</div>
             )}
           </div>
-        </CardContent>
+        </div>
       </Card>
 
       {/* Bottom-Sheet pro Muskel — nicht-modal, damit der Körper sichtbar
@@ -207,7 +219,7 @@ export function BodyTab() {
                   {MUSKEL_NAME[ausgewaehlt]}
                 </SheetTitle>
                 <SheetDescription>
-                  Rest-Erschöpfung {Math.round(wert)} % ·{" "}
+                  Rest-Erschöpfung {Math.round(wert)} % ({erschoepfungsStufe(wert).label}) ·{" "}
                   {wert <= 20
                     ? "voll belastbar"
                     : `voll belastbar in ~${daten.belastbarInH[ausgewaehlt] ?? 0} h`}
@@ -239,7 +251,7 @@ export function BodyTab() {
                     {beitraegeFuer.map((b) => (
                       <div
                         key={b.activityId}
-                        className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm"
+                        className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-sm"
                       >
                         <div className="min-w-0">
                           <div className="truncate">{b.name ?? b.typ}</div>

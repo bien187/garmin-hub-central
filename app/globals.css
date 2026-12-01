@@ -9,8 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-heading: var(--font-display);
-  --font-display: var(--font-display);
+  --font-heading: var(--font-sans);
+  --font-display: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -36,6 +36,11 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-coral: var(--coral);
+  --color-coral-foreground: var(--coral-foreground);
+  --color-blau: var(--blau);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -44,90 +49,95 @@
   --color-status-yellow: var(--status-yellow);
   --color-status-orange: var(--status-orange);
   --color-status-red: var(--status-red);
-  --color-ep: var(--ep);
   --color-schlaf-tief: var(--schlaf-tief);
   --color-schlaf-leicht: var(--schlaf-leicht);
   --color-schlaf-rem: var(--schlaf-rem);
   --color-schlaf-wach: var(--schlaf-wach);
   --color-dim-foreground: var(--dim-foreground);
-  /* Exakt zwei Radien: 8px (Buttons/Segmente/Inputs/Minimaps) · 12px (Karten/
-     Dialoge/Toasts). Vollrund nur für Badges/Pills. */
-  --radius-sm: 8px;
+  /* Radien bewusst klein: 6 · 8 · 10 · 12 px. Vollrund nur für Punkte und Avatare. */
+  --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-lg: 10px;
   --radius-xl: 12px;
   --radius-2xl: 12px;
-  --radius-3xl: 12px;
-  --radius-4xl: 12px;
+  --radius-3xl: 14px;
+  --radius-4xl: 9999px;
+  --shadow-card: var(--schatten-karte);
+  --shadow-glow: var(--schatten-glow);
 }
 
 /*
- * GRENADIER HQ — Identität „Schweizer Gebirgs-Präzision"
- * Basis: tiefes Anthrazit/Nachtblau · Akzent: Bergsee-Türkis
- * Ampelfarben ausschliesslich für Status.
+ * GARMIN HUB — „Understated Performance"
+ * Ruhige, gedeckte Palette: Struktur entsteht über Typografie, Abstände und
+ * feine Trennlinien, nicht über Boxen, Schatten oder Verläufe. Akzentfarben
+ * nur mit Informationswert: Salbei (Fortschritt, aktiv), Blau (Erholung,
+ * Schlaf), gedecktes Orange (Laufen, Intensität). Ampelfarben nur für Status.
  * Dark-first: :root == dark; .light als optionaler Override.
  */
 :root,
 .dark {
-  --background: oklch(0.155 0.014 252);
-  --foreground: oklch(0.94 0.008 220); /* Text 1 */
-  --muted-foreground: oklch(0.66 0.014 240); /* Text 2 */
-  --dim-foreground: oklch(0.5 0.014 240); /* Text 3 — NEU */
-  --card: oklch(0.195 0.016 252);
-  --card-foreground: oklch(0.94 0.008 220);
-  /* Konsolidiert: popover = card (waren 2 % auseinander) */
-  --popover: var(--card);
-  --popover-foreground: oklch(0.94 0.008 220);
-  --primary: oklch(0.83 0.13 180); /* einziger Interaktionsakzent */
-  --primary-foreground: oklch(0.17 0.02 220);
-  /* Konsolidiert: ein Grauton statt drei (muted/secondary/accent) */
-  --muted: oklch(0.25 0.016 252);
-  --secondary: var(--muted);
-  --secondary-foreground: oklch(0.94 0.008 220);
-  --accent: var(--muted);
-  --accent-foreground: oklch(0.94 0.008 220);
-  /* Konsolidiert: eine Linienfarbe (border = input = sidebar-border) */
-  --border: oklch(0.95 0.01 220 / 9%);
-  --input: var(--border);
-  /* Konsolidiert: destructive = status-red */
-  --status-red: oklch(0.63 0.21 25);
+  --background: #151b26;
+  --foreground: #f0f2f4; /* Text 1 */
+  --muted-foreground: #9aa5b3; /* Text 2 */
+  --dim-foreground: #6e7a89; /* Text 3 */
+  --card: #1c2532; /* Surface */
+  --card-foreground: var(--foreground);
+  --popover: #232e3c;
+  --popover-foreground: var(--foreground);
+  /* Elevated Surface: Eingaben, Segmente, gewählte Zeilen */
+  --surface: #232e3c;
+  --surface-2: #2b3747;
+  --primary: #a4b99a; /* Muted Sage — einziger Interaktionsakzent */
+  --primary-foreground: #151b26;
+  --coral: #d69a72; /* Muted Orange — Laufen, Intensität */
+  --coral-foreground: #151b26;
+  --blau: #8fa6c1; /* Soft Blue — Erholung, Schlaf, Ausdauer */
+  --muted: var(--surface);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--surface);
+  --accent-foreground: var(--foreground);
+  --border: #303a47; /* Divider */
+  --input: #303a47;
+  --status-red: #d27a72;
   --destructive: var(--status-red);
-  --status-green: oklch(0.78 0.17 152);
-  --status-yellow: oklch(0.85 0.14 95);
-  --status-orange: oklch(0.75 0.15 60);
-  /* EP-Tage im Plan: eigener Akzent, klar getrennt von Status-Farben */
-  --ep: oklch(0.72 0.17 310);
-  /* Schlafphasen (Datenfarben, keine Status-/Akzentfarben): Blau-Familie,
-     dunkel = tief, hell/neutral = wach */
-  --schlaf-tief: oklch(0.5 0.17 268);
-  --schlaf-leicht: oklch(0.7 0.11 245);
-  --schlaf-rem: oklch(0.74 0.13 292);
-  --schlaf-wach: oklch(0.86 0.02 240);
-  --ring: oklch(0.83 0.13 180 / 60%);
-  --chart-1: oklch(0.83 0.13 180);
-  --chart-2: oklch(0.68 0.1 250);
-  --chart-3: oklch(0.75 0.13 85);
-  --chart-4: oklch(0.63 0.17 25);
-  --chart-5: var(--dim-foreground); /* redundant → Text 3 */
-  --radius: 0.75rem;
-  /* Konsolidiert: sidebar = background (2 % Unterschied) */
-  --sidebar: var(--background);
-  --sidebar-foreground: oklch(0.94 0.008 220);
-  --sidebar-primary: oklch(0.83 0.13 180);
-  --sidebar-primary-foreground: oklch(0.17 0.02 220);
-  --sidebar-accent: var(--muted);
-  --sidebar-accent-foreground: oklch(0.94 0.008 220);
+  --status-green: #93bc8c;
+  --status-yellow: #d8c27a;
+  --status-orange: #d9a15e;
+  /* Schlafphasen (Datenfarben): gedeckte Blau-Familie */
+  --schlaf-tief: #5b6fa3;
+  --schlaf-leicht: #8fa6c1;
+  --schlaf-rem: #a99dc8;
+  --schlaf-wach: #d8dde3;
+  --ring: rgb(164 185 154 / 50%);
+  /* Diagramme: Salbei, Orange, Blau, Lavendel, Text 3 */
+  --chart-1: var(--primary);
+  --chart-2: var(--coral);
+  --chart-3: var(--blau);
+  --chart-4: #b1a3c9;
+  --chart-5: var(--dim-foreground);
+  --radius: 0.625rem;
+  --sidebar: #131924;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface);
+  --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
-  --sidebar-ring: oklch(0.83 0.13 180 / 60%);
+  --sidebar-ring: var(--ring);
 
-  /* Motion-Tokens */
+  /* Keine Schatten, kein Glow — Tiefe nur über Flächenabstufung */
+  --schatten-karte: none;
+  --schatten-glow: none;
+
+  /* Motion-Tokens: nur kurze Übergänge bei echten Interaktionen */
   --dur-instant: 120ms;
   --ease-instant: ease-out;
-  --dur-base: 180ms;
+  --dur-base: 160ms;
   --ease-base: cubic-bezier(0.2, 0, 0, 1);
-  --dur-sheet: 280ms;
+  --dur-sheet: 260ms;
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-emphasis: 420ms;
+  --dur-emphasis: 240ms;
   --ease-emphasis: ease-out;
   /* Von reduced-motion auf 0 gesetzt → Transform-Keyframes werden zu reinen
      Opacity-Fades, ohne jede Bewegung zu killen. */
@@ -136,42 +146,49 @@
 }
 
 .light {
-  --background: oklch(0.97 0.004 240);
-  --foreground: oklch(0.2 0.015 252);
-  --muted-foreground: oklch(0.5 0.012 240);
-  --dim-foreground: oklch(0.62 0.012 240);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.015 252);
-  --popover: var(--card);
-  --popover-foreground: oklch(0.2 0.015 252);
-  --primary: oklch(0.6 0.12 180);
-  --primary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.93 0.006 240);
-  --secondary: var(--muted);
-  --secondary-foreground: oklch(0.2 0.015 252);
-  --accent: var(--muted);
-  --accent-foreground: oklch(0.2 0.015 252);
-  --border: oklch(0.2 0.015 252 / 10%);
-  --input: var(--border);
-  --status-red: oklch(0.55 0.21 25);
+  --background: #e8edf3;
+  --foreground: #151b26;
+  --muted-foreground: #526077;
+  --dim-foreground: #7a8699;
+  --card: #f4f6f9;
+  --card-foreground: #151b26;
+  --popover: #ffffff;
+  --popover-foreground: #151b26;
+  --surface: #ffffff;
+  --surface-2: #dde3eb;
+  --primary: #5f7a55;
+  --primary-foreground: #ffffff;
+  --coral: #b06a40;
+  --coral-foreground: #ffffff;
+  --blau: #4f6d93;
+  --muted: var(--surface);
+  --secondary: var(--surface);
+  --secondary-foreground: #151b26;
+  --accent: var(--surface);
+  --accent-foreground: #151b26;
+  --border: #cfd6df;
+  --input: #cfd6df;
+  --status-red: #b9473f;
   --destructive: var(--status-red);
-  --status-green: oklch(0.62 0.17 152);
-  --status-yellow: oklch(0.7 0.14 95);
-  --status-orange: oklch(0.65 0.15 60);
-  --ep: oklch(0.52 0.2 310);
-  --schlaf-tief: oklch(0.4 0.17 268);
-  --schlaf-leicht: oklch(0.62 0.12 245);
-  --schlaf-rem: oklch(0.58 0.16 295);
-  --schlaf-wach: oklch(0.78 0.02 240);
-  --ring: oklch(0.6 0.12 180 / 60%);
-  --sidebar: var(--background);
-  --sidebar-foreground: oklch(0.2 0.015 252);
-  --sidebar-primary: oklch(0.6 0.12 180);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: var(--muted);
-  --sidebar-accent-foreground: oklch(0.2 0.015 252);
+  --status-green: #4f8a4a;
+  --status-yellow: #9a7d1c;
+  --status-orange: #b4702a;
+  --schlaf-tief: #3f528a;
+  --schlaf-leicht: #6b86ab;
+  --schlaf-rem: #7f70ad;
+  --schlaf-wach: #aab3be;
+  --ring: rgb(95 122 85 / 50%);
+  --chart-1: var(--primary);
+  --chart-2: var(--coral);
+  --chart-3: var(--blau);
+  --sidebar: #e1e7ee;
+  --sidebar-foreground: #151b26;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--surface);
+  --sidebar-accent-foreground: #151b26;
   --sidebar-border: var(--border);
-  --sidebar-ring: oklch(0.6 0.12 180 / 60%);
+  --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -183,17 +200,61 @@
   }
   html {
     @apply font-sans;
+    font-feature-settings: "ss01", "cv11";
   }
-  /* Grosse Messwerte / Countdown */
+  /* Kennzahlen: Geist, leicht eng gesetzt, Tabellenziffern, nicht fett */
   .stat-display {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
   }
   .stat-mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---- Bausteine des Design-Systems ---- */
+
+/* Abschnittstitel: ruhig, Satzschreibung, mittleres Gewicht */
+.abschnitt-titel {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--foreground);
+}
+
+/* Kleine Beschriftung über Kennzahlen */
+.kachel-titel {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+/* Flächen: flach, ohne Verlauf */
+.flaeche-hero {
+  background: var(--card);
+}
+
+/* Primäre Aktion: gedecktes Salbei, ohne Verlauf */
+.flaeche-lime {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.flaeche-coral {
+  background: var(--coral);
+  color: var(--coral-foreground);
+}
+
+/* Hover nur als leichte Flächenänderung, kein Anheben */
+@media (hover: hover) {
+  .karte-hover {
+    transition: background-color var(--dur-base) var(--ease-base);
+  }
+  .karte-hover:hover {
+    background-color: color-mix(in srgb, var(--card) 88%, var(--foreground) 4%);
   }
 }
 
@@ -204,13 +265,13 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   /* Inhaltshöhe der Tab-Bar (ohne Freihaltung unten) */
-  --nav-h: 48px;
+  --nav-h: 44px;
   /* Freihaltung unter der Tab-Bar. iOS meldet 34 px für den Home-Indikator;
      der braucht Luft, aber nicht die vollen 34 — mit ihnen wirkte die
      Leiste massiv, weil unter den Labels ein breites totes Band stand.
      Getroffen wird der Indikator ohnehin nicht: dort steht nur Text, die
      Tap-Flächen liegen darüber. */
-  --nav-sab: min(var(--sab), 20px);
+  --nav-sab: min(var(--sab), 14px);
 }
 
 html {
@@ -264,6 +325,11 @@ select {
   height: calc(var(--nav-h) + var(--nav-sab));
   padding-bottom: var(--nav-sab);
 }
+/* iOS-26-PWA mit verkürztem Viewport (siehe useAppHeight): der
+   Home-Indikator liegt unterhalb der Seite, keine Freihaltung nötig */
+html[data-vp-luecke] {
+  --nav-sab: 0px;
+}
 
 /* Haupt-Scroll-Container: oben Island-Freihaltung, unten Navbar-Freihaltung */
 .app-scroll-pad {
@@ -274,6 +340,10 @@ select {
 .map-bleed-pad {
   padding-bottom: calc(var(--nav-h) + var(--nav-sab));
 }
+/* Routen-Panel der Karte: über der mobilen Tab-Bar, auf dem Desktop unten */
+.karte-panel-unten {
+  bottom: calc(var(--nav-h) + var(--nav-sab) + 8px);
+}
 @media (min-width: 768px) {
   .app-scroll-pad {
     padding-top: 0;
@@ -281,6 +351,9 @@ select {
   }
   .map-bleed-pad {
     padding-bottom: 0;
+  }
+  .karte-panel-unten {
+    bottom: 8px;
   }
 }
 
@@ -361,8 +434,33 @@ select {
   }
 }
 
+@keyframes gh-wachsen {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes gh-auf {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--gh-shift) * 2));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .gh-row-in {
   animation: gh-row-in var(--dur-base) var(--ease-base) both;
+}
+/* Bewusst ohne Einblend- und Wachstumsanimationen: die Oberfläche steht ruhig.
+   Die Klassen bleiben als Haken bestehen, tun aber nichts. */
+.gh-wachsen,
+.gh-auf {
+  animation: none;
 }
 .gh-spin {
   animation: gh-spin 900ms linear infinite;

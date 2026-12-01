@@ -111,25 +111,30 @@ Alle Werte sind Uhr-Schätzungen; Richtwerte sind keine Diagnose.
 | Baseline | 7- und 30-Tage-Mittel OHNE den betrachteten Tag, nur Nächte mit Wert; unter ±3 % = „gleich"; Bewertung je Metrik (HRV hoch = gut, Ruhepuls hoch = schlecht, Atemfrequenz neutral). Für die Vergleichsnächte zählen Garmins Nachtwerte (`avgOvernightHrv`, `averageRespirationValue`, `lowestSpO2Value`, `restingHeartRate`) |
 | Regel-Bewertung | Eigene, transparente Punkte (Dauer 40, Effizienz 20, Tiefschlaf 15, REM 15, Wachphasen 10), separat vom Garmin-Score, nie als Ersatz |
 | Datenqualität | Rohpunkte / erwartete Punkte (Bettzeit ÷ nominale Auflösung), ≥ 80 % gut, sonst lückenhaft, 0 % = nicht verfügbar |
-| Empfehlungen (max. 3) | EP-Tag bzw. Taper-Phase → Schlaf hat Vorrang; < 7 h in drei Nächten in Folge → harte Einheit verschieben; HRV unter dem Bereich → Intensität senken; Tiefschlaf < 75 % des 30-Tage-Mittels (≥ 5 Nächte) → kein Lastlauf, keine schwere Beineinheit |
+| Empfehlungen (max. 3) | < 7 h in drei Nächten in Folge → harte Einheit verschieben; HRV unter dem Bereich → Intensität senken; Tiefschlaf < 75 % des 30-Tage-Mittels (≥ 5 Nächte) → keine harte Einheit, keine schwere Beineinheit |
 | Warnhinweis | SpO2 ≥ 2× bzw. ≥ 5 Min unter 90 %, oder Atemfrequenz ≥ 30-Tage-Mittel + 3 Atemzüge/min bei ≥ 60 % der Nacht (≥ 5 Vergleichsnächte). Text: kein medizinischer Befund, bei Beschwerden ärztlich abklären |
 
-## Schlaf-Kachel im Dashboard
+## Schlaf im Dashboard
 
-Kachel „Schlaf letzte Nacht" (`components/dashboard/schlaf-kachel.tsx`): letzte
-Nacht mit Aufwachdatum ≤ heute (sonst mit Datum gekennzeichnet), Dauer,
-Bettzeit, Effizienz, Garmin-Score mit Ampel (oder „–"), Mini-Hypnogramm,
-Phasen-Balken mit Minuten und Prozent, Vergleich gegen das 7-Tage-Mittel,
-Verlauf der Schlafdauer der letzten 14 Nächte (gestrichelt = 7 h) und ein Satz
-Fazit. Die ganze Kachel verlinkt auf `/schlaf/<datum>`. Eigene
+Abschnitt „Schlaf" (`components/dashboard/schlaf-kachel.tsx` lädt,
+`schlaf-kachel-ansicht.tsx` zeigt; die Demo nutzt nur die Ansicht): letzte Nacht
+mit Aufwachdatum ≤ heute (sonst mit Datum gekennzeichnet). Links der
+Garmin Sleep Score als Ring (`components/schlaf/score-ring.tsx`) mit Bewertung
+nach Garmins Bereichen — 90–100 exzellent, 80–89 gut, 60–79 ausreichend,
+darunter schlecht (`schlafScoreStufe`), Bogen in der Statusfarbe; daneben Dauer,
+Bettzeit, Effizienz und die Abweichung vom Mittel der letzten 7 Nächte.
+Darunter der Verlauf der Nacht (Mini-Hypnogramm und Phasenanteile als Balken),
+Tief, Leicht, REM und Wach in Minuten und Prozent, Schlaf-Herzfrequenz, HRV und
+Atmung (je Ø der Nacht) und ein Satz Fazit. Ring und Überblick der Nacht
+(`components/schlaf/nacht-ueberblick.tsx`) zeigt auch der Kopf der
+Detailansicht, dort gefolgt von Effizienz, Wachphasen und Einschlaf-/Aufwachzeit. „Details ›" führt zu `/schlaf/<datum>`. Eigene
 Suspense-Grenze mit Skeleton, damit das Dashboard nicht wartet. Ohne Daten:
-„Noch keine Schlafdaten. Nach dem nächsten Sync verfügbar."
+„Noch keine Schlafdaten — nach dem nächsten Sync verfügbar."
 
-**Abweichung:** Der im Auftrag genannte Dashboard-Edit-Modus (d92cde1) wurde in
-97ea34f wieder entfernt; die Kachel ist deshalb fest neben der Fitness-Kurve
-eingeordnet. Phasenfarben: neue Tokens `--schlaf-tief/-leicht/-rem/-wach`
-(dunkel und hell) in `app/globals.css`, Blau-Familie, getrennt vom Akzent
-`--primary`, vom EP-Token und von den Ampelfarben.
+Der Abschnitt steht seit der Design-Revision 2.0 direkt nach Readiness, Body
+Battery und den Gesundheitswerten. Phasenfarben: Tokens
+`--schlaf-tief/-leicht/-rem/-wach` (dunkel und hell) in `app/globals.css`,
+gedeckte Blau-Familie, getrennt vom Akzent `--primary` und von den Ampelfarben.
 
 ## Schlaf-Detailansicht (`/schlaf/<datum>`)
 
@@ -144,7 +149,7 @@ SpO2 (Linien bei 92/90 %, Minimum, Zeit unter den Schwellen, Warnhinweis) ·
 Atemfrequenz (Verlauf mit Phasenhintergrund, Balken je Schlafphase) · HRV
 (Band laut Garmin) · Stress · Body Battery · Bewegung und unruhige Momente ·
 Vergleich 7/30 Tage · Analyse (Zusammenfassung, Auffälligkeiten, „Was das für
-Training und EP bedeutet", Regel-Bewertung) · Datenqualität · Hinweis
+dein Training bedeutet", Regel-Bewertung) · Datenqualität · Hinweis
 „Uhr-Schätzungen, keine medizinische Messung".
 
 Alle Zeit-Charts liegen auf demselben Minutenraster über die Bettzeit

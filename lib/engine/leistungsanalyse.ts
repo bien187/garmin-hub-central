@@ -13,7 +13,7 @@
  * fliessen NICHT in die EP-Notenanzeige ein.
  */
 import { berechneNote, EP_DISZIPLINEN, notenStufe, type DisziplinId } from "@/lib/ep/disziplinen";
-import { bedarfAusNote } from "./plan";
+import { bedarfAusNote } from "./generatoren/zielplan";
 import type { Ausgangswerte, Ausruestung } from "@/lib/profil-typen";
 
 export interface AnalyseLauf {

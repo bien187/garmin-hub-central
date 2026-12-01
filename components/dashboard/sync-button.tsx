@@ -1,18 +1,19 @@
 "use client";
+import { feature } from "@/config/athlet";
 
-
-import { fehlerText } from "@/lib/fehler";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { setzeSyncLaeuft } from "@/lib/sync-laeuft";
 
 type SyncPhase =
   | "idle"
   | "zonen"
   | "activities"
   | "health"
+  | "gewicht"
   | "schlaf"
   | "finalize"
   | "fehler";
@@ -20,32 +21,51 @@ type SyncPhase =
 /**
  * „Jetzt synchronisieren": ruft die Chunk-API in einer Schleife auf,
  * bis hasMore=false, dann finalize (Engine-Neuberechnung).
- * Nach „health" läuft der Schlaf-Backfill („schlaf") mit Fortschritt x/y;
+ * Nach „health" folgen die Wägungen der Waage („gewicht") und der
+ * Schlaf-Backfill („schlaf") mit Fortschritt x/y;
  * ist er einmal durch, antwortet die Bridge sofort mit hasMore=false.
+ * Danach lädt die Seite die neuen Daten (router.refresh in einer Transition);
+ * der Knopf bleibt aktiv („Aktualisiere"), bis sie wirklich angezeigt werden.
  * Zusätzlich Pull-to-Refresh auf Mobile (Overscroll am Seitenanfang).
+ *
+ * `stand`: fertiger Text zum letzten Sync (z.B. „Stand 06:35"), auch vom
+ * nächtlichen Cron — im Ruhezustand neben dem Symbol.
  */
-export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
+/** Sync-Phasen; die Wägungen der Waage nur mit features.gewicht (Ben) */
+const SYNC_TYPEN = (["zonen", "activities", "health", "gewicht", "schlaf"] as const).filter(
+  (t) => t !== "gewicht" || feature("gewicht")
+);
+
+export function SyncButton({ kompakt = false, stand = null }: { kompakt?: boolean; stand?: string | null }) {
   const router = useRouter();
   const [phase, setPhase] = useState<SyncPhase>("idle");
   const [chunks, setChunks] = useState(0);
   const [schlaf, setSchlaf] = useState<{ erledigt: number; gesamt: number } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const laeuft = phase !== "idle" && phase !== "fehler";
+  const [aktualisiert, starteAktualisierung] = useTransition();
+  const laeuft = (phase !== "idle" && phase !== "fehler") || aktualisiert;
   const laeuftRef = useRef(false);
+
+  // Automatische Aktualisierungen (DashboardAktuell) ruhen, bis die Daten da sind
+  useEffect(() => {
+    setzeSyncLaeuft(laeuft);
+  }, [laeuft]);
+  useEffect(() => () => setzeSyncLaeuft(false), []);
 
   const sync = useCallback(async () => {
     if (laeuftRef.current) return;
     laeuftRef.current = true;
+    setzeSyncLaeuft(true);
+    let datenGeschrieben = false;
     setFehler(null);
     setChunks(0);
     setSchlaf(null);
     let schlafFehler: string | null = null;
     try {
-      for (const typ of ["zonen", "activities", "health", "schlaf"] as const) {
+      for (const typ of SYNC_TYPEN) {
         setPhase(typ);
         let hasMore = true;
         let schutz = 0;
-        let langsamInFolge = 0;
         while (hasMore && schutz < 200) {
           const res = await fetch("/api/sync", {
             method: "POST",
@@ -57,10 +77,11 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
             const meldung =
               data.code === "mfa_required"
                 ? "Garmin verlangt einen MFA-Code — unter Einstellungen eingeben."
-                : fehlerText(data, "Sync fehlgeschlagen");
-            // Schlaf-Backfill blockiert die Berechnung nicht; Rest beim nächsten Sync
-            if (typ === "schlaf" && data.code !== "mfa_required") {
-              schlafFehler = `Schlaf-Historie: ${meldung}`;
+                : (data.error ?? "Sync fehlgeschlagen");
+            // Schlaf- und Gewichts-Backfill blockieren die Berechnung nicht;
+            // der Rest folgt beim nächsten Sync
+            if ((typ === "schlaf" || typ === "gewicht") && data.code !== "mfa_required") {
+              schlafFehler = `${typ === "schlaf" ? "Schlaf-Historie" : "Gewicht"}: ${meldung}`;
               break;
             }
             throw new Error(meldung);
@@ -71,20 +92,8 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
               gesamt: Number(data.fortschritt.gesamt) || 0,
             });
           }
-          if (data.langsam) {
-            // Garmin antwortet langsam: der vorherige Durchgang läuft noch
-            // fertig — kurz warten, dann weiter (nichts geht verloren)
-            langsamInFolge++;
-            if (langsamInFolge >= 3) {
-              throw new Error(
-                "Garmin antwortet gerade sehr langsam. Bisherige Daten sind gespeichert — später erneut synchronisieren."
-              );
-            }
-            await new Promise((r) => setTimeout(r, 8000));
-          } else {
-            langsamInFolge = 0;
-          }
           hasMore = Boolean(data.hasMore);
+          datenGeschrieben = true;
           schutz++;
           setChunks((c) => c + 1);
         }
@@ -96,7 +105,6 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
         body: JSON.stringify({ typ: "finalize" }),
       });
       if (!finalisiert.ok) throw new Error('Berechnung fehlgeschlagen. Bitte erneut synchronisieren.');
-      router.refresh();
       if (schlafFehler) {
         setFehler(schlafFehler);
         setPhase("fehler");
@@ -108,6 +116,10 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
       setPhase("fehler");
     } finally {
       laeuftRef.current = false;
+      // Neue Rohdaten liegen schon in der DB — auch nach einem Fehler in einer
+      // späteren Phase anzeigen. Die Transition hält den Knopf aktiv, bis die
+      // frisch gerenderte Seite steht.
+      if (datenGeschrieben) starteAktualisierung(() => router.refresh());
     }
   }, [router]);
 
@@ -151,16 +163,20 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
         ? `Läufe ${chunks}`
         : phase === "health"
           ? `Gesundheit ${chunks}`
-          : phase === "schlaf"
-            ? schlaf && schlaf.gesamt > 0
-              ? `Schlaf-Historie ${schlaf.erledigt}/${schlaf.gesamt}`
-              : "Schlaf-Historie"
-            : phase === "finalize"
-              ? "Berechne"
-              : null;
+          : phase === "gewicht"
+            ? "Gewicht"
+            : phase === "schlaf"
+              ? schlaf && schlaf.gesamt > 0
+                ? `Schlaf-Historie ${schlaf.erledigt}/${schlaf.gesamt}`
+                : "Schlaf-Historie"
+              : phase === "finalize"
+                ? "Berechne"
+                : aktualisiert
+                  ? "Aktualisiere"
+                  : null;
 
   if (kompakt) {
-    // Dashboard: reiner Icon-Button (44×44), Zähler nur während des Syncs
+    // Dashboard: Icon-Button (44×44); im Ruhezustand der Datenstand, sonst der Zähler
     return (
       <div className="flex flex-col items-end gap-1">
         <button
@@ -168,14 +184,16 @@ export function SyncButton({ kompakt = false }: { kompakt?: boolean }) {
           disabled={laeuft}
           aria-label="Synchronisieren"
           className={cn(
-            "flex min-h-11 items-center gap-1.5 rounded-lg bg-muted px-2.5",
+            "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground",
             phase === "fehler" && "text-status-red"
           )}
         >
-          <RefreshCw className={cn("size-4.25", laeuft && "gh-spin")} />
-          {zaehler && (
+          {zaehler ? (
             <span className="stat-mono text-xs tabular-nums">{zaehler}</span>
+          ) : (
+            stand && <span className="text-xs tabular-nums">{stand}</span>
           )}
+          <RefreshCw className={cn("size-[18px]", laeuft && "gh-spin")} strokeWidth={1.8} />
         </button>
         {fehler && <p className="max-w-56 text-right text-xs text-status-red">{fehler}</p>}
       </div>

@@ -1,8 +1,5 @@
 "use client";
 
-
-import { fehlerText } from "@/lib/fehler";
-import { BODYWEIGHT, MAX_EINHEIT } from "@/lib/engine/variante";
 import { useState } from "react";
 import { Sparkles, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,13 +11,7 @@ import { DemoDeaktiviert, useIstDemo } from "@/components/basis-pfad";
 
 interface AdhocErgebnis {
   planId: string | null;
-  struktur: {
-    name: string;
-    sport?: string;
-    dauerMin?: number;
-    metronom?: boolean;
-    uebungen?: { name: string; saetze: number; wdh?: number; dauerS?: number; pauseS?: number; proSeite?: boolean; teil?: string }[];
-  };
+  struktur: { name: string };
   erwarteterTrimp: number;
   tsbMorgen: number | null;
   tsbHeute: number | null;
@@ -28,20 +19,11 @@ interface AdhocErgebnis {
   routenVorschlaege: { id: string; name: string; distanzM: number; hmAuf: number }[];
 }
 
-const FOKUS = [
-  { wert: "liegestuetze", label: "Liegestütze" },
-  { wert: "rumpf", label: "Rumpf" },
-  { wert: "beine", label: "Beine" },
-  { wert: "ruecken", label: "Rücken" },
-] as const;
-
-/** „Heute frei Schnauze": Wunsch → Workout mit echten Zonen-Paces bzw. nur Körpergewicht (max. 45 Min) */
+/** „Heute frei Schnauze": Wunsch → Workout mit echten Zonen-Paces */
 export function WorkoutGenerator() {
   const demo = useIstDemo();
-  const [sport, setSport] = useState<"laufen" | "bodyweight">("laufen");
-  const [fokus, setFokus] = useState<(typeof FOKUS)[number]["wert"]>("liegestuetze");
   const [modus, setModus] = useState<"distanz" | "dauer">("distanz");
-  const [distanzKm, setDistanzKm] = useState(MAX_EINHEIT != null ? "6" : "8");
+  const [distanzKm, setDistanzKm] = useState("8");
   const [dauerMin, setDauerMin] = useState("45");
   const [anstrengung, setAnstrengung] = useState<"locker" | "mittel" | "hart">("locker");
   const [mitHm, setMitHm] = useState(false);
@@ -56,10 +38,8 @@ export function WorkoutGenerator() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        sport,
-        fokus,
-        distanzM: sport === "laufen" && modus === "distanz" ? Number(distanzKm) * 1000 : undefined,
-        dauerMin: sport === "bodyweight" || modus === "dauer" ? Number(dauerMin) : undefined,
+        distanzM: modus === "distanz" ? Number(distanzKm) * 1000 : undefined,
+        dauerMin: modus === "dauer" ? Number(dauerMin) : undefined,
         anstrengung,
         mitHm,
         speichern: true,
@@ -75,69 +55,27 @@ export function WorkoutGenerator() {
     setMeldung("Sende an Garmin…");
     const res = await fetch(`/api/plan/${ergebnis.planId}/push`, { method: "POST" });
     const data = await res.json();
-    setMeldung(res.ok ? data.hinweis : fehlerText(data, "Push fehlgeschlagen"));
+    setMeldung(res.ok ? data.hinweis : (data.error ?? "Push fehlgeschlagen"));
   }
 
   return (
     <div className="space-y-4">
-      {BODYWEIGHT && <div className="flex rounded-lg bg-muted p-0.5">
-        {(["laufen", "bodyweight"] as const).map((s) => (
-          <button
-            key={s}
-            onClick={() => {
-              setSport(s);
-              setErgebnis(null);
-              if (s === "bodyweight") setDauerMin("45");
-            }}
-            className={cn(
-              "min-h-10 flex-1 rounded-md text-sm",
-              sport === s ? "bg-background font-medium" : "text-muted-foreground"
-            )}
-          >
-            {s === "laufen" ? "Laufen" : "Bodyweight"}
-          </button>
-        ))}
-      </div>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {sport === "bodyweight" ? (
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Fokus (nur Körpergewicht)</div>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-0.5">
-              {FOKUS.map((f) => (
-                <button
-                  key={f.wert}
-                  onClick={() => setFokus(f.wert)}
-                  className={cn(
-                    "min-h-10 rounded-md text-sm",
-                    fokus === f.wert ? "bg-background font-medium" : "text-muted-foreground"
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={20}
-                max={MAX_EINHEIT ?? 45}
-                value={dauerMin}
-                onChange={(e) => setDauerMin(e.target.value)}
-              />
-              <span className="shrink-0 text-sm text-muted-foreground">Min (max. {MAX_EINHEIT ?? 45})</span>
-            </div>
-          </div>
-        ) : (
+      <div className="text-sm">
+        <p className="text-[13px] leading-snug text-muted-foreground">
+          Lust auf einen Lauf ausserhalb des Plans — zum Beispiel am freien Wochenende? Distanz oder Dauer wählen, der
+          Generator baut ein Workout mit deinen Zonen und Paces und zeigt die Wirkung auf deine Form.
+        </p>
+      </div>
+      <div className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-2">
         <div>
-          <div className="mb-1 flex rounded-lg bg-muted p-0.5">
+          <div className="mb-2 flex gap-0.5">
             {(["distanz", "dauer"] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => setModus(m)}
                 className={cn(
-                  "min-h-9 flex-1 rounded-md text-sm",
-                  modus === m ? "bg-background font-medium" : "text-muted-foreground"
+                  "min-h-9 flex-1 rounded-md text-sm transition-colors",
+                  modus === m ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {m === "distanz" ? "Distanz" : "Dauer"}
@@ -165,28 +103,24 @@ export function WorkoutGenerator() {
               <span className="text-sm text-muted-foreground">Min</span>
             </div>
           )}
-          {MAX_EINHEIT != null && (
-            <p className="mt-1 text-[10px] text-muted-foreground">Max. {MAX_EINHEIT} Min inkl. Ein- und Auslaufen.</p>
-          )}
         </div>
-        )}
         <div>
-          <div className="mb-1 text-xs text-muted-foreground">Anstrengung</div>
-          <div className="flex rounded-lg bg-muted p-0.5">
+          <div className="kachel-titel mb-2">Anstrengung</div>
+          <div className="flex gap-0.5">
             {(["locker", "mittel", "hart"] as const).map((a) => (
               <button
                 key={a}
                 onClick={() => setAnstrengung(a)}
                 className={cn(
-                  "min-h-10 flex-1 rounded-md text-sm capitalize",
-                  anstrengung === a ? "bg-background font-medium" : "text-muted-foreground"
+                  "min-h-9 flex-1 rounded-md text-sm capitalize transition-colors",
+                  anstrengung === a ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {a}
               </button>
             ))}
           </div>
-          {sport === "laufen" && <label className="mt-2 flex items-center gap-2 text-sm">
+          <label className="mt-2 flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={mitHm}
@@ -194,14 +128,18 @@ export function WorkoutGenerator() {
               className="size-4 accent-primary"
             />
             Mit Höhenmetern
-          </label>}
+          </label>
         </div>
       </div>
 
-      <Button onClick={generiere} disabled={demo || laedt} className="w-full sm:w-auto">
+      <button
+        onClick={generiere}
+        disabled={demo || laedt}
+        className="flaeche-lime flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm font-medium disabled:opacity-60 sm:w-auto sm:px-6"
+      >
         <Sparkles className="size-4" />
         {laedt ? "Baut Workout…" : "Workout bauen"}
-      </Button>
+      </button>
       {demo && <DemoDeaktiviert />}
 
       {meldung && (
@@ -217,39 +155,25 @@ export function WorkoutGenerator() {
               <div>
                 <div className="font-medium">{ergebnis.struktur.name}</div>
                 <div className="stat-mono mt-0.5 text-xs text-muted-foreground">
-                  {ergebnis.struktur.dauerMin != null ? `${ergebnis.struktur.dauerMin} Min · ` : ""}Erwartet ~{ergebnis.erwarteterTrimp} TRIMP
+                  Erwartet ~{ergebnis.erwarteterTrimp} TRIMP
                 </div>
               </div>
               <Button size="sm" onClick={aufDieUhr}>
                 <Watch className="size-4" /> Auf die Uhr
               </Button>
             </div>
-            {ergebnis.struktur.sport === "kraft" && (ergebnis.struktur.uebungen?.length ?? 0) > 0 && (
-              <ol className="space-y-1">
-                {ergebnis.struktur.uebungen!.map((u, i) => (
-                  <li key={i} className="flex justify-between gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs">
-                    <span>{u.name}</span>
-                    <span className="stat-mono shrink-0 text-muted-foreground">
-                      {u.saetze > 1 ? `${u.saetze} × ` : ""}
-                      {u.dauerS ? `${u.dauerS} s` : u.wdh ? `${u.wdh}` : ""}
-                      {u.proSeite ? " /Seite" : ""}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
             {ergebnis.tsbMorgen != null && (
               <div
                 className={cn(
-                  "rounded-lg px-3 py-2 text-sm",
+                  "rounded-xl px-3 py-2 text-sm",
                   ergebnis.tsbMorgen < -10
                     ? "bg-status-orange/10 text-status-orange"
-                    : "bg-muted"
+                    : "bg-surface"
                 )}
               >
-                Nach dieser Einheit: TSB {ergebnis.tsbMorgen > 0 ? "+" : ""}
+                Nach diesem Lauf: TSB {ergebnis.tsbMorgen > 0 ? "+" : ""}
                 {ergebnis.tsbMorgen} morgen
-                {ergebnis.hinweis ? ` — ${ergebnis.hinweis}` : ""}
+                {ergebnis.hinweis ? ` — ${ergebnis.hinweis.split("—")[1] ?? ""}` : ""}
               </div>
             )}
             {ergebnis.routenVorschlaege.length > 0 && (
@@ -261,7 +185,7 @@ export function WorkoutGenerator() {
                   {ergebnis.routenVorschlaege.map((r) => (
                     <div
                       key={r.id}
-                      className="stat-mono flex justify-between rounded-lg bg-muted px-3 py-1.5 text-xs"
+                      className="stat-mono flex justify-between rounded-xl bg-surface px-3 py-2 text-xs"
                     >
                       <span>{r.name}</span>
                       <span>

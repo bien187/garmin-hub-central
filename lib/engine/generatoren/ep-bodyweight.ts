@@ -134,6 +134,10 @@ export interface PlanInput {
    * null/fehlend = kein Rennrad im Plan (Schalter aus oder kein Muster).
    */
   rennrad?: { muster: RennradMuster; z2: { von: number; bis: number } } | null;
+  /** Rennrad-Plan: Rad-Pulszonen aus Garmin (z1–z5) */
+  radZonen?: import("../rad-training").RadZonen;
+  /** Rennrad-Plan: FTP in Watt, nur wenn von Jere eingetragen */
+  ftpW?: number | null;
 }
 
 export type PlanTyp =
@@ -158,7 +162,9 @@ export type PlanTyp =
   | "marsch"
   | "alternativ"
   | "kraft_gym"
-  | "kraft_core";
+  | "kraft_core"
+  /** harte Rad-Einheit (Sweet Spot, Schwelle, VO2max, Sprints) — Rennrad-Ausrichtung (Jere) */
+  | "rad_intervalle";
 
 export interface PlanEinheit {
   datum: string;
@@ -1224,7 +1230,7 @@ function skaliereSaetze(struktur: WorkoutStruktur | undefined, faktor: number): 
   };
 }
 
-function epEintrag(datum: string): PlanEinheit {
+export function epEintrag(datum: string): PlanEinheit {
   const tag1 = datum === EP_DATUM;
   return {
     datum,

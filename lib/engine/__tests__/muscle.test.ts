@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   erschoepfungFarbe,
+  erschoepfungsStufe,
   lastenAusKraft,
   lastenAusLauf,
   lastenAusTemplate,
@@ -114,19 +115,19 @@ describe("lastenAusKraft", () => {
 
 describe("lastenAusLauf", () => {
   it("flacher Lauf: Waden am stärksten", () => {
-    const l = lastenAusLauf({ trimp: 80, hmAuf: 10, hmAb: 10, distanzM: 10000, istLastlauf: false });
+    const l = lastenAusLauf({ trimp: 80, hmAuf: 10, hmAb: 10, distanzM: 10000, mitZusatzlast: false });
     expect(l.waden).toBeGreaterThan(l.quadrizeps as number);
   });
 
   it("bergab verschiebt Richtung Quadrizeps (exzentrisch)", () => {
-    const flach = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 10000, istLastlauf: false });
-    const bergab = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 500, distanzM: 10000, istLastlauf: false });
+    const flach = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 10000, mitZusatzlast: false });
+    const bergab = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 500, distanzM: 10000, mitZusatzlast: false });
     expect(bergab.quadrizeps as number).toBeGreaterThan(flach.quadrizeps as number);
   });
 
-  it("Lastlauf belastet zusätzlich Trapez/Rumpf", () => {
-    const normal = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 5000, istLastlauf: false });
-    const last = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 5000, istLastlauf: true });
+  it("Lauf mit Zusatzlast belastet zusätzlich Trapez/Rumpf", () => {
+    const normal = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 5000, mitZusatzlast: false });
+    const last = lastenAusLauf({ trimp: 80, hmAuf: 0, hmAb: 0, distanzM: 5000, mitZusatzlast: true });
     expect(normal.nacken_trapez ?? 0).toBe(0);
     expect(last.nacken_trapez as number).toBeGreaterThan(0);
     expect(last.seitlicher_rumpf as number).toBeGreaterThan(0);
@@ -219,8 +220,23 @@ describe("lastenAusTemplate", () => {
 });
 
 describe("erschoepfungFarbe", () => {
-  it("liefert HSL-Verlauf grün → rot", () => {
-    expect(erschoepfungFarbe(0)).toMatch(/^hsl\(145/);
-    expect(erschoepfungFarbe(100)).toMatch(/^hsl\(12/);
+  it("ordnet vier klar getrennten Stufen zu: grün · gelb · orange · rot", () => {
+    expect([0, 20, 21, 50, 51, 80, 81, 100].map((p) => erschoepfungsStufe(p).id)).toEqual([
+      "frisch",
+      "frisch",
+      "leicht",
+      "leicht",
+      "belastet",
+      "belastet",
+      "erschoepft",
+      "erschoepft",
+    ]);
+    const farben = new Set([5, 35, 65, 90].map(erschoepfungFarbe));
+    expect(farben.size).toBe(4); // jede Stufe hat ihre eigene Farbe
+  });
+  it("klemmt ungültige Werte", () => {
+    expect(erschoepfungFarbe(-10)).toBe(erschoepfungFarbe(0));
+    expect(erschoepfungFarbe(150)).toBe(erschoepfungFarbe(100));
+    expect(erschoepfungsStufe(Number.NaN).id).toBe("frisch");
   });
 });

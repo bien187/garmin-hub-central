@@ -4,6 +4,14 @@ Stand der Analyse: 08.11.2026. Quellen: `bien187/garmin-hub` (main, `ba32716`),
 `bien187/garmin-hub-jere` (main, `dee42c6`), `bien187/garmin-hub-joel`
 (`feature/schlaf-tracking`, `ac8d3c5`; `main` = `96d49f8`).
 
+> **Nachtrag 30.11.2026:** Seither übernommen: Ben `a61d60a` (11 Commits:
+> Design „Understated Performance", Trainingslogik `fitness-block` ohne EP,
+> Aerobic Performance, neue Schlaf-Seite, Garmin-Waage, Sync-Fixes), Jere
+> `4e6c6fc` (Rennrad-Ausrichtung, Seite „Daten") und Joël `83c7852`,
+> `e8fc5c6`, `2b0cf79` (RS-Trainingssystem). Die Matrix unten beschreibt den
+> Ausgangsstand vom 08.11.; der heutige Stand steht in der Feature-Liste und
+> in [ABSCHLUSS.md](ABSCHLUSS.md).
+
 ## Herkunft
 
 - **Ben (garmin-hub)** ist das Original: 73 Commits, aktuellster Stand.
@@ -40,8 +48,8 @@ Stand der Analyse: 08.11.2026. Quellen: `bien187/garmin-hub` (main, `ba32716`),
 |---|---|
 | EP-Termine, Taper-Stichtage | `config/athletes/<id>.ts → ziel.*`, Stichtage relativ (`lib/ep/konstanten.ts`) |
 | Phasenmodelle | `training.phasenModell` (fest/abgeleitet) bzw. RS-Phasen (`lib/ep/phasen.ts`) |
-| Drei Plan-Logiken | `training.generator` → `lib/engine/generatoren/{ep-gym,ep-bodyweight,rs-gym}.ts`, Original-Code je Athlet unverändert |
-| Wochenplanung | Gym-Varianten: `lib/server/plan-woche-gym.ts` (Bens Original); Bodyweight: `plan-service.ts` |
+| Drei Plan-Logiken | `training.generator` → Plan-Familien: `fitness-block` (Ben, `lib/engine/plan.ts`), `ep-bodyweight` (Jere, `lib/engine/generatoren/`), `rs-gym` (Joël, `lib/engine/generatoren/rs-gym.ts` + `lib/engine/rs/`), Original-Code je Athlet unverändert |
+| Wochenplanung | Fassade `lib/server/plan-service.ts` → `fitness-plan-service.ts` (Ben) · `zielplan-service.ts` (Jere) · `rs-plan-service.ts` (Joël) |
 | Zusatzfeatures | `features.*` (Schalter je Athlet), Routen liefern 404, wenn aus |
 | Persönliche Texte/Werte | `design.*`, `profil.*`, `training.zielwerte`, `training.rekrutierung` |
 | Joëls älteres Schema | additive Migration `drizzle/angleichen.sql` |
@@ -61,7 +69,10 @@ Feature ursprünglich existierte → für wen es heute aktiv ist.
 | CTL/ATL/TSB-Kurve, ACWR-Warnung | alle | alle |
 | Mini-Body-Map, Wochenvergleich, Summen | alle | alle |
 | Korrelations-Insights (|r| ≥ 0.3, n ≥ 15) | alle | alle |
-| EP-Noten-Widget, EP-Prognose | Ben, Jere | `features.epModul` (Ben, Jere) |
+| Dashboard als Gesundheitsübersicht, Aerobic Performance, Entwicklung | Ben (Design 2.0) | alle |
+| Smart Weight Tracking (Garmin-Waage, Messprotokoll, Körperzusammensetzung) | Ben | `features.gewicht` (Ben) |
+| Trainingslogik `fitness-block` (4-Wochen-Blöcke) | Ben | Generator `fitness-block` (Ben) |
+| EP-Noten-Widget, EP-Prognose | Ben (bis Nov.), Jere | `features.epModul` (Jere) |
 | Schlaf: Score-Ring, Hypnogramm, Phasen, HF/SpO2/Atmung/HRV/Stress/Body Battery, 7/30-Tage, Analyse, 365-Nächte-Backfill | alle (Joël: Feature-Branch) | alle |
 | Aktivitäten: Liste, Filter, Infinite Scroll, Minikarten, Intensitäts-Ampel | alle | alle |
 | Aktivitätsdetail: 3D-Flyover (Satellit), Höhenprofil, Splits, Zonen, GAP, EF, Entkopplung, Satz-Tabelle | alle | alle |
@@ -70,15 +81,18 @@ Feature ursprünglich existierte → für wen es heute aktiv ist.
 | Muskel-Template für Gym-Einheiten | alle | alle |
 | Karte: Routen-Builder (BRouter), Undo/Redo, Rückweg, Rundkurs, 2D/3D, Kartentypen, Heatmap, GPX, Course-Push | alle | alle |
 | Wochenplan (adaptiv), Anpassungsprotokoll nach Sync | alle | alle (Generator je Athlet) |
-| Feste Gym-Tage + Tage sperren | Ben, Joël | Athleten mit `trainingstage.feste` (Ben, Joël) |
+| Feste Gym-Tage | Ben, Joël | `trainingstage.feste` (Ben, Joël) |
 | Zeitfenster je Tag, flexible Tagesauswahl, Neubewertung nach Sync | Jere | `trainingstage.flexibel`, `features.wocheNachSyncNeuBewerten` (Jere) |
 | Rennrad an üblichen Tagen | Jere | `features.rennrad` (Jere) |
 | Bodyweight-Übungsbibliothek, Dauerberechnung, ≤ 45 Min | Jere | Generator `ep-bodyweight` (Jere) |
-| Run-Walk, Rucksackmärsche, Budget-Hinweis | Joël | Generator `rs-gym` (Joël) |
+| RS-Trainingssystem: feste Gym-Einheiten, Mobility, Ergometer, Lauf, Wandern, Verträglichkeitsprüfung, Einheit verschieben/ersetzen, Übungsanimationen | Joël | `features.rsTrainingssystem` (Joël) |
+| Trainingstagebuch, Beschwerden, Tagesempfehlung, Gewicht & Ernährung (manuell) | Joël | `features.rsTrainingssystem` (Joël) |
+| Seite „Daten" (Umfang, Summen, Bestwerte, VO2max, Gesundheitstrends) | Jere | `features.datenSeite` (Jere) |
+| Rennrad-Ausrichtung (Block-Wochen, Rad-Generator) | Jere | `features.rennrad` (Jere) |
 | Workout-Push, Sammel-Push mit Vorschau, Rückgängig | alle | alle (Standard je Generator) |
 | „Heute frei Schnauze" (Lauf) | alle | alle |
 | „Heute frei Schnauze" Bodyweight-Modus | Jere | Generator `ep-bodyweight` |
-| EP-Benchmarks mit Notentabelle, Probe-EP mit Metronom, EP-Checkliste, Taper | Ben, Jere | `features.epModul` |
+| EP-Benchmarks mit Notentabelle, Probe-EP mit Metronom, EP-Checkliste, Taper | Ben (bis Nov.), Jere | `features.epModul` (Jere) |
 | Leistungsanalyse | Jere | `features.leistungsanalyse` (Jere) |
 | RS-Werte-Tab + Rekrutierungs-Ausgangslage | Joël | `features.rsMesswerte` (Joël) |
 | Ausrüstung & Ausgangslage (Einstellungen) | Jere | `features.ausruestungEinstellungen` (Jere) |

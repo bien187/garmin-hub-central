@@ -4,7 +4,7 @@ import {
   istHarterLauf,
   type AnpassungsAktivitaet,
   type AnpassungsEinheit,
-} from "../plan-anpassung";
+} from "../generatoren/zielplan-anpassung";
 
 const HEUTE = "2026-08-14"; // Freitag
 const GESTERN = "2026-08-13"; // Donnerstag

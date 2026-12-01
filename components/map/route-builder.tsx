@@ -26,6 +26,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { AKTIVER_PUNKT, CURSOR_LINIE, DIAGRAMM_FARBEN, FLAECHE_DECKKRAFT, LINIE, TooltipKarte } from "@/components/ui/diagramm";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -312,7 +313,7 @@ export function RouteBuilder() {
         type: "line",
         source: "builder-route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-width": 4.5, "line-color": "#2ee6c7" },
+        paint: { "line-width": 4.5, "line-color": "#b8f36b" },
       });
       map.addSource("gespeicherte", {
         type: "geojson",
@@ -588,7 +589,7 @@ export function RouteBuilder() {
       </div>
 
       {/* Statuszeile + Aktionen unten */}
-      <div className="absolute inset-x-2 bottom-2 z-10 space-y-1.5 md:inset-x-auto md:left-2 md:w-95">
+      <div className="karte-panel-unten absolute inset-x-2 z-10 space-y-1.5 md:inset-x-auto md:left-2 md:w-95">
         {meldung && (
           <div
             className="cursor-pointer rounded-lg bg-background/90 px-3 py-2 text-xs backdrop-blur"
@@ -627,22 +628,20 @@ export function RouteBuilder() {
                   <XAxis dataKey="distKm" hide type="number" domain={[0, "dataMax"]} />
                   <YAxis hide domain={["dataMin - 5", "dataMax + 5"]} />
                   <Tooltip
+                    cursor={CURSOR_LINIE}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const p = payload[0].payload as (typeof profilPunkte)[number];
-                      return (
-                        <div className="stat-mono rounded bg-popover px-2 py-1 text-[10px]">
-                          km {p.distKm.toFixed(1)} · {Math.round(p.ele)} m
-                        </div>
-                      );
+                      return <TooltipKarte titel={`km ${p.distKm.toFixed(1)}`} wert={`${Math.round(p.ele)} m`} />;
                     }}
                   />
                   <Area
+                    {...LINIE}
                     dataKey="ele"
-                    stroke="var(--chart-2)"
-                    fill="var(--chart-2)"
-                    fillOpacity={0.3}
-                    isAnimationActive={false}
+                    stroke={DIAGRAMM_FARBEN.hoehe}
+                    fill={DIAGRAMM_FARBEN.hoehe}
+                    fillOpacity={FLAECHE_DECKKRAFT}
+                    activeDot={{ ...AKTIVER_PUNKT, fill: DIAGRAMM_FARBEN.hoehe }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -662,7 +661,7 @@ export function RouteBuilder() {
               size="sm"
               variant="secondary"
               disabled={anzahlWegpunkte < 2}
-              onClick={() => gpxDownload("grenadier-route", zustandRef.current.segmente.flat())}
+              onClick={() => gpxDownload("garmin-hub-route", zustandRef.current.segmente.flat())}
             >
               <Download className="size-4" /> GPX
             </Button>

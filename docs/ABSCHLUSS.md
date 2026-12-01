@@ -1,6 +1,15 @@
 # Garmin Hub Zentral — Abschlussdokumentation
 
-Stand: 09.11.2026 · Repository `bien187/garmin-hub-central` (privat)
+Stand: 01.12.2026 · Repository `bien187/garmin-hub-central` (privat)
+
+> **Update 30.11./01.12.2026 — Design 2.0:** Bens App (`bien187/garmin-hub`
+> bis `a61d60a`) ist 1:1 übernommen: Design „Understated Performance",
+> Trainingslogik `fitness-block`, Aerobic Performance, Schlaf-Seite,
+> Garmin-Waage. Jere und Joël nutzen dasselbe Design mit ihrer eigenen
+> Trainingslogik und ohne Waage; dazu ihre neuen Stände (Jere 4e6c6fc:
+> Rennrad-Ausrichtung und Seite „Daten"; Joël 83c7852/e8fc5c6:
+> RS-Trainingssystem). Nachweis „Ben unverändert": Pixel-, Text- und
+> Strukturvergleich aller Demo-Seiten mit dem Original-Build (Abschnitt 10).
 
 ## 1. Repository-Struktur
 
@@ -17,12 +26,14 @@ config/
     aktiv.d.ts            # Typ des Build-Alias @athlet/aktiv
 app/ components/          # Next.js-App (gemeinsam), Features per Konfiguration
 lib/engine/
-  plan.ts                 # Generator-Dispatcher
-  generatoren/            # ep-gym (Ben) · ep-bodyweight (Jere) · rs-gym (Joël)
-  variante.ts             # GENERATOR, BODYWEIGHT, jeVariante()
-lib/server/plan-woche-gym.ts   # Wochenplanung Gym-Varianten (Original Ben)
+  plan.ts block.ts …      # fitness-block (Ben, Original)
+  generatoren/            # zielplan.ts, ep-bodyweight.ts, rad-plan.ts (Jere) · rs-gym.ts (Joël)
+  rs/                     # RS-Trainingssystem (Joël): Phasen, Übungen, Tagebuch, Beschwerden …
+  variante.ts             # GENERATOR, ZIELPLAN, BODYWEIGHT, RS_PLAN
+lib/server/plan-service.ts      # Fassade: fitness-plan-service | zielplan-service | rs-plan-service
+components/rs/            # Oberfläche RS-Trainingssystem (Joël)
 api/bridge/ api/_lib/     # Python-Bridge (gemeinsam)
-drizzle/                  # Migrationen 0000–0003, angleichen.sql, legacy/joel/
+drizzle/                  # Migrationen 0000–0005, angleichen.sql, legacy/joel/
 scripts/athlet/           # Deploy-Guard, Bundle-Isolation
 scripts/db/               # migrate.mjs, Migrationsplan, Generator für angleichen.sql
 .github/workflows/        # ci.yml, athleten-sync.yml
@@ -51,13 +62,13 @@ Jede Datei `config/athletes/<id>.ts` enthält (validiert durch
 | Bereich | Felder | Ben | Joël | Jere |
 |---|---|---|---|---|
 | Identität | `id`, `anzeigename` | me, Ben | joel, Joël | jere, Jere |
-| Ziel | `art`, `titel`, `datum`, `datumTag2`, `vorbereitungAb`, `regenerationTage`, `rsDirektDanach` | EP 18./19.11.2026 | RS 15.02.2027 | EP 14./15.01.2027 |
-| Profil | Gewicht, Grösse, Ruhepuls, HFmax, Wochenbudget, Platzhalter-Flag | 88 kg, 5.5 h | 110 kg, 5.5 h | Platzhalter, 4.5 h |
-| Training | `generator`, `niveau`, `phasenModell`, `phasen`, `trainingstage`, `maxEinheitMin`, `ausruestung`, `prioritaeten`, `zielwerte`, `rekrutierung`, `ausgangswerte` | ep-gym, fest, Gym Mo/Do/So | rs-gym, Gym Mo/Do + Rumpf Mi | ep-bodyweight, flexibel, ≤ 45 Min, keine Geräte |
-| Features | `demo`, `epModul`, `rsMesswerte`, `rennrad`, `radAnalyse`, `leistungsanalyse`, `ausruestungEinstellungen`, `wocheNachSyncNeuBewerten` | demo, epModul | rsMesswerte | epModul + alle Jere-Features |
-| Dashboard/Design | `dashboard.ausgeblendet`, `design.beschreibung`, `easterEgg`, `akzent`, `uhr`, `hinweisHmWaden` | FR 265 | – | „Jere du Sigma" |
+| Ziel | `art`, `titel`, `datum`, `datumTag2`, `vorbereitungAb`, `regenerationTage`, `rsDirektDanach` | Fitness, ohne Termin | RS 15.02.2027 (Start 11.11.2026) | EP 14./15.01.2027 |
+| Profil | Gewicht, Grösse, Ruhepuls, HFmax, Wochenbudget, Platzhalter-Flag, Jahrgang, Start-/Zielgewicht | 88 kg, 5.5 h | 106 kg → 99.9 kg, 5.5 h | Platzhalter, 7 h |
+| Training | `generator`, `niveau`, `phasenModell`, `phasen`, `trainingstage`, `maxEinheitMin`, `ausruestung`, `prioritaeten`, `zielwerte`, `rekrutierung`, `ausgangswerte` | fitness-block, Gym Mo/Do | rs-gym, feste Gym-Einheiten Mo/Do | ep-bodyweight, flexibel, ≤ 45 Min, keine Geräte |
+| Features | `gewicht`, `demo`, `epModul`, `rsMesswerte`, `rsTrainingssystem`, `rennrad`, `radAnalyse`, `datenSeite`, `leistungsanalyse`, `ausruestungEinstellungen`, `wocheNachSyncNeuBewerten` | gewicht, demo | rsMesswerte, rsTrainingssystem | epModul, rennrad, radAnalyse, datenSeite + weitere Jere-Features |
+| Dashboard/Design | `dashboard.ausgeblendet`, `design.untertitel`, `beschreibung`, `easterEgg`, `akzent`, `uhr`, `hinweisHmWaden` | FR 265 | „RS-Vorbereitung · Stingersoldat" | „Jere du Sigma" |
 | Garmin | `kontoFingerprint` | ✓ | ✓ | nach 1. Build |
-| Deployment | `branch`, `vercelProjekt(Id)`, `domains`, `datenbank.{anbieter,fingerprint}`, `migrationBeimBuild` | Supabase | Supabase | Neon |
+| Deployment | `branch`, `vercelProjekt(Id)`, `domains`, `datenbank.{anbieter,fingerprint}`, `migrationBeimBuild` | Supabase, Migration im Build | Supabase, Migration im Build | Neon, Migration im Build |
 
 **Auswahl beim Build:** `config/athlete.lock` (Branch) und/oder
 `ATHLETE_ID` (Umgebung) — beide müssen übereinstimmen, fehlt beides,
@@ -67,37 +78,37 @@ Konfiguration landet im Bundle.
 
 ## 4. Gemeinsame Komponenten
 
-Für alle drei identisch: Dashboard (Countdown, Readiness, Fitness-Kurve,
-Pace bei Puls, Konsistenz, Body-Map, Wochenvergleich, Insights), Schlaf,
-Aktivitäten inkl. 3D-Flyover, Karte/Routen-Builder, Körper/Body-Map,
-Garmin-Sync und Python-Bridge, Workout-/Course-Push, Plan-Anpassung nach
-Sync, „Heute frei Schnauze" (Lauf), Einstellungen, Login/Session,
+Für alle drei identisch (Design „Understated Performance" aus Bens App):
+Dashboard als Gesundheitsübersicht (Bereitschaft, Gesundheitswerte, Schlaf,
+letzte Aktivitäten, Woche, Entwicklung mit Fitness-Kurve, Aerobic Performance
+und Konsistenz), Schlaf-Seite, Aktivitäten inkl. 3D-Flyover,
+Karte/Routen-Builder, Körper/Body-Map, Garmin-Sync und Python-Bridge,
+Workout-/Course-Push, „Freies Workout" (Lauf), Einstellungen, Login/Session,
 Rate-Limits, PWA/Offline, Design-Tokens, Engine (TRIMP, CTL/ATL/TSB, GAP,
-Riegel, Muskelmodell, Korrelationen), Datenhaltung. Allgemeine Fixes aus
-Jeres und Joëls Repos (langsame Garmin-Antworten, Bridge hinter Deployment
-Protection, Neon, `db:migrate`, fehlende Session-Prüfung in
-`/api/plan/generate`) gelten jetzt für alle.
+Riegel, Muskelmodell, Korrelationen, Aerobic Performance), Datenhaltung,
+Sync-Fixes (Daten sofort nach dem Sync, Cron).
 
 ## 5. Individuelle Komponenten
 
 | Komponente | Schalter | Athlet | Begründung |
 |---|---|---|---|
-| Generator `ep-gym` + Wochenplanung mit Gymtagen | `training.generator` | Ben | Gym-basierte EP-Vorbereitung |
-| Generator `ep-bodyweight`, Zeitfenster, Übungslisten, Dauer | `training.generator`, `trainingstage.flexibel` | Jere | nur Körpergewicht, keine festen Tage, ≤ 45 Min |
-| Generator `rs-gym` | `training.generator` | Joël | RS ohne Prüfung, Gym + Rumpf + Läufe |
-| EP-Modul (Noten, Probe-EP, Checkliste, Taper) | `features.epModul` | Ben, Jere | benotete EP |
+| Generator `fitness-block` (4-Wochen-Blöcke, Anpassung nach Sync) | `training.generator` | Ben | Bens Original ohne Zieltermin |
+| Smart Weight Tracking (Garmin-Waage) | `features.gewicht` | Ben | nur Ben hat die Waage |
+| Generator `ep-bodyweight`, Zeitfenster, Übungslisten, Dauer, Rennrad-Ausrichtung | `training.generator`, `trainingstage.flexibel`, `features.rennrad` | Jere | nur Körpergewicht, keine festen Tage, ≤ 45 Min, Rennrad |
+| RS-Trainingssystem (Generator `rs-gym`, Tagebuch, Beschwerden, Empfehlung, Gewicht & Ernährung) | `features.rsTrainingssystem` | Joël | RS ohne Prüfung, Plattfuss/Schienbein, Gewichtsziel |
+| EP-Modul (Noten, Probe-EP, Checkliste, Taper) | `features.epModul` | Jere | benotete EP |
 | Werte-Tab + Rekrutierung | `features.rsMesswerte` | Joël | Fortschritt ohne Notenskala |
-| Rennrad-Planung, Rad-Analyse | `features.rennrad`, `radAnalyse` | Jere | fährt regelmässig Rennrad |
+| Rad-Analyse, Seite „Daten" | `features.radAnalyse`, `datenSeite` | Jere | fährt regelmässig Rennrad |
 | Leistungsanalyse, Ausrüstungs-Formular, Neubewertung nach Sync | `features.*` | Jere | Teil seines Auftrags |
 | Demo `/demo` | `features.demo` | Ben | Portfolio |
 | Easter Egg | `design.easterEgg` | Jere | Wunsch |
 
 Details: [athleten/ME.md](athleten/ME.md), [athleten/JOEL.md](athleten/JOEL.md),
-[athleten/JERE.md](athleten/JERE.md). Designs: Alle drei nutzen dasselbe
-Designsystem (Jeres Edition hatte es unverändert übernommen, Joëls App war
-eine ältere Fassung davon); Farben, Schriften und Layouts wurden nicht
-vereinheitlicht oder verändert, individuelle Texte und das Easter Egg
-kommen aus der Konfiguration, `design.akzent` erlaubt eine eigene Akzentfarbe.
+[athleten/JERE.md](athleten/JERE.md). Design: Alle drei nutzen Bens Design
+„Understated Performance" (Tokens in `app/globals.css`, `Abschnitt`/`KachelKopf`,
+`Pill`, ruhige Unterstrich-Tabs). Joëls und Jeres eigene Ansichten
+(Zielplan-Woche, RS-Woche, Tagebuch, Beschwerden, Daten …) sind im selben Stil
+umgesetzt; Untertitel, Easter Egg und Texte kommen aus der Konfiguration.
 
 ## 6. CI/CD-Workflow
 
@@ -126,8 +137,8 @@ Siehe [DEPLOYMENT.md](DEPLOYMENT.md). Kurz: Push auf `athlete/<id>` →
 Vercel → Deploy-Guard (Athlet, Branch, Lock, Domain, Pflicht-ENV,
 DB-/Garmin-Fingerprint) → optional Migration → Build → produktiv. Rollback
 per Vercel *Instant Rollback* oder `git revert -m 1` des Sync-Merges.
-**Offen:** Die drei Vercel-Projekte sind noch mit den alten Repositories
-verbunden; Umstellung Schritt für Schritt in DEPLOYMENT.md.
+Die Umstellung der Vercel-Projekte auf dieses Repository steht in
+DEPLOYMENT.md („Finaler Deploy").
 
 ## 8. Datenbanktrennung
 
@@ -158,9 +169,9 @@ verbunden; Umstellung Schritt für Schritt in DEPLOYMENT.md.
 
 | Projekt | Testdateien | Tests |
 |---|---|---|
-| `me` | 38 | 398 |
-| `joel` | 31 | 263 |
-| `jere` | 41 | 446 |
+| `me` | 48 | 426 |
+| `joel` | 46 | 433 |
+| `jere` | 53 | 551 |
 
 Alle grün, keiner deaktiviert. Abgedeckt:
 
@@ -169,14 +180,21 @@ Alle grün, keiner deaktiviert. Abgedeckt:
   (`*.me.test.ts`, `*.joel.test.ts`, `*.jere.test.ts`).
 - **Athletenkonfiguration:** Gültigkeit, Eindeutigkeit, Ablehnung ungültiger
   Werte, aktive Konfiguration = `ATHLETE_ID`.
-- **EP-Berechnungen und Trainingsplan-Generatoren** (alle drei), RS-Phasen Tag für Tag.
+- **Trainingsplan-Generatoren** (alle drei), EP-Berechnungen (Jere),
+  RS-Phasen mit Joëls Originaldaten, Zuordnung Plan ↔ Aktivität je Plan-Familie.
 - **Datenbanktrennung und Garmin-Verbindung:** Deploy-Guard für alle sechs
   Richtungen (A mit DB/Konto von B), Branch/Lock/Domain/ENV.
-- **Datenbank-Migrationen** auf echtem Postgres (PGlite), inkl. Joëls Schema.
+- **Datenbank-Migrationen** auf echtem Postgres (PGlite), inkl. Joëls Schema
+  (Stand 0002_trainingssystem) und Fremdschlüsseln der Waage.
 - **Keine fremden Daten:** Quellcode-Scan und Bundle-Scan je Build.
 - **Deployment-Konfiguration** und **Integrationsworkflow** (CI-Jobs oben).
 - Manuell: Produktions-Builds aller drei gestartet und Seiten mit Session
-  gerendert (Titel, Tabs, Easter Egg nur bei Jere, Demo nur bei Ben).
+  gerendert (Titel, Tabs, Easter Egg nur bei Jere, Demo nur bei Ben,
+  Waage nur bei Ben, `/api/rs/*` nur bei Joël).
+- **Ben unverändert:** `scripts/athlet/vergleiche-seiten.mjs` gegen den Build
+  von `a61d60a` — 18 Demo-Seiten (mobil/Desktop): Text und DOM-Struktur
+  überall identisch, 16 pixelgleich, 2 mit dem bekannten Karten-Rauschen
+  (103/117 Pixel; Original gegen Original 99–135).
 
 ## 11. Migration
 

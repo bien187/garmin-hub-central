@@ -1,6 +1,6 @@
 -- ERZEUGT von scripts/db/erzeuge-angleichen.mjs — nicht von Hand ändern.
 --> statement-breakpoint
--- Idempotent: legt fehlende Tabellen, Spalten und Indexe an, ändert/löscht nie etwas.
+-- Idempotent: legt fehlende Tabellen, Spalten, Indexe und Fremdschlüssel an, ändert/löscht nie etwas.
 --> statement-breakpoint
 -- NOT NULL ohne Default wird bei nachträglich ergänzten Spalten nicht erzwungen (bestehende Zeilen).
 --> statement-breakpoint
@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS "benchmarks" (
 	"typ" text NOT NULL,
 	"wert" double precision NOT NULL,
 	"notiz" text,
+	"erfasst_am" timestamp with time zone,
 	PRIMARY KEY (id)
 );
 --> statement-breakpoint
@@ -133,6 +134,48 @@ ALTER TABLE "benchmarks" ADD COLUMN IF NOT EXISTS "typ" text;
 ALTER TABLE "benchmarks" ADD COLUMN IF NOT EXISTS "wert" double precision;
 --> statement-breakpoint
 ALTER TABLE "benchmarks" ADD COLUMN IF NOT EXISTS "notiz" text;
+--> statement-breakpoint
+ALTER TABLE "benchmarks" ADD COLUMN IF NOT EXISTS "erfasst_am" timestamp with time zone;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "beschwerden" (
+	"id" text NOT NULL,
+	"zeitpunkt" timestamp with time zone NOT NULL,
+	"intensitaet" integer NOT NULL,
+	"lokalisation" text NOT NULL,
+	"seite" text NOT NULL,
+	"art" text NOT NULL,
+	"dauer_tage" double precision,
+	"alltag" integer DEFAULT 0 NOT NULL,
+	"training_auswirkung" text DEFAULT 'keine'::text NOT NULL,
+	"warnsignale" jsonb,
+	"notiz" text,
+	"erstellt_am" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (id)
+);
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "id" text;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "zeitpunkt" timestamp with time zone;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "intensitaet" integer;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "lokalisation" text;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "seite" text;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "art" text;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "dauer_tage" double precision;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "alltag" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "training_auswirkung" text DEFAULT 'keine'::text NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "warnsignale" jsonb;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "notiz" text;
+--> statement-breakpoint
+ALTER TABLE "beschwerden" ADD COLUMN IF NOT EXISTS "erstellt_am" timestamp with time zone DEFAULT now() NOT NULL;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "computed_daily" (
 	"datum" date NOT NULL,
@@ -277,6 +320,86 @@ ALTER TABLE "garmin_tokens" ADD COLUMN IF NOT EXISTS "token_enc" text;
 --> statement-breakpoint
 ALTER TABLE "garmin_tokens" ADD COLUMN IF NOT EXISTS "aktualisiert" timestamp with time zone DEFAULT now() NOT NULL;
 --> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "gewicht_bedingungen" (
+	"messung_id" text NOT NULL,
+	"nuechtern" boolean,
+	"vor_fruehstueck" boolean,
+	"nach_toilette" boolean,
+	"mahlzeit_vor_min" integer,
+	"fluessigkeit_vor_min" integer,
+	"training_vor_min" integer,
+	"bad_sauna" boolean,
+	"aktualisiert_am" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (messung_id)
+);
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "messung_id" text;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "nuechtern" boolean;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "vor_fruehstueck" boolean;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "nach_toilette" boolean;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "mahlzeit_vor_min" integer;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "fluessigkeit_vor_min" integer;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "training_vor_min" integer;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "bad_sauna" boolean;
+--> statement-breakpoint
+ALTER TABLE "gewicht_bedingungen" ADD COLUMN IF NOT EXISTS "aktualisiert_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "gewicht_messungen" (
+	"id" text NOT NULL,
+	"zeitpunkt" timestamp with time zone NOT NULL,
+	"datum" date NOT NULL,
+	"gewicht_kg" double precision NOT NULL,
+	"bmi" double precision,
+	"koerperfett_proz" double precision,
+	"koerperwasser_proz" double precision,
+	"muskelmasse_kg" double precision,
+	"knochenmasse_kg" double precision,
+	"viszeralfett" double precision,
+	"stoffwechselalter" double precision,
+	"physique_rating" double precision,
+	"quelle" text,
+	"raw" jsonb,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (id)
+);
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "id" text;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "zeitpunkt" timestamp with time zone;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "datum" date;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "gewicht_kg" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "bmi" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "koerperfett_proz" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "koerperwasser_proz" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "muskelmasse_kg" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "knochenmasse_kg" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "viszeralfett" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "stoffwechselalter" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "physique_rating" double precision;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "quelle" text;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "raw" jsonb;
+--> statement-breakpoint
+ALTER TABLE "gewicht_messungen" ADD COLUMN IF NOT EXISTS "synced_at" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "muscle_state" (
 	"datum" date NOT NULL,
 	"muskel_id" text NOT NULL,
@@ -289,6 +412,37 @@ ALTER TABLE "muscle_state" ADD COLUMN IF NOT EXISTS "datum" date;
 ALTER TABLE "muscle_state" ADD COLUMN IF NOT EXISTS "muskel_id" text;
 --> statement-breakpoint
 ALTER TABLE "muscle_state" ADD COLUMN IF NOT EXISTS "restbelastung_prozent" double precision;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "plan_vorschlaege" (
+	"id" text NOT NULL,
+	"datum" date NOT NULL,
+	"planned_workout_id" text NOT NULL,
+	"art" text NOT NULL,
+	"begruendung" jsonb NOT NULL,
+	"ersatz" jsonb NOT NULL,
+	"status" text DEFAULT 'offen'::text NOT NULL,
+	"vorgeschlagen_am" timestamp with time zone DEFAULT now() NOT NULL,
+	"entschieden_am" timestamp with time zone,
+	PRIMARY KEY (id)
+);
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "id" text;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "datum" date;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "planned_workout_id" text;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "art" text;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "begruendung" jsonb;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "ersatz" jsonb;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "status" text DEFAULT 'offen'::text NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "vorgeschlagen_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "plan_vorschlaege" ADD COLUMN IF NOT EXISTS "entschieden_am" timestamp with time zone;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "planned_workouts" (
 	"id" text NOT NULL,
@@ -304,6 +458,9 @@ CREATE TABLE IF NOT EXISTS "planned_workouts" (
 	"matched_activity_id" bigint,
 	"garmin_schedule_id" bigint,
 	"sync_to_garmin" boolean DEFAULT true NOT NULL,
+	"dauer_min" integer DEFAULT 0 NOT NULL,
+	"fest" boolean DEFAULT false NOT NULL,
+	"verschoben_von" date,
 	PRIMARY KEY (id)
 );
 --> statement-breakpoint
@@ -332,6 +489,12 @@ ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "matched_activity_id" bi
 ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "garmin_schedule_id" bigint;
 --> statement-breakpoint
 ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "sync_to_garmin" boolean DEFAULT true NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "dauer_min" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "fest" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "planned_workouts" ADD COLUMN IF NOT EXISTS "verschoben_von" date;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "rate_limits" (
 	"key" text NOT NULL,
@@ -480,8 +643,40 @@ ALTER TABLE "sync_state" ADD COLUMN IF NOT EXISTS "value" jsonb;
 --> statement-breakpoint
 ALTER TABLE "sync_state" ADD COLUMN IF NOT EXISTS "aktualisiert" timestamp with time zone DEFAULT now() NOT NULL;
 --> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "trainings_tagebuch" (
+	"id" text NOT NULL,
+	"planned_workout_id" text,
+	"activity_id" bigint,
+	"datum" date NOT NULL,
+	"typ" text NOT NULL,
+	"antworten" jsonb NOT NULL,
+	"erstellt_am" timestamp with time zone DEFAULT now() NOT NULL,
+	"aktualisiert_am" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (id)
+);
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "id" text;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "planned_workout_id" text;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "activity_id" bigint;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "datum" date;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "typ" text;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "antworten" jsonb;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "erstellt_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "aktualisiert_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS gewicht_messungen_datum_idx ON public.gewicht_messungen USING btree (datum);
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS muscle_state_datum_muskel_id_pk ON public.muscle_state USING btree (datum, muskel_id);
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS sleep_epochen_datum_art_start_pk ON public.sleep_epochen USING btree (datum, art, start);
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS sleep_zeitreihen_datum_metrik_pk ON public.sleep_zeitreihen USING btree (datum, metrik);
+--> statement-breakpoint
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gewicht_bedingungen_messung_id_gewicht_messungen_id_fk') THEN ALTER TABLE "gewicht_bedingungen" ADD CONSTRAINT "gewicht_bedingungen_messung_id_gewicht_messungen_id_fk" FOREIGN KEY (messung_id) REFERENCES gewicht_messungen(id) ON DELETE CASCADE; END IF; END $$;

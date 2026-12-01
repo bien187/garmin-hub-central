@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { EP_DISZIPLINEN, DisziplinId, berechneNote, benchmarkWertAlsText, notenFarbe, parseBenchmarkWert } from "@/lib/ep/disziplinen";
-import { formatDatum, formatDauer, formatNote, heuteIso } from "@/lib/format";
+import { formatDatum, formatDauer, heuteIso } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { useIstDemo } from "@/components/basis-pfad";
 
 interface Benchmark {
@@ -98,7 +99,7 @@ export function BenchmarkListe() {
 
   return (
     <div className="space-y-1.5">
-      <div className="text-xs uppercase tracking-wider text-muted-foreground">
+      <div className="kachel-titel">
         Verlauf
       </div>
       {eintraege.map((b) => {

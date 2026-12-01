@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node scripts/athlet/pruefe.ts --deploy && pnpm build",
+  "regions": [
+    "dub1"
+  ],
   "crons": [
     {
       "path": "/api/cron/daily",

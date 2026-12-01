@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EP_DISZIPLINEN, DisziplinId, berechneNote, notenFarbe } from "@/lib/ep/disziplinen";
-import { formatNote } from "@/lib/format";
+import { formatNote } from "@/lib/ep/disziplinen";
 import { DemoDeaktiviert, useIstDemo } from "@/components/basis-pfad";
 
 /** Schnelleingabe für EP-Testresultate — speist Prognose & Plan */
@@ -55,8 +55,8 @@ export function BenchmarkForm({ onGespeichert }: { onGespeichert?: () => void })
             onClick={() => setDisziplin(disp.id)}
             className={`min-h-[38px] rounded-lg px-3 text-xs transition-colors ${
               disziplin === disp.id
-                ? "bg-primary text-primary-foreground font-medium"
-                : "bg-muted text-muted-foreground hover:text-foreground"
+                ? "bg-surface text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {disp.kurzname}

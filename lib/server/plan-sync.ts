@@ -1,23 +1,15 @@
-import { BODYWEIGHT, GENERATOR } from "@/lib/engine/variante";
-
 /**
- * Standard, ob eine Einheit an Garmin geht — explizit über den Typ, NICHT
- * über Namens-Matching. Gym-Varianten: Gym-/nicht-pushbare Einheiten
- * (kraft, klimmzuege, liegestuetze, gtg, ruhe, probe_ep) bleiben aus.
- * Bodyweight: Einheiten (kraft, liegestuetze, rumpf) sind strukturiert und
- * gehen standardmässig mit; ausgeschlossen bleiben GtG, Ruhe, Probe-EP-Tests,
- * Klimmzüge und EP.
- * Pro Einheit in der UI überschreibbar — ausser `ep`: EP-Tage gehen nie an
- * die Uhr (auch serverseitig in Push-/PATCH-Route abgesichert).
+ * Standard, ob eine Einheit an Garmin geht — je Plan-Familie:
+ *  - fitness-block (Ben): Läufe ja, Gym/Ruhe nein (./fitness-plan-sync.ts)
+ *  - Zielplan (Jere, Joël): Regeln ihrer Generatoren (./zielplan-sync.ts)
+ * Pro Einheit in der UI überschreibbar.
  */
+import { ZIELPLAN } from "@/lib/engine/variante";
+import * as fitness from "./fitness-plan-sync";
+import * as zielplan from "./zielplan-sync";
+
 export function standardSyncToGarmin(typ: string): boolean {
-  const aus =
-    GENERATOR === "rs-gym"
-      ? ["kraft_gym", "kraft_core", "ruhe", "alternativ", "ep"] // Joël: Original-Regel
-      : BODYWEIGHT
-        ? ["klimmzuege", "gtg", "ruhe", "probe_ep", "ep"]
-        : ["kraft", "klimmzuege", "gtg", "ruhe", "probe_ep", "liegestuetze", "ep"];
-  return !aus.includes(typ);
+  return ZIELPLAN ? zielplan.standardSyncToGarmin(typ) : fitness.standardSyncToGarmin(typ);
 }
 
 /** EP-Einträge sind fix: nicht an Garmin, nicht löschbar, nicht umtypisierbar */
