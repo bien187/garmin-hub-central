@@ -4,7 +4,7 @@ import os
 import traceback
 from http.server import BaseHTTPRequestHandler
 
-from .garmin_client import LoginFailed, MfaRequired
+from .garmin_client import LoginFailed, MfaFalsch, MfaNeuerCode, MfaRequired
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
@@ -40,8 +40,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
         try:
             result = fn()
             self._send(200, result)
+        except MfaNeuerCode as e:
+            self._send(401, {"error": str(e), "code": "mfa_neu_gesendet"})
         except MfaRequired:
             self._send(401, {"error": "MFA-Code erforderlich", "code": "mfa_required"})
+        except MfaFalsch as e:
+            self._send(401, {"error": str(e), "code": "mfa_falsch"})
         except LoginFailed as e:
             self._send(401, {"error": str(e), "code": "login_failed"})
         except Exception as e:  # noqa: BLE001
