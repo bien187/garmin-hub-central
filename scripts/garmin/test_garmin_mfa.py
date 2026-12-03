@@ -1,20 +1,23 @@
-"""Garmin-Login mit MFA offline: ein Code pro Login, Fortsetzen genau dieses Logins.
+"""Garmin-Login (garminconnect ≥ 0.3) offline: Token, MFA in zwei Schritten.
 
-Früher startete die Code-Eingabe einen NEUEN Login — Garmin schickte dabei
-einen neuen Code, der eingegebene passte nie (Endlosschleife). Geprüft wird:
-Code-Versand, Sperre gegen weitere Logins, Fortsetzen mit Cookies/CSRF/
-Referer, falscher Code, Ablauf, Login ohne MFA.
+Geprüft wird gegen eine Attrappe von garminconnect.Garmin: ein Code pro
+Login, Sperre gegen weitere Logins, Fortsetzen genau dieses Logins, falscher
+Code, Ablauf, alte garth-Token, Rate-Limit, Sichern erneuerter Token und die
+Hilfen für POST/DELETE.
 
 Aufruf: python scripts/garmin/test_garmin_mfa.py (braucht requirements.txt)
 """
+import json
 import os
 import sys
-from types import SimpleNamespace
 
 os.environ["TOKEN_ENC_KEY"] = "ab" * 32
 os.environ["GARMIN_EMAIL"] = "test@beispiel.ch"
 os.environ["GARMIN_PASSWORD"] = "geheim"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "api"))
+from garminconnect import GarminConnectAuthenticationError, GarminConnectTooManyRequestsError  # noqa: E402
+
+from _lib import crypto  # noqa: E402
 from _lib import garmin_client as gc  # noqa: E402
 
 
@@ -38,50 +41,84 @@ class Con:
             return []
         raise AssertionError(f"unerwartetes SQL: {s}")
 
-
-uhr = [1_000_000.0]
-gc.time.time = lambda: uhr[0]
-gc._profil_setzen = lambda g: None
-gespeichert = []
-gc.save_token = lambda con, g: gespeichert.append((g.garth.oauth1_token, g.garth.oauth2_token))
-
-MFA_SEITE = '<title>MFA</title><input type="hidden" name="_csrf" value="MFA-CSRF">'
+    def token(self):
+        return json.loads(crypto.decrypt(self.zeilen["default"])) if "default" in self.zeilen else None
 
 
-class Sso:
-    """Ersatz für garth.sso: zählt Logins, prüft das Fortsetzen."""
+class Welt:
+    mfa = True
+    richtig = "111111"
+    gesperrt = False
+    logins = 0
+    fortsetzungen = []
+    aufrufe = []
 
-    def __init__(self, mfa=True, richtiger_code="111111"):
-        self.logins = 0
-        self.mfa = mfa
-        self.richtig = richtiger_code
-        self.fortsetzungen = []
 
-    get_csrf_token = staticmethod(gc.garth_sso.get_csrf_token)
+class FakeClient:
+    def __init__(self):
+        self.di_token = None
+        self.di_refresh_token = None
+        self._mfa_pending = False
+        self.state = None
 
-    def login(self, email, password, client=None, return_on_mfa=False):
-        assert return_on_mfa, "Login muss an der MFA-Stelle anhalten"
-        self.logins += 1
-        if not self.mfa:
-            return ("oauth1", "oauth2")
-        client.sess.cookies.set("SESSIONID", f"sitzung-{self.logins}", domain="sso.garmin.com", path="/sso")
-        client.last_resp = SimpleNamespace(url="https://sso.garmin.com/sso/signin?mfa", text=MFA_SEITE)
-        return {"needs_mfa": True, "client_state": {"client": client, "csrf_token": "LOGIN-CSRF", "signin_params": {"id": "gauth-widget"}}}
+    def dumps(self):
+        return json.dumps({"di_token": self.di_token, "di_refresh_token": self.di_refresh_token})
+
+    def _mfa_client_state(self):
+        return self.state
+
+    def post(self, domain, path, **kw):
+        Welt.aufrufe.append(("POST", domain, path, kw))
+        return {"workoutId": 7}
+
+    def delete(self, domain, path, **kw):
+        Welt.aufrufe.append(("DELETE", domain, path, kw))
+        return {}
+
+
+class FakeGarmin:
+    def __init__(self, email=None, password=None, return_on_mfa=False, **kw):
+        self.client = FakeClient()
+        self.zugang = (email, password, return_on_mfa)
+
+    def login(self, tokenstore=None):
+        if tokenstore is not None:
+            d = json.loads(tokenstore)
+            if not d.get("di_token"):
+                raise GarminConnectAuthenticationError("abgelehnt")
+            # Garmin erneuert ein bald ablaufendes Token beim Laden
+            self.client.di_token = d["di_token"] + "+erneuert" if d["di_token"].endswith("alt") else d["di_token"]
+            self.client.di_refresh_token = d.get("di_refresh_token")
+            return None, None
+        assert self.zugang[2], "Login muss an der MFA-Stelle anhalten (return_on_mfa)"
+        if Welt.gesperrt:
+            raise GarminConnectTooManyRequestsError("Too many login attempts")
+        Welt.logins += 1
+        if not Welt.mfa:
+            self.client.di_token, self.client.di_refresh_token = "direkt", "r"
+            return None, None
+        state = {"cookies": [{"name": "SESSION", "value": f"sitzung-{Welt.logins}"}], "csrf_token": "c1"}
+        self.client._mfa_pending, self.client.state = True, state
+        return "needs_mfa", state
 
     def resume_login(self, state, code):
-        c = state["client"]
-        self.fortsetzungen.append(
-            {
-                "cookie": c.sess.cookies.get("SESSIONID", domain="sso.garmin.com", path="/sso"),
-                "referer": c.last_resp.url,
-                "csrf": state["csrf_token"],
-                "code": code,
-            }
-        )
-        if code != self.richtig:
-            c.last_resp = SimpleNamespace(url="https://sso.garmin.com/sso/verifyMFA", text=MFA_SEITE)
-            raise RuntimeError("Unexpected title: MFA")
-        return ("oauth1-neu", "oauth2-neu")
+        Welt.fortsetzungen.append((state["cookies"][0]["value"], state["csrf_token"], code))
+        if code != Welt.richtig:
+            self.client._mfa_pending = True
+            self.client.state = {**state, "csrf_token": "c2"}
+            raise GarminConnectAuthenticationError("Invalid MFA code")
+        self.client._mfa_pending = False
+        self.client.di_token, self.client.di_refresh_token = "neu", "r"
+        return None, None
+
+    def connectapi(self, path, **kw):
+        Welt.aufrufe.append(("GET", path, kw))
+        return {"ok": True}
+
+
+gc.Garmin = FakeGarmin
+uhr = [1_000_000.0]
+gc.time.time = lambda: uhr[0]
 
 
 def erwarte(fn, typ):
@@ -92,59 +129,92 @@ def erwarte(fn, typ):
     raise AssertionError(f"{typ.__name__} erwartet")
 
 
-# 1) Sync ohne gültiges Token: EIN Login, Code gesendet, Zwischenstand gesichert
-sso = Sso()
-gc.garth_sso = sso
-con = Con()
+def neue_welt(**kw):
+    Welt.mfa, Welt.gesperrt, Welt.logins, Welt.fortsetzungen, Welt.aufrufe = True, False, 0, [], []
+    for k, v in kw.items():
+        setattr(Welt, k, v)
+    return Con()
+
+
+# 1) Kein Token: EIN Login, Code gesendet, Zwischenstand verschlüsselt gesichert
+con = neue_welt()
 erwarte(lambda: gc.get_client(con), gc.MfaRequired)
-assert sso.logins == 1 and gc.MFA_ID in con.zeilen
-assert "SESSIONID" not in con.zeilen[gc.MFA_ID], "Zwischenstand unverschlüsselt"
-# weitere Syncs/Cron innerhalb der Sperre: KEIN neuer Login (würde den Code entwerten)
-for _ in range(5):
+assert Welt.logins == 1 and gc.MFA_ID in con.zeilen
+assert "sitzung" not in con.zeilen[gc.MFA_ID], "Zwischenstand unverschlüsselt"
+for _ in range(5):  # weitere Syncs/Cron in der Sperre: kein neuer Login
     uhr[0] += 60
     erwarte(lambda: gc.get_client(con), gc.MfaRequired)
-assert sso.logins == 1, f"Code-Flut: {sso.logins} Logins"
+assert Welt.logins == 1, f"Code-Flut: {Welt.logins} Logins"
 print("ok  ein Code pro Login, keine weiteren Logins während der Sperre")
 
-# 2) Falscher Code: Login bleibt offen, kein neuer Code
+# 2) Falscher Code: Login bleibt offen (mit aktualisiertem Zwischenstand), kein neuer Code
 e = erwarte(lambda: gc.get_client(con, mfa_code="999999"), gc.MfaFalsch)
-assert "nicht akzeptiert" in str(e) and sso.logins == 1 and gc.MFA_ID in con.zeilen
+assert "nicht akzeptiert" in str(e) and Welt.logins == 1 and gc.MFA_ID in con.zeilen
 print("ok  falscher Code: Login wartet weiter, kein neuer Code")
 
-# 3) Richtiger Code setzt GENAU diesen Login fort (Cookies, Referer, CSRF der MFA-Seite)
+# 3) Richtiger Code setzt GENAU diesen Login fort; Token gespeichert, Zwischenstand weg
 g = gc.get_client(con, mfa_code="111111")
-f = sso.fortsetzungen[-1]
-assert f == {"cookie": "sitzung-1", "referer": "https://sso.garmin.com/sso/verifyMFA", "csrf": "MFA-CSRF", "code": "111111"}, f
-assert sso.logins == 1 and g.garth.oauth1_token == "oauth1-neu"
-assert gespeichert[-1] == ("oauth1-neu", "oauth2-neu") and gc.MFA_ID not in con.zeilen
+assert Welt.fortsetzungen[-1] == ("sitzung-1", "c2", "111111"), Welt.fortsetzungen
+assert Welt.logins == 1 and con.token()["di_token"] == "neu" and gc.MFA_ID not in con.zeilen
 print("ok  richtiger Code setzt denselben Login fort, Token gespeichert")
 
-# 4) Code nach Ablauf der Sperre falsch → neuer Login, klare Meldung
-sso = Sso()
-gc.garth_sso = sso
-con = Con()
+# 4) Nächster Aufruf nutzt das Token — ohne Login
+g = gc.get_client(con)
+assert Welt.logins == 1 and g.client.di_token == "neu"
+print("ok  gespeichertes Token wird wiederverwendet")
+
+# 5) Beim Laden erneuerte Token werden sofort gesichert; unveränderte nicht erneut
+con.zeilen["default"] = crypto.encrypt(json.dumps({"di_token": "tok-alt", "di_refresh_token": "r"}))
+g = gc.get_client(con)
+assert con.token()["di_token"] == "tok-alt+erneuert"
+vorher = con.zeilen["default"]
+gc.token_sichern(con, g)
+assert con.zeilen["default"] == vorher, "unverändertes Token unnötig neu geschrieben"
+g.client.di_token = "unterwegs-erneuert"  # z. B. während eines Sync-Chunks
+gc.token_sichern(con, g)
+assert con.token()["di_token"] == "unterwegs-erneuert"
+gc.token_sichern(con, None)  # wirft nie
+print("ok  erneuerte Token werden gesichert (beim Laden und nach dem Aufruf)")
+
+# 6) Altes garth-Token (base64, kein JSON) → ignoriert → neuer Login
+con = neue_welt()
+con.zeilen["default"] = crypto.encrypt("W3sib2F1dGhfdG9rZW4iOiAiYSJ9XQ==")
 erwarte(lambda: gc.get_client(con), gc.MfaRequired)
+assert Welt.logins == 1
+print("ok  alte garth-Token: einmal neu anmelden")
+
+# 7) Code nach Ablauf der Sperre falsch → neuer Login, klare Meldung
 uhr[0] += gc.MFA_SPERRE_S + 1
 e = erwarte(lambda: gc.get_client(con, mfa_code="000000"), gc.MfaNeuerCode)
-assert "neuen Code" in str(e) and sso.logins == 2
+assert "neuen Code" in str(e) and Welt.logins == 2
 print("ok  abgelaufen + falscher Code: neuer Code mit klarer Meldung")
 
-# 5) Code ohne offenen Login (z. B. nach einer Stunde) → neuer Login und Hinweis
+# 8) Code ohne offenen Login → neuer Login und Hinweis
 uhr[0] += gc.MFA_GUELTIG_S + 1
 e = erwarte(lambda: gc.get_client(con, mfa_code="111111"), gc.MfaNeuerCode)
-assert sso.logins == 3 and "abgelaufen" in str(e)
+assert Welt.logins == 3 and "abgelaufen" in str(e)
 print("ok  kein offener Login: neuer Code statt stiller Fehlschlag")
 
-# 6) Nach der Sperre darf ein Sync wieder einen Login starten
-uhr[0] += gc.MFA_SPERRE_S + 1
-erwarte(lambda: gc.get_client(con), gc.MfaRequired)
-assert sso.logins == 4
-print("ok  nach der Sperre wieder ein Login möglich")
+# 9) Garmin blockiert Logins (429) → verständliche Meldung, kein Absturz
+con = neue_welt(gesperrt=True)
+e = erwarte(lambda: gc.get_client(con), gc.LoginFailed)
+assert "blockiert" in str(e)
+print("ok  Rate-Limit beim Login: verständliche Meldung")
 
-# 7) Konto ohne MFA: direkt angemeldet, kein Zwischenstand
-gc.garth_sso = Sso(mfa=False)
-con = Con()
+# 10) Konto ohne MFA: direkt angemeldet, Token gespeichert
+con = neue_welt(mfa=False)
 g = gc.get_client(con)
-assert g.garth.oauth1_token == "oauth1" and gc.MFA_ID not in con.zeilen
+assert con.token()["di_token"] == "direkt" and gc.MFA_ID not in con.zeilen
 print("ok  ohne MFA direkt angemeldet")
-print("alle MFA-Tests ok")
+
+# 11) Rohe API-Aufrufe (Workouts, Strecken, Details)
+assert gc.api_post(g, "/workout-service/workout", {"a": 1}) == {"workoutId": 7}
+gc.api_delete(g, "/workout-service/workout/7")
+gc.api_get(g, "/activity-service/activity/1/details", params={"maxChartSize": 2000})
+assert Welt.aufrufe == [
+    ("POST", "connectapi", "/workout-service/workout", {"json": {"a": 1}, "api": True}),
+    ("DELETE", "connectapi", "/workout-service/workout/7", {"api": True}),
+    ("GET", "/activity-service/activity/1/details", {"params": {"maxChartSize": 2000}}),
+], Welt.aufrufe
+print("ok  POST/DELETE/GET über garminconnect 0.3")
+print("alle Garmin-Login-Tests ok")

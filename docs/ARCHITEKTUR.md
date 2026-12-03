@@ -6,7 +6,7 @@ Ausführliche Beschreibung von Datenfluss, Python-Hosting und Synchronisation. �
 
 ```
 Garmin-Uhr ──BT──> Garmin Connect Cloud
-                        │  (inoffizielle API, garth-Token aus DB)
+                        │  (inoffizielle API via garminconnect ≥ 0.3, DI-Token aus DB)
                         ▼
      Python Function   /api/bridge?aktion=…  ← Vercel Cron (05:00 UTC) + Sync-Button
                         │  schreibt (pg8000)

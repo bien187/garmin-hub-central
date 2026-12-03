@@ -9,7 +9,21 @@ import datetime as dt
 
 from . import db as dbmod
 from . import sync_logic
-from .garmin_client import get_client
+from .garmin_client import api_delete, api_post, get_client, token_sichern
+
+
+def _sync_typ(con, garmin, typ: str) -> dict:
+    if typ == "health":
+        return sync_logic.sync_health(con, garmin)
+    if typ == "schlaf":
+        return sync_logic.sync_sleep(con, garmin)
+    if typ == "zonen":
+        return sync_logic.sync_hr_zonen(con, garmin)
+    if typ == "gewicht":
+        return sync_logic.sync_gewicht(con, garmin)
+    if typ == "kraft":
+        return sync_logic.sync_kraft(con, garmin)
+    return sync_logic.sync_activities(con, garmin)
 
 
 def sync(body: dict) -> dict:
@@ -35,18 +49,11 @@ def sync(body: dict) -> dict:
             if fertig:
                 return {"ok": True, "typ": typ, **fertig}
         garmin = get_client(con)
-        if typ == "health":
-            result = sync_logic.sync_health(con, garmin)
-        elif typ == "schlaf":
-            result = sync_logic.sync_sleep(con, garmin)
-        elif typ == "zonen":
-            result = sync_logic.sync_hr_zonen(con, garmin)
-        elif typ == "gewicht":
-            result = sync_logic.sync_gewicht(con, garmin)
-        elif typ == "kraft":
-            result = sync_logic.sync_kraft(con, garmin)
-        else:
-            result = sync_logic.sync_activities(con, garmin)
+        try:
+            result = _sync_typ(con, garmin, typ)
+        finally:
+            # unterwegs erneuerte Token sichern (sonst nächster Aufruf → neuer Login)
+            token_sichern(con, garmin)
         dbmod.append_sync_log(
             con,
             {
@@ -82,7 +89,10 @@ def push_course(body: dict) -> dict:
     con = dbmod.connect()
     try:
         garmin = get_client(con)
-        erstellt = garmin.garth.connectapi("/course-service/course", method="POST", json=course)
+        try:
+            erstellt = api_post(garmin, "/course-service/course", course)
+        finally:
+            token_sichern(con, garmin)
         return {"ok": True, "courseId": (erstellt or {}).get("courseId")}
     finally:
         con.close()
@@ -102,15 +112,14 @@ def push_workout(body: dict) -> dict:
     con = dbmod.connect()
     try:
         garmin = get_client(con)
-        erstellt = garmin.garth.connectapi("/workout-service/workout", method="POST", json=workout)
-        workout_id = (erstellt or {}).get("workoutId")
-        geplant = None
-        if workout_id and datum:
-            geplant = garmin.garth.connectapi(
-                f"/workout-service/schedule/{workout_id}",
-                method="POST",
-                json={"date": datum},
-            )
+        try:
+            erstellt = api_post(garmin, "/workout-service/workout", workout)
+            workout_id = (erstellt or {}).get("workoutId")
+            geplant = None
+            if workout_id and datum:
+                geplant = api_post(garmin, f"/workout-service/schedule/{workout_id}", {"date": datum})
+        finally:
+            token_sichern(con, garmin)
         return {
             "ok": True,
             "workoutId": workout_id,
@@ -127,17 +136,20 @@ def unpush_workout(body: dict) -> dict:
     con = dbmod.connect()
     try:
         garmin = get_client(con)
-        # Zuerst Kalender-Eintrag, dann Workout
-        if schedule_id:
-            try:
-                garmin.garth.connectapi(f"/workout-service/schedule/{schedule_id}", method="DELETE")
-            except Exception:
-                pass
-        if workout_id:
-            try:
-                garmin.garth.connectapi(f"/workout-service/workout/{workout_id}", method="DELETE")
-            except Exception:
-                pass
+        try:
+            # Zuerst Kalender-Eintrag, dann Workout
+            if schedule_id:
+                try:
+                    api_delete(garmin, f"/workout-service/schedule/{schedule_id}")
+                except Exception:
+                    pass
+            if workout_id:
+                try:
+                    api_delete(garmin, f"/workout-service/workout/{workout_id}")
+                except Exception:
+                    pass
+        finally:
+            token_sichern(con, garmin)
         return {"ok": True}
     finally:
         con.close()
@@ -155,7 +167,10 @@ def resync_activity(body: dict) -> dict:
     con = dbmod.connect()
     try:
         garmin = get_client(con)
-        return sync_logic.resync_activity(con, garmin, int(activity_id))
+        try:
+            return sync_logic.resync_activity(con, garmin, int(activity_id))
+        finally:
+            token_sichern(con, garmin)
     finally:
         con.close()
 

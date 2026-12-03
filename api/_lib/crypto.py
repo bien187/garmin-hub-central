@@ -1,4 +1,4 @@
-"""AES-GCM-Verschlüsselung der garth-Token für die DB."""
+"""AES-GCM-Verschlüsselung der Garmin-Token (und des MFA-Zwischenstands) für die DB."""
 import base64
 import os
 

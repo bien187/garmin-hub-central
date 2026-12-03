@@ -58,7 +58,7 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
 
 - Next.js 15 (App Router, TypeScript, Turbopack), React 19, Tailwind v4 + shadcn/ui + lucide, Recharts, MapLibre.
 - Drizzle ORM auf Supabase Postgres (`lib/db/schema.ts`, Migrationen in `drizzle/`).
-- EINE Python-Serverless-Function `api/bridge/index.py` (Aktion per `?aktion=`, Logik in `api/_lib/bridge_aktionen.py`; Garmin über `garminconnect==0.2.25` + `garth==0.5.2`, DB über `pg8000`). Gemeinsamer Code in `api/_lib/` (Unterstrich = wird nicht deployt).
+- EINE Python-Serverless-Function `api/bridge/index.py` (Aktion per `?aktion=`, Logik in `api/_lib/bridge_aktionen.py`; Garmin über `garminconnect==0.3.21` (eigene Anmeldung mit `curl_cffi`, ohne `garth`; Python ≥ 3.12), DB über `pg8000`). Gemeinsamer Code in `api/_lib/` (Unterstrich = wird nicht deployt).
 - Vercel Hobby, alles Free Tier. Keine bezahlten Dienste, keine API-Keys, keine LLM-Aufrufe.
 
 ## Befehle
@@ -119,7 +119,7 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 
 ## Garmin-Hinweise
 
-- Inoffizielle API. Token liegen AES-GCM-verschlüsselt in `garmin_tokens`; `get_client()` nimmt sie wieder auf. Frische Logins vermeiden (Rate-Limits, Captchas, MFA).
+- Inoffizielle API (Garmin hat im März 2026 die Anmeldung geändert; `garth` funktioniert nicht mehr). DI-Token (JSON) liegen AES-GCM-verschlüsselt in `garmin_tokens`; `get_client()` nimmt sie wieder auf, und nach jedem Bridge-Aufruf schreibt `token_sichern()` erneuerte Token zurück. Frische Logins vermeiden (Rate-Limits, Captchas, MFA). MFA in zwei Schritten: Login hält an (`return_on_mfa`), Zwischenstand in `garmin_tokens` (`mfa_wartet`), Code setzt per `resume_login` fort; 10 Min nach einem Code kein neuer Login. Die offizielle Personal API ist bewusst NICHT im Einsatz (nur lesend, kein Workout-Push).
 - Zwischen Garmin-Requests `_pause()` (≈350 ms). Sync ist chunkweise mit `hasMore` und `sync_state`, Zeitbudget 40 s pro Function-Aufruf.
 - Jeder Garmin-Aufruf einzeln in `try/except`: ein fehlender Teil darf nicht den ganzen Tag verwerfen.
 - Garmin ordnet eine Nacht dem **Aufwachdatum** zu.
