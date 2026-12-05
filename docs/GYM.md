@@ -122,6 +122,15 @@ Ergebnis: `tests/fixtures/garmin/kraft/<nr>/exercise_sets.json` und
 
 Bis zum Matching (Phase 3) landen alle Workouts als „Prüfen" mit offenen Übungen.
 
+## Gym-Tab (vorgezogen aus Phase 4)
+
+Damit der Garmin-Import früh sichtbar und prüfbar ist:
+
+- Navigation: Tab „Gym" (`components/app-shell.tsx`, nur `features.gym`, nie in `/demo`).
+- `/gym` (`app/gym/page.tsx`): Kennzahlen (Workouts, diese Woche, zuletzt, zu prüfen), Stand der Garmin-Historie und Importfehler, Liste der Krafttrainings mit Dauer, Übungen, Sätzen und Volumen; Sync-Knopf im Kopf.
+- `/gym/workout/[id]`: Übungen mit Garmins Erkennung (lesbar gemacht, mit Erkennungssicherheit), Sätze, Volumen je Übung; Link zur Garmin-Aktivität.
+- Daten: `lib/gym/server/ansicht.ts` (serverseitig, keine API-Route), Anzeige-Helfer `lib/gym/engine/anzeige.ts`. Gesamtvolumen über mehrere Workouts erst mit validierten Daten (Matching).
+
 ## Phasen
 
 | Phase | Inhalt | Stand |

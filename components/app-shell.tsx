@@ -4,7 +4,7 @@ import { athlet } from "@/config/athlet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, CalendarCheck2, Footprints, Gauge, HeartPulse, Route, Settings } from "lucide-react";
+import { BarChart3, CalendarCheck2, Dumbbell, Footprints, Gauge, HeartPulse, Route, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ToastProvider } from "@/components/ui/toast";
 import { Logo } from "@/components/logo";
@@ -21,6 +21,9 @@ const TABS = [
 
 /** Seite „Daten" — nur mit features.datenSeite (Jere), nicht in der Demo */
 const DATEN_TAB = { href: "/daten", label: "Daten", icon: BarChart3 } as const;
+
+/** Gym-Bereich — nur mit features.gym (Ben, Branch ben), nie in der öffentlichen Demo */
+const GYM_TAB = { href: "/gym", label: "Gym", icon: Dumbbell } as const;
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -109,7 +112,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const vollerPfad = usePathname();
   // Öffentliche Demo unter /demo: gleiche Shell, alle Links bleiben in /demo
   const demo = istDemoPfad(vollerPfad);
-  const tabs = athlet.features.datenSeite && !demo ? [...TABS, DATEN_TAB] : TABS;
+  const tabs = [
+    ...TABS,
+    ...(athlet.features.datenSeite && !demo ? [DATEN_TAB] : []),
+    ...(athlet.features.gym && !demo ? [GYM_TAB] : []),
+  ];
   const basis = demo ? DEMO_BASIS : "";
   const pathname = ohneBasis(vollerPfad);
   const ziel = (href: string) => mitBasis(basis, href);
@@ -210,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             als zu hohe Navigationsleiste. */}
         {!tastaturOffen && (
           <nav className="nav-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur md:hidden">
-            <div className={cn("grid h-full", tabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
+            <div className={cn("grid h-full", tabs.length >= 7 ? "grid-cols-7" : tabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
               {tabs.map(({ href, label, icon: Icon }) => {
                 const active = isActive(pathname, href);
                 return (
