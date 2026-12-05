@@ -7,7 +7,7 @@ Blick auf die langfristige Entwicklung — nicht möglichst tiefe Werte.
 
 ## Daten und Sync
 
-- **Quelle:** `garminconnect` 0.2.25, Methode `get_weigh_ins(start, ende)` →
+- **Quelle:** `garminconnect` (Fixtures mit 0.2.25 erstellt; seit 0.3.21 dieselbe Methode), Methode `get_weigh_ins(start, ende)` →
   `GET /weight-service/weight/range/{start}/{ende}?includeAll=true`. Die
   Bibliothek dokumentiert daneben `get_daily_weigh_ins(datum)` (Tagesansicht,
   `dateWeightList` mit `samplePk`) und `get_body_composition(start, ende)`.
