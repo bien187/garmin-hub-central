@@ -11,6 +11,7 @@ import json
 import time
 
 from . import db as dbmod
+from .garmin_client import api_get
 
 ACTIVITY_CHUNK = 12
 HEALTH_CHUNK_TAGE = 7
@@ -110,7 +111,8 @@ def _hat_streams(con, activity_id) -> bool:
 
 def _lade_streams(con, garmin, activity_id):
     """Zeitreihen über /activity-service/activity/{id}/details."""
-    details = garmin.garth.connectapi(
+    details = api_get(
+        garmin,
         f"/activity-service/activity/{activity_id}/details",
         params={"maxChartSize": 2000, "maxPolylineSize": 2000},
     )
@@ -1032,7 +1034,7 @@ def sync_hr_zonen(con, garmin) -> dict:
     if not zonen:
         for pfad in ZONEN_ENDPOINTS:
             try:
-                zonen = _sammle_zonen(garmin.garth.connectapi(pfad))
+                zonen = _sammle_zonen(api_get(garmin, pfad))
             except Exception as e:  # noqa: BLE001
                 fehler = str(e)
                 zonen = []
@@ -1074,9 +1076,7 @@ def resync_activity(con, garmin, activity_id) -> dict:
     typ_local = rows[0][0]
 
     try:
-        detail = garmin.garth.connectapi(
-            f"/activity-service/activity/{activity_id}"
-        )
+        detail = api_get(garmin, f"/activity-service/activity/{activity_id}")
     except Exception:
         detail = None
     if not detail:
