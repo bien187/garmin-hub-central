@@ -18,6 +18,7 @@ Aufruf (lokal, nutzt die Token aus der DB, kein frischer Login):
     python scripts/garmin/dump_gewicht.py [START ENDE]
 """
 import datetime as dt
+import atexit
 import json
 import os
 import sys
@@ -44,7 +45,16 @@ def _lade_env():
 _lade_env()
 
 from _lib import db as dbmod  # noqa: E402
-from _lib.garmin_client import get_client  # noqa: E402
+from _lib.garmin_client import get_client, token_sichern  # noqa: E402
+
+
+def _token_zurueckschreiben(garmin):
+    """Unterwegs erneuerte Garmin-Token sichern — sonst veraltet das Token der App."""
+    con = dbmod.connect()
+    try:
+        token_sichern(con, garmin)
+    finally:
+        con.close()
 
 # Schluessel, deren Werte Personen oder Geraete identifizieren
 PII_SCHLUESSEL = {
@@ -82,6 +92,7 @@ def main(start, ende):
     con = dbmod.connect()
     try:
         garmin = get_client(con)
+        atexit.register(_token_zurueckschreiben, garmin)
     finally:
         con.close()
     ziel = os.path.join(ROOT, "tests", "fixtures", "garmin", f"gewicht-{ende}")

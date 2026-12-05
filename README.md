@@ -48,5 +48,5 @@ Ohne Athleten-ID startet nichts — es gibt keine geratene oder zufällige Auswa
 - Athleten: [Ben](docs/athleten/ME.md) · [Joël](docs/athleten/JOEL.md) · [Jere](docs/athleten/JERE.md)
 - Technik: [Architektur](docs/ARCHITEKTUR.md) · [Engine](docs/ENGINE.md) · [Schlaf](docs/SCHLAF.md) · [Aerobic Performance](docs/AEROBE-LEISTUNG.md) · [Waage](docs/GEWICHT.md) · [Garmin-Datenformat](docs/GARMIN-DATENFORMAT.md) · [EP und Taper](docs/EP-UND-TAPER.md) · [Annahmen](docs/ANNAHMEN.md)
 
-> ⚠️ **Inoffizielle Garmin-API** (`garminconnect` + `garth`): Nutzung auf eigenes
+> ⚠️ **Inoffizielle Garmin-API** (`garminconnect` ≥ 0.3): Nutzung auf eigenes
 > Risiko, jede Instanz ausschliesslich mit dem Konto ihres Athleten.
