@@ -74,7 +74,6 @@ export default definiereAthlet({
     leistungsanalyse: false,
     ausruestungEinstellungen: false,
     wocheNachSyncNeuBewerten: false,
-    gym: false,
   },
   dashboard: { ausgeblendet: [] },
   design: {

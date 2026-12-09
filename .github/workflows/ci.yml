@@ -1,7 +1,7 @@
 # Prüfungen für Pull Requests und Pushes.
 #  - PR nach main / Push auf main: alles für ALLE drei Athleten
 #  - PR/Push auf athlete/<id>: alles für diesen Athleten (Lock-Datei)
-#  - Push auf ben (persönliche Erweiterung mit Gym-Bereich, Lock-Datei "me"):
+#  - Push auf ben (Bens persönliche Branch, Lock-Datei "me", docs/BEN.md):
 #    alles für Ben; der Leckschutz verhindert, dass ben je nach main gelangt
 name: CI
 
@@ -59,13 +59,9 @@ jobs:
             echo "::error::config/athlete.lock gehört nur auf athlete/<id> — nicht nach main."
             exit 1
           fi
-          # Persönliche Erweiterung (Branch ben, docs/GYM.md) gelangt nie nach main
+          # Bens persönliche Branch (docs/BEN.md) gelangt nie nach main
           if [[ "$HEAD_REF" == ben || "$HEAD_REF" == ben/* ]]; then
-            echo "::error::Die persönliche Branch ben wird nie nach main gemergt (docs/GYM.md)."
-            exit 1
-          fi
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(docs/GYM\.md|lib/gym/|app/gym/|app/api/gym/|components/gym/|drizzle/gym/|lib/db/schema-gym\.ts)'; then
-            echo "::error::Gym-Dateien sind persönlich und gehören nur auf die Branch ben (docs/GYM.md)."
+            echo "::error::Die persönliche Branch ben wird nie nach main gemergt (docs/BEN.md)."
             exit 1
           fi
 
@@ -108,7 +104,6 @@ jobs:
       - run: python scripts/garmin/test_schlaf_sync.py
       - run: python scripts/garmin/test_aktivitaeten_sync.py
       - run: python scripts/garmin/test_gewicht_sync.py
-      - run: python scripts/garmin/test_kraft_sync.py
       - run: python scripts/garmin/test_garmin_mfa.py
 
   build:

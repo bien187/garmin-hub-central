@@ -9,7 +9,7 @@ import { datenbankFingerprint, garminFingerprint } from "@/config/athletes/finge
 
 /**
  * Persönliche Erweiterungs-Branch (`deployment.persoenlicherBranch`, z. B.
- * `ben` mit dem Gym-Bereich): darf nur die eigene Instanz produktiv bauen.
+ * `ben`, docs/BEN.md): darf nur die eigene Instanz produktiv bauen.
  */
 
 function wurzel(lock?: string): string {

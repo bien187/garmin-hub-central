@@ -25,15 +25,13 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
   Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
 - Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
 
-### Persönliche Branch `ben` (Gym-Bereich)
+### Persönliche Branch `ben`
 
-- `ben` = `athlete/me` + Gym-Bereich (`features.gym`, nur Ben). Gemeinsames kommt
-  nur per `git merge origin/athlete/me` herein; `ben` nie nach `main`/`athlete/*`/`feature/*`
-  mergen, pushen oder per PR übernehmen. Push nur mit Bens ausdrücklicher Zustimmung.
-- Gym-Code nur in `lib/gym/`, `components/gym/`, `app/gym/`, `app/api/gym/`, `drizzle/gym/`,
-  `lib/db/schema-gym.ts`; gemeinsame Dateien nur mit kleinen Haken (Navigation, Sync, `recomputeAll`).
-- Persönliche Plandaten (Gewichte, Geräteeinstellungen) nie ins Git, nur in die DB.
-- Details, Entscheidungen, Phasen: `docs/GYM.md`.
+- Bens Produktion baut `ben` = `athlete/me` + Bens persönliche Anpassungen (4×4-Intervalle,
+  iOS-Icon, CSP-Fix). Gemeinsames kommt nur per `git merge origin/athlete/me` herein; `ben` nie
+  nach `main`/`athlete/*`/`feature/*` mergen. Allgemein Nützliches als `feature/`-PR von `main`.
+- Push nur mit Bens ausdrücklicher Zustimmung. Details: `docs/BEN.md`.
+- Der Gym-Bereich wurde am 09.12.2026 entfernt (Tabellen `gym_*` bleiben ungenutzt in Bens DB).
 
 ### Plan-Familien
 

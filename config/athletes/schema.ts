@@ -184,12 +184,6 @@ const featuresSchema = z.object({
   ausruestungEinstellungen: z.boolean(),
   /** Restwoche nach jedem Sync neu verteilen */
   wocheNachSyncNeuBewerten: z.boolean(),
-  /**
-   * Gym-Bereich (Krafttraining aus Garmin, Vorlagen, Matching, Review,
-   * Historie, Rekorde) — persönliche Erweiterung, nur auf der Branch `ben`
-   * (docs/GYM.md). Routen mit `nurMitFeature("gym")` abgesichert.
-   */
-  gym: z.boolean(),
 });
 
 const designSchema = z.object({
@@ -211,7 +205,7 @@ const deploymentSchema = z.object({
   /** permanenter Git-Branch dieser Instanz */
   branch: z.string().regex(/^athlete\/[a-z0-9-]+$/),
   /**
-   * Persönliche Erweiterungs-Branch (z. B. `ben` mit dem Gym-Bereich): darf
+   * Persönliche Erweiterungs-Branch (z. B. `ben`, docs/BEN.md): darf
    * zusätzlich zu `branch` produktiv deployt werden, bekommt gemeinsame
    * Änderungen nur über `branch` und wird nie nach main gemergt. null = keine.
    */

@@ -36,17 +36,13 @@ export async function GET(req: NextRequest) {
     health: 0,
     gewicht: 0,
     zonen: 0,
-    kraft: 0,
     offen: [] as string[],
     fehler: [] as string[],
     berechnet: false,
   };
 
   // Wägungen nur mit features.gewicht (Ben)
-  // "kraft" (Gym-Bereich) zuletzt: nur Backfill alter Krafttrainings — neue kommen schon mit "activities"
-  for (const typ of (["activities", "health", "gewicht", "zonen", "kraft"] as const).filter(
-    (t) => (t !== "gewicht" || feature("gewicht")) && (t !== "kraft" || feature("gym"))
-  )) {
+  for (const typ of (["activities", "health", "gewicht", "zonen"] as const).filter((t) => t !== "gewicht" || feature("gewicht"))) {
     let hasMore = true;
     while (hasMore) {
       if (rest() < MIN_REST_MS) {

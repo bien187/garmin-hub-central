@@ -100,7 +100,6 @@ export default definiereAthlet({
     leistungsanalyse: true,
     ausruestungEinstellungen: true,
     wocheNachSyncNeuBewerten: true,
-    gym: false,
   },
   dashboard: { ausgeblendet: [] },
   design: {

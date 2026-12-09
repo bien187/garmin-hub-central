@@ -27,8 +27,6 @@ import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 import { zielplanMatchRegel, type MatchRegel } from "./zielplan-matching";
 
 import { istAusdauerGeraet, istGehen, istKraft, istLauf, istMobility } from "@/lib/engine/sport";
-import { feature } from "@/config/athlet";
-import { gymImportNachSync } from "@/lib/gym/server/import-service";
 
 export { istKraft, istLauf } from "@/lib/engine/sport";
 
@@ -320,9 +318,6 @@ export async function recomputeAll(): Promise<void> {
 
   /* ---- Geplante Einheiten mit Aktivitäten matchen (Zielplan: bereits oben) ---- */
   if (!ZIELPLAN) await matcheGeplanteEinheiten();
-
-  /* ---- Gym-Bereich (Branch ben, docs/GYM.md): neue Krafttrainings übernehmen; wirft nie ---- */
-  if (feature("gym")) await gymImportNachSync();
 }
 
 async function berechneLaufModell(

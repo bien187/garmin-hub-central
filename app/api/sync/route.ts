@@ -11,7 +11,7 @@ import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 export const maxDuration = 60;
 
 const SyncSchema = z.object({
-  typ: z.enum(["activities", "health", "schlaf", "zonen", "gewicht", "kraft", "finalize"]),
+  typ: z.enum(["activities", "health", "schlaf", "zonen", "gewicht", "finalize"]),
 });
 
 /**
@@ -19,7 +19,6 @@ const SyncSchema = z.object({
  * Body: { typ: "activities" | "health" | "schlaf" | "zonen" | "gewicht" | "finalize" }
  * "schlaf" = ein Chunk Schlaf-Backfill (Antwort mit fortschritt {erledigt, gesamt}).
  * "gewicht" = neue Wägungen (Garmin Index S2) + ein Chunk Gewichts-Backfill.
- * "kraft" = Gym-Bereich (features.gym): ein Chunk Backfill der rohen Kraftsätze.
  * Nach "health"/"schlaf" werden die gemeldeten Nächte direkt aufbereitet
  * (Epochen + Zeitreihen). "finalize" stösst die Neuberechnung aller
  * abgeleiteten Daten an.
@@ -38,9 +37,6 @@ export async function POST(req: Request) {
   // Smart Weight Tracking nur für Athleten mit features.gewicht
   if (typ === "gewicht" && !feature("gewicht")) {
     return NextResponse.json({ error: "Gewichts-Sync ist für diese Instanz nicht aktiv." }, { status: 404 });
-  }
-  if (typ === "kraft" && !feature("gym")) {
-    return NextResponse.json({ error: "Kraft-Sync ist für diese Instanz nicht aktiv." }, { status: 404 });
   }
 
   if (typ === "finalize") {
