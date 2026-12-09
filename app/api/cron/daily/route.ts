@@ -1,27 +1,24 @@
-import { feature } from "@/config/athlet";
 import { NextRequest, NextResponse } from "next/server";
 import { bridgeFetch } from "@/lib/garmin/bridge";
+import { alleSyncTypen } from "@/lib/server/sync-typen";
 import { recomputeAll } from "@/lib/server/compute";
 import { bewerteWocheNeu, generiereUndSpeichereWoche, passePlanAn } from "@/lib/server/plan-service";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-/** Ende der Sync-Phase; der Rest der 60 s gehört Neuberechnung und Plan */
-const SYNC_ENDE_MS = 32_000;
-/** Kürzer lohnt sich kein neuer Bridge-Aufruf (Login + Garmin-Requests) */
-const MIN_REST_MS = 4_000;
+/** Frist des kombinierten Syncs; der Rest der 60 s gehört Neuberechnung und Plan */
+const CRON_FRIST_S = 26;
 
 /**
  * GET /api/cron/daily — täglicher Auto-Sync (Vercel Cron, 05:00 UTC; auf
- * Hobby feuert er irgendwann in dieser Stunde). Holt Aktivitäten, Gesundheit
- * und Schlaf, Wägungen und HF-Zonen, rechnet danach alles neu und passt den
- * Plan an — dieselbe Kette wie der Sync-Knopf, nur ohne Schlaf-Backfill.
+ * Hobby feuert er irgendwann in dieser Stunde). EIN kombinierter Bridge-Aufruf
+ * holt Aktivitäten, Gesundheit und Schlaf, Wägungen, HF-Zonen (höchstens
+ * täglich) und bringt die Historien voran; danach Neuberechnung und Plan.
  *
- * Wichtigstes zuerst, jeder Typ einzeln abgesichert: Ein Fehler bei der Waage
- * verhindert weder die übrigen Daten noch die Neuberechnung. Die Sync-Phase
- * endet nach SYNC_ENDE_MS, damit recomputeAll() sicher innerhalb der 60 s
- * fertig wird; offene Chunks folgen beim nächsten Lauf oder manuellen Sync.
+ * Ein Fehler beim Sync verhindert die Neuberechnung nicht. Die Bridge hält
+ * ihre Frist ein, damit recomputeAll() sicher innerhalb der 60 s fertig wird;
+ * Offenes folgt beim nächsten Lauf oder manuellen Sync.
  */
 export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization");
@@ -30,40 +27,30 @@ export async function GET(req: NextRequest) {
   }
 
   const startMs = Date.now();
-  const rest = () => SYNC_ENDE_MS - (Date.now() - startMs);
   const stats = {
-    activities: 0,
-    health: 0,
-    gewicht: 0,
-    zonen: 0,
-    offen: [] as string[],
+    ergebnisse: {} as Record<string, unknown>,
+    hasMore: false,
+    backfillOffen: false,
     fehler: [] as string[],
     berechnet: false,
   };
 
-  // Wägungen nur mit features.gewicht (Ben)
-  for (const typ of (["activities", "health", "gewicht", "zonen"] as const).filter((t) => t !== "gewicht" || feature("gewicht"))) {
-    let hasMore = true;
-    while (hasMore) {
-      if (rest() < MIN_REST_MS) {
-        stats.offen.push(typ);
-        break;
+  try {
+    const r = await bridgeFetch<{ hasMore?: boolean; backfillOffen?: boolean; ergebnisse?: Record<string, unknown> }>(
+      "/api/bridge/sync",
+      {
+        method: "POST",
+        body: { typen: alleSyncTypen(), fristS: CRON_FRIST_S },
+        // Bricht nur das Warten ab; die Bridge schreibt ihren Stand trotzdem fertig
+        timeoutMs: (CRON_FRIST_S + 14) * 1000,
       }
-      try {
-        const r = await bridgeFetch<{ hasMore: boolean; verarbeitet: number }>("/api/bridge/sync", {
-          method: "POST",
-          body: { typ },
-          // Bricht nur das Warten ab; die Bridge schreibt ihren Chunk trotzdem fertig
-          timeoutMs: Math.max(rest(), MIN_REST_MS) + 5_000,
-        });
-        stats[typ] += r.verarbeitet ?? 0;
-        hasMore = Boolean(r.hasMore);
-      } catch (e) {
-        // Nur Meldung/Code, keine Werte (Schlaf und Gewicht sind sensibel)
-        stats.fehler.push(`${typ}: ${e instanceof Error ? e.message : String(e)}`);
-        break;
-      }
-    }
+    );
+    stats.ergebnisse = r.ergebnisse ?? {};
+    stats.hasMore = Boolean(r.hasMore);
+    stats.backfillOffen = Boolean(r.backfillOffen);
+  } catch (e) {
+    // Nur Meldung/Code, keine Werte (Schlaf und Gewicht sind sensibel)
+    stats.fehler.push(`Sync: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   try {

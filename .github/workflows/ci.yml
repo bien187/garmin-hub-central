@@ -105,6 +105,7 @@ jobs:
       - run: python scripts/garmin/test_aktivitaeten_sync.py
       - run: python scripts/garmin/test_gewicht_sync.py
       - run: python scripts/garmin/test_garmin_mfa.py
+      - run: python scripts/garmin/test_sync_mehrere.py
 
   build:
     name: Build + Bundle-Isolation (${{ matrix.athlet }})

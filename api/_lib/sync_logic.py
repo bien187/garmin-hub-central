@@ -28,6 +28,18 @@ def _pause():
     time.sleep(PAUSE_S)
 
 
+# Frist eines kombinierten Syncs (sync_mehrere): Jede Chunk-Funktion
+# begrenzt ihr eigenes Budget zusätzlich auf die verbleibende Zeit. Ohne
+# Frist (Einzelaufruf, Tests) gilt das gewohnte Budget.
+_frist_ts = None
+
+
+def _budget(standard: float) -> float:
+    if _frist_ts is None:
+        return standard
+    return max(0.0, min(standard, _frist_ts - time.monotonic()))
+
+
 def encode_polyline(points):
     """Google Encoded Polyline (Präzision 5); points = [(lat, lng), ...]"""
     out = []
@@ -258,6 +270,10 @@ def sync_activities(con, garmin) -> dict:
     """Ein Chunk Aktivitäten. Backfill über Offset-Paging, danach
     inkrementell (neueste zuerst, Stopp bei bekannter Seite)."""
     start_ts = time.monotonic()
+    budget = _budget(ZEIT_BUDGET_S)
+    # Keine neue Aktivität mehr anfangen, wenn eine langsame Garmin-Antwort
+    # (bis ~20 s) nicht mehr ins Budget passt
+    start_bis = max(0.0, budget - (ZEIT_BUDGET_S - AKTIVITAET_START_BIS_S))
     state = dbmod.get_sync_state(con, "activities") or {
         "backfillDone": False,
         "offset": 0,
@@ -269,11 +285,11 @@ def sync_activities(con, garmin) -> dict:
         acts = garmin.get_activities(offset, ACTIVITY_CHUNK)
         _pause()
         for a in acts:
-            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+            if verarbeitet > 0 and time.monotonic() - start_ts > start_bis:
                 break
             _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1
-            if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+            if time.monotonic() - start_ts > budget:
                 break
         state["offset"] = offset + verarbeitet
         if len(acts) < ACTIVITY_CHUNK and verarbeitet >= len(acts):
@@ -288,7 +304,7 @@ def sync_activities(con, garmin) -> dict:
         neu = 0
         abgebrochen = False
         for a in acts:
-            if verarbeitet > 0 and time.monotonic() - start_ts > AKTIVITAET_START_BIS_S:
+            if verarbeitet > 0 and time.monotonic() - start_ts > start_bis:
                 abgebrochen = True
                 break
             existiert = con.run(
@@ -304,7 +320,7 @@ def sync_activities(con, garmin) -> dict:
             verarbeitet += 1
             if not existiert:
                 neu += 1
-            if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+            if time.monotonic() - start_ts > budget:
                 abgebrochen = verarbeitet < len(acts)
                 break
         if abgebrochen:
@@ -448,6 +464,7 @@ def _kompakt(obj, max_bytes=8000):
 def sync_health(con, garmin, heute=None) -> dict:
     """Ein Chunk Gesundheits-Tage (ältester fehlender Tag zuerst)."""
     start_ts = time.monotonic()
+    budget = _budget(ZEIT_BUDGET_S)
     heute = heute or dt.date.today()
     state = dbmod.get_sync_state(con, "health") or {}
     last = state.get("lastDate")
@@ -462,7 +479,7 @@ def sync_health(con, garmin, heute=None) -> dict:
     verarbeitet = 0
     schlaf_daten = []
     while tag <= heute and verarbeitet < HEALTH_CHUNK_TAGE:
-        if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+        if time.monotonic() - start_ts > budget:
             break
         if _health_tag(con, garmin, tag.isoformat()):
             schlaf_daten.append(tag.isoformat())
@@ -870,6 +887,7 @@ def sync_sleep(con, garmin, heute=None) -> dict:
         return fertig
 
     start_ts = time.monotonic()
+    budget = _budget(SCHLAF_ZEIT_BUDGET_S)
     heute = heute or dt.date.today()
     state = dbmod.get_sync_state(con, "sleep") or {}
     if not state.get("cursor"):
@@ -904,7 +922,7 @@ def sync_sleep(con, garmin, heute=None) -> dict:
     geschrieben = []
     geholt = 0
     while cursor >= bis and geholt < SCHLAF_CHUNK_NAECHTE:
-        if time.monotonic() - start_ts > SCHLAF_ZEIT_BUDGET_S:
+        if time.monotonic() - start_ts > budget:
             break
         datum = cursor.isoformat()
         if datum not in final:
@@ -921,7 +939,7 @@ def sync_sleep(con, garmin, heute=None) -> dict:
     # erst danach gilt der Backfill als fertig. Was dann noch scheitert, bleibt
     # in state.endgueltigFehlgeschlagen (nur Datumsstrings) dokumentiert.
     while cursor < bis and state.get("fehlgeschlagen") and geholt < SCHLAF_CHUNK_NAECHTE:
-        if time.monotonic() - start_ts > SCHLAF_ZEIT_BUDGET_S:
+        if time.monotonic() - start_ts > budget:
             break
         datum = state["fehlgeschlagen"].pop(0)
         geholt += 1
@@ -1318,6 +1336,7 @@ def sync_gewicht(con, garmin, heute=None) -> dict:
     """Ein Chunk Gewicht: erst die letzten 14 Tage (neue Messungen), dann
     rückwärts der Backfill in 90-Tage-Blöcken bis heute − 5 Jahre."""
     start_ts = time.monotonic()
+    budget = _budget(ZEIT_BUDGET_S)
     heute = heute or dt.date.today()
     state = dbmod.get_sync_state(con, "gewicht") or {}
     # Neue Messungen der letzten 14 Tage: einmal pro Sync-Lauf, nicht bei
@@ -1332,7 +1351,7 @@ def sync_gewicht(con, garmin, heute=None) -> dict:
     grenze = heute - dt.timedelta(days=GEWICHT_BACKFILL_TAGE)
     chunks = 0
     while not state.get("backfillDone") and chunks < GEWICHT_CHUNKS_PRO_AUFRUF:
-        if time.monotonic() - start_ts > ZEIT_BUDGET_S:
+        if time.monotonic() - start_ts > budget:
             break
         bis = dt.date.fromisoformat(state["bis"]) if state.get("bis") else heute - dt.timedelta(
             days=GEWICHT_NACHLAUF_TAGE + 1
@@ -1353,4 +1372,98 @@ def sync_gewicht(con, garmin, heute=None) -> dict:
         "verarbeitet": verarbeitet,
         "hasMore": not state.get("backfillDone"),
         "state": {k: v for k, v in state.items() if k != "fehlgeschlagen"},
+    }
+
+
+# ------------------------------------------------- Kombinierter Sync
+
+# Ein Bridge-Aufruf erledigt mehrere Typen nacheinander: eine Anmeldung, eine
+# DB-Verbindung, ein Kaltstart statt einem pro Typ. Die Bridge-Function hat
+# 60 s; die Frist lässt Luft für Anmeldung, eine langsame letzte Antwort und
+# die Rückgabe.
+GESAMT_FRIST_S = 38
+# Darunter keinen neuen Typ und keinen weiteren Chunk mehr anfangen
+MIN_REST_S = 8
+# HF-Zonen ändern sich selten: höchstens einmal pro Tag neu holen
+ZONEN_GUELTIG_S = 24 * 3600
+TYP_REIHENFOLGE = ("activities", "health", "gewicht", "zonen", "schlaf")
+# Historien laufen nebenbei weiter, halten den Sync-Knopf aber nicht auf.
+# Gewicht zählt erst als Backfill, wenn der Typ in diesem Aufruf lief (die
+# neuen Messungen der letzten 14 Tage holt jeder Lauf zuerst).
+BACKFILL_TYPEN = ("gewicht", "schlaf")
+
+
+def zonen_aktuell(con, jetzt=None) -> bool:
+    gespeichert = dbmod.get_app_setting(con, "garmin_hr_zonen") or {}
+    try:
+        zeit = dt.datetime.fromisoformat(str(gespeichert.get("aktualisiert", "")).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    jetzt = jetzt or dt.datetime.now(dt.timezone.utc)
+    return (jetzt - zeit).total_seconds() < ZONEN_GUELTIG_S
+
+
+def _sync_funktion(typ):
+    return {
+        "activities": sync_activities,
+        "health": sync_health,
+        "gewicht": sync_gewicht,
+        "zonen": sync_hr_zonen,
+        "schlaf": sync_sleep,
+    }[typ]
+
+
+def sync_mehrere(con, garmin, typen, frist_s=GESAMT_FRIST_S) -> dict:
+    """Mehrere Sync-Typen in einem Aufruf, wichtigste zuerst, je so viele
+    Chunks, wie die Frist erlaubt.
+
+    Antwort: hasMore = aktuelle Daten fehlen noch (der Knopf ruft erneut);
+    backfillOffen = nur Historien sind offen (laufen beim nächsten Sync weiter).
+    """
+    global _frist_ts
+    _frist_ts = time.monotonic() + max(0.0, frist_s)
+    ergebnisse = {}
+    offen = []
+    schlaf_daten = []
+    try:
+        for typ in [t for t in TYP_REIHENFOLGE if t in typen]:
+            if typ == "zonen" and zonen_aktuell(con):
+                ergebnisse[typ] = {"verarbeitet": 0, "hasMore": False, "aktuell": True}
+                continue
+            if typ == "schlaf":
+                fertig = schlaf_backfill_fertig(con)
+                if fertig:
+                    ergebnisse[typ] = {"verarbeitet": 0, "hasMore": False, "fortschritt": fertig.get("fortschritt")}
+                    continue
+            summe = 0
+            letztes = None
+            while _frist_ts - time.monotonic() >= MIN_REST_S:
+                letztes = _sync_funktion(typ)(con, garmin)
+                summe += int(letztes.get("verarbeitet") or 0)
+                schlaf_daten += [d for d in (letztes.get("schlafDaten") or []) if isinstance(d, str)]
+                # fertig, oder kein Fortschritt (Garmin langsam) → nicht im Kreis drehen
+                if not letztes.get("hasMore") or not letztes.get("verarbeitet"):
+                    break
+            if letztes is None:
+                offen.append(typ)
+                continue
+            eintrag = {"verarbeitet": summe, "hasMore": bool(letztes.get("hasMore"))}
+            if letztes.get("fortschritt"):
+                eintrag["fortschritt"] = letztes["fortschritt"]
+            ergebnisse[typ] = eintrag
+    finally:
+        _frist_ts = None
+
+    def offen_oder_mehr(t):
+        return t in offen or bool(ergebnisse.get(t, {}).get("hasMore"))
+
+    has_more = any(offen_oder_mehr(t) for t in typen if t not in BACKFILL_TYPEN) or "gewicht" in offen
+    backfill = any(offen_oder_mehr(t) for t in BACKFILL_TYPEN if t in typen)
+    return {
+        "verarbeitet": sum(e.get("verarbeitet", 0) for e in ergebnisse.values()),
+        "hasMore": has_more,
+        "backfillOffen": backfill,
+        "ergebnisse": ergebnisse,
+        "offen": offen,
+        "schlafDaten": schlaf_daten[-60:],
     }
