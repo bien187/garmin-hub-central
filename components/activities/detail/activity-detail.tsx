@@ -12,12 +12,14 @@ import { FlyoverApi, FlyoverMap, FlyoverStreams } from "./flyover-map";
 import { hatKoordinaten } from "@/lib/engine/flyover";
 import { FlyoverGraph } from "./flyover-graph";
 import { RadAbschnitt } from "./rad-abschnitt";
+import { SkiAbschnitt } from "./ski-abschnitt";
 import { AktivitaetTagebuch } from "@/components/rs/aktivitaet-tagebuch";
 import { feature } from "@/config/athlet";
 
 /** RS-Trainingssystem (Joël): Tagebuch und Beschwerden zur Aktivität */
 const RS_SYSTEM = feature("rsTrainingssystem");
 import type { RadAnalyse } from "@/lib/engine/rad-analyse";
+import type { SkiAnalyse } from "@/lib/engine/ski-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
 import {
@@ -77,6 +79,9 @@ interface DetailDaten {
     splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[];
     /** nur bei Radfahrten mit features.radAnalyse (Jere) */
     rad?: RadAnalyse | null;
+    /** Skitag (Piste/Skitour): eigene Auswertung statt Laufmetriken; ski = null ohne Zeitreihen */
+    istSki?: boolean;
+    ski?: SkiAnalyse | null;
   };
 }
 
@@ -252,7 +257,24 @@ export function ActivityDetail({ id }: { id: string }) {
         }}
       />
 
-      {/* Kernmetriken */}
+      {/* Kernmetriken — Skitage mit eigenen Kennzahlen statt Laufmetriken */}
+      {m.istSki ? (
+        <div className="grid grid-cols-3 gap-x-4 gap-y-4 border-y border-border py-4 sm:grid-cols-5">
+          <Stat label="Dauer" wert={formatDauer(a.dauerS)} />
+          {m.ski && <Stat label="Abfahrten" wert={`${m.ski.abfahrten.length}`} />}
+          {(m.ski != null || a.hmAb != null) && (
+            <Stat
+              label="Hm abwärts"
+              wert={`${Math.round(m.ski?.hmAbfahrt ?? a.hmAb ?? 0).toLocaleString("de-CH")} m`}
+            />
+          )}
+          {m.ski?.pistenKm != null && <Stat label="Pisten-km" wert={`${m.ski.pistenKm.toFixed(1)} km`} />}
+          {m.ski?.kmhMax != null && <Stat label="Max" wert={`${m.ski.kmhMax.toFixed(0)} km/h`} hebe />}
+          {m.ski?.kmhSchnitt != null && <Stat label="Ø Abfahrt" wert={`${m.ski.kmhSchnitt.toFixed(0)} km/h`} />}
+          {a.avgHr != null && <Stat label="Ø HR" wert={`${Math.round(a.avgHr)}`} />}
+          {a.kalorien != null && <Stat label="kcal" wert={`${Math.round(a.kalorien)}`} />}
+        </div>
+      ) : (
       <div className="grid grid-cols-3 gap-x-4 gap-y-4 border-y border-border py-4 sm:grid-cols-5">
         <Stat label="Dauer" wert={formatDauer(a.dauerS)} />
         {a.distanzM != null && a.distanzM > 100 && (
@@ -279,6 +301,7 @@ export function ActivityDetail({ id }: { id: string }) {
         )}
         {a.vo2maxWert != null && <Stat label="VO₂max" wert={a.vo2maxWert.toFixed(1)} />}
       </div>
+      )}
 
       {RS_SYSTEM && !demo && <AktivitaetTagebuch activityId={a.id} />}
 
@@ -296,7 +319,7 @@ export function ActivityDetail({ id }: { id: string }) {
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="abschnitt-titel">
-              Verlauf {flyover ? "· Höhe · Herzfrequenz · Pace" : "· Höhenprofil"}
+              Verlauf {flyover ? (m.istSki ? "· Höhe · Herzfrequenz · Tempo" : "· Höhe · Herzfrequenz · Pace") : "· Höhenprofil"}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -308,7 +331,7 @@ export function ActivityDetail({ id }: { id: string }) {
                 videoDauerS={flyover.videoDauerS}
                 onScrub={flyover.seek}
                 heightPx={132}
-                tempoKmh={m.rad != null}
+                tempoKmh={m.rad != null || m.istSki === true}
               />
             ) : (
               <ElevationChart streams={daten.streams!} />
@@ -316,6 +339,9 @@ export function ActivityDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Skitag: Zeitaufteilung, Höhen, Abfahrten */}
+      {m.istSki && <SkiAbschnitt ski={m.ski ?? null} startZeit={a.startZeit} />}
 
       {/* HR-Zonen */}
       {m.zonenZeit && zonenGesamt > 0 && (

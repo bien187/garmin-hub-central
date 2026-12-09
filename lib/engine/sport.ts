@@ -5,6 +5,7 @@
 
 const LAUF_TYPEN = ["running", "trail_running", "street_running", "track_running", "treadmill_running"];
 import { BODYWEIGHT } from "./variante";
+import { istSkiTyp } from "./ski-analyse";
 
 // Bodyweight (Jere): HIIT-Aufzeichnungen sind meist Körpergewichts-Einheiten aus dem Plan
 const KRAFT_TYPEN = ["strength_training", "indoor_cardio", "fitness_equipment", ...(BODYWEIGHT ? ["hiit"] : [])];
@@ -36,10 +37,11 @@ export function istMobility(typ: string): boolean {
   return MOBILITY_TYPEN.includes(typ) || typ.includes("yoga") || typ.includes("stretch");
 }
 
-export type Sportart = "lauf" | "trail" | "kraft" | "velo" | "wandern" | "schwimmen" | "sonstiges";
+export type Sportart = "lauf" | "trail" | "kraft" | "velo" | "wandern" | "schwimmen" | "ski" | "sonstiges";
 
 export function sportart(typ: string): Sportart {
   const t = typ.toLowerCase();
+  if (istSkiTyp(t)) return "ski";
   if (t.includes("trail")) return "trail";
   if (istLauf(t)) return "lauf";
   if (istKraft(t) || t.includes("fitness") || t.includes("cardio")) return "kraft";
@@ -56,6 +58,7 @@ const NAMEN: Record<Sportart, string> = {
   velo: "Velo",
   wandern: "Wandern",
   schwimmen: "Schwimmen",
+  ski: "Ski",
   sonstiges: "Training",
 };
 
