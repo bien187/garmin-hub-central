@@ -45,12 +45,67 @@ export function istLaufMitZusatzlast(name: string | null): boolean {
  *  - Lauf-Modell (5-km-Prognose aus Best Efforts)
  *  - Ruhepuls-Update im Profil
  *  - Matching geplanter Einheiten mit Aktivitäten
+ *
+ * Gesamtfrist (fristMs, Standard RECOMPUTE_FRIST_MS): Die schrittweisen,
+ * schweren Teile — Schlaf-Aufbereitung und Aerobic-Analyse — bekommen nur
+ * die verbleibende Zeit und machen beim nächsten Mal weiter; die Kernschritte
+ * laufen immer. So bleibt jeder Aufruf sicher unter der 60-s-Grenze der
+ * aufrufenden Function (Sync, Cron, Dashboard im Hintergrund).
  */
-export async function recomputeAll(): Promise<void> {
+export const RECOMPUTE_FRIST_MS = 40_000;
+/** Reserve für die Kernschritte nach den schweren Teilen */
+const KERN_RESERVE_MS = 12_000;
+
+export async function recomputeAll(opts: { fristMs?: number } = {}): Promise<void> {
+  const startMs = Date.now();
+  const rest = () => (opts.fristMs ?? RECOMPUTE_FRIST_MS) - (Date.now() - startMs);
+  await setzeRecomputeStand({ laeuftSeit: new Date().toISOString() });
+  try {
+    await recomputeKern(rest);
+  } finally {
+    await setzeRecomputeStand({ fertigAm: new Date().toISOString() }).catch(() => {});
+  }
+}
+
+/** Stand der Neuberechnung (Sperre für Hintergrund-Läufe): sync_state["recompute"] */
+async function setzeRecomputeStand(value: Record<string, string>): Promise<void> {
+  await getDb()
+    .insert(tables.syncState)
+    .values({ key: "recompute", value, aktualisiert: new Date() })
+    .onConflictDoUpdate({ target: tables.syncState.key, set: { value, aktualisiert: new Date() } });
+}
+
+/** Sperre verfällt nach so langer Zeit (abgebrochene Function hinterlässt keine Dauersperre) */
+const SPERRE_S = 90;
+
+/**
+ * Darf eine Neuberechnung im Hintergrund starten? Nur, wenn gerade keine
+ * läuft — atomar beansprucht (bedingtes Update), damit parallele
+ * Seitenaufrufe nicht mehrere gleichzeitig anstossen.
+ */
+export async function recomputeImHintergrundBeanspruchen(): Promise<boolean> {
+  const db = getDb();
+  const s = tables.syncState;
+  await db.insert(s).values({ key: "recompute", value: {} }).onConflictDoNothing();
+  const r = await db
+    .update(s)
+    .set({ value: sql`jsonb_build_object('laeuftSeit', now())`, aktualisiert: new Date() })
+    .where(
+      and(
+        eq(s.key, "recompute"),
+        sql`((${s.value}->>'laeuftSeit') is null or (${s.value}->>'laeuftSeit')::timestamptz < now() - interval '${sql.raw(String(SPERRE_S))} seconds')`
+      )
+    )
+    .returning({ key: s.key });
+  return r.length > 0;
+}
+
+async function recomputeKern(rest: () => number): Promise<void> {
   const db = getDb();
 
-  /* ---- Schlaf: noch nicht aufbereitete Nächte (begrenzt wegen 60 s) ---- */
-  await bereiteSchlafAuf(undefined, 30).catch(() => {});
+  /* ---- Schlaf: noch nicht aufbereitete Nächte, Nacht für Nacht, nur mit freier Zeit ---- */
+  const schlafBudget = Math.min(12_000, rest() - KERN_RESERVE_MS - 10_000);
+  if (schlafBudget > 1_000) await bereiteSchlafAuf(undefined, 30, schlafBudget).catch(() => {});
 
   const profil = await ladeProfil();
 
@@ -169,7 +224,9 @@ export async function recomputeAll(): Promise<void> {
      Zeitbudget, damit der Backfill aller historischen Läufe die Function
      nicht sprengt — der Rest folgt beim nächsten Aufruf. Die frühere
      Tageskurve (computed_daily.pace_ref_hr_*) wird nicht mehr geschrieben. */
-  await aktualisiereAerobeAnalyse(20_000).catch(() => {});
+  // Schrittweise (Cache): nur so viel, wie die Frist neben den Kernschritten erlaubt
+  const aerobBudget = Math.min(20_000, rest() - KERN_RESERVE_MS);
+  if (aerobBudget > 1_000) await aktualisiereAerobeAnalyse(aerobBudget).catch(() => {});
 
   /* ---- Lückenlose Tagesserie + Fitness ---- */
   const daten = [...proTag.keys()].sort();

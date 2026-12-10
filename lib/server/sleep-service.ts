@@ -26,20 +26,19 @@ import { normalisiereSchlafNacht } from "@/lib/engine/schlaf-parser";
  */
 export async function bereiteSchlafAuf(
   daten?: string[],
-  limit = 30
+  limit = 30,
+  budgetMs = Number.POSITIVE_INFINITY
 ): Promise<{ aufbereitet: number; fehlgeschlagen: string[] }> {
   if (daten && daten.length === 0) return { aufbereitet: 0, fehlgeschlagen: [] };
+  const startMs = Date.now();
   const db = getDb();
   const n = tables.sleepNights;
   const offen = or(isNull(n.aufbereitetAm), lt(n.aufbereitetAm, n.zuletztSynchronisiert));
 
-  const naechte = await db
-    .select({
-      datum: n.datum,
-      raw: n.raw,
-      hrvBaseline: n.hrvBaseline,
-      zuletztSynchronisiert: n.zuletztSynchronisiert,
-    })
+  // Erst nur die Daten der offenen Nächte (leicht), die Rohantwort (bis ~1 MB)
+  // dann Nacht für Nacht — nie alle auf einmal in den Speicher
+  const offeneDaten = await db
+    .select({ datum: n.datum })
     .from(n)
     .where(daten ? and(inArray(n.datum, daten), offen) : offen)
     .orderBy(desc(n.datum))
@@ -47,13 +46,24 @@ export async function bereiteSchlafAuf(
 
   let aufbereitet = 0;
   const fehlgeschlagen: string[] = [];
-  for (const nacht of naechte) {
+  for (const { datum } of offeneDaten) {
+    if (Date.now() - startMs > budgetMs) break; // Rest beim nächsten Mal
     try {
+      const [nacht] = await db
+        .select({
+          datum: n.datum,
+          raw: n.raw,
+          hrvBaseline: n.hrvBaseline,
+          zuletztSynchronisiert: n.zuletztSynchronisiert,
+        })
+        .from(n)
+        .where(eq(n.datum, datum));
+      if (!nacht) continue;
       await bereiteNachtAuf(nacht);
       aufbereitet++;
     } catch {
       // Originalfehler bewusst verworfen: DB-Meldungen können Werte enthalten
-      fehlgeschlagen.push(nacht.datum);
+      fehlgeschlagen.push(datum);
     }
   }
   if (fehlgeschlagen.length) {

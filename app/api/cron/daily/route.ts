@@ -54,7 +54,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    await recomputeAll();
+    // Nur die verbleibende Zeit (60-s-Grenze), Plan-Schritte brauchen danach noch einige Sekunden
+    await recomputeAll({ fristMs: Math.max(8_000, 50_000 - (Date.now() - startMs)) });
     stats.berechnet = true;
   } catch (e) {
     stats.fehler.push(`Neuberechnung: ${e instanceof Error ? e.message : String(e)}`);
