@@ -23,9 +23,9 @@ import type { SkiAnalyse } from "@/lib/engine/ski-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
 import {
+  hatErkannteSaetze,
   kraftSatzAusZeile,
-  lastenAusKraft,
-  lastenAusTemplate,
+  lastenKrafteinheit,
   MUSKEL_NAME,
   MUSKEL_TEMPLATES,
   MuskelId,
@@ -182,15 +182,18 @@ export function ActivityDetail({ id }: { id: string }) {
   const zonenGesamt = m.zonenZeit?.reduce((s, z) => s + z.sekunden, 0) ?? 0;
   const hatStrecke = hatKoordinaten(daten.streams);
 
-  /* Muskel-Lasten dieser Kraft-Einheit für die Mini-Body-Map.
-     Manuelles Template hat Vorrang vor der Ableitung aus den Sätzen. */
+  /* Muskel-Lasten dieser Kraft-Einheit für die Mini-Body-Map — gleiche Regel
+     wie Muskelstatus und Neuberechnung: erkannte Sätze vor manueller Vorlage. */
+  const kraftSaetze = istKraftTyp ? daten.saetze.map(kraftSatzAusZeile) : [];
+  const saetzeErkannt = hatErkannteSaetze(kraftSaetze);
   const kraftLasten = !istKraftTyp
     ? {}
-    : a.manualMuscleTemplate
-      ? lastenAusTemplate(a.manualMuscleTemplate, 60)
-      : daten.saetze.length > 0
-        ? lastenAusKraft(daten.saetze.map(kraftSatzAusZeile), 88)
-        : lastenAusTemplate("ganzkoerper", 55);
+    : lastenKrafteinheit({
+        saetze: kraftSaetze,
+        template: a.manualMuscleTemplate,
+        trimp: a.manualMuscleTemplate ? 60 : 55,
+        koerpergewichtKg: 88,
+      });
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 pt-5 pb-8 md:px-8 md:pt-8">
@@ -428,8 +431,9 @@ export function ActivityDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      {/* Krafttraining: manuelles Muskel-Template (überschreibt Ableitung) */}
-      {istKraftTyp && (
+      {/* Krafttraining ohne erkannte Übungen: manuelles Muskel-Template.
+          Mit erkannten Sätzen zählen immer die Sätze (lastenKrafteinheit). */}
+      {istKraftTyp && !saetzeErkannt && (
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="abschnitt-titel">
@@ -439,7 +443,7 @@ export function ActivityDetail({ id }: { id: string }) {
           <CardContent>
             <p className="mb-2 text-xs text-muted-foreground">
               {daten.saetze.length > 0
-                ? "Überschreibt die aus den Sätzen abgeleitete Belastung."
+                ? "Garmin hat die Übungen nicht erkannt — weise die Belastung manuell zu."
                 : "Keine Übungsdetails von Garmin — weise die Belastung manuell zu."}
             </p>
             <div className="flex flex-wrap gap-1">

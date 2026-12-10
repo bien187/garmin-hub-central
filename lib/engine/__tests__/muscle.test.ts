@@ -286,3 +286,59 @@ describe("Garmin-Übungen mit genauem Namen (Issue #4)", () => {
     expect(uebungAnzeigeName(null, "UNKNOWN")).toBe("Unbekannte Übung");
   });
 });
+
+/* ---- Vorlage vs. erkannte Sätze: alle benutzten Muskelgruppen ---- */
+import { hatErkannteSaetze, lastenKrafteinheit } from "../muscle";
+
+describe("Kraft-Einheit: erkannte Sätze vor manueller Vorlage", () => {
+  const zeile = (uebungName: string, garminName: string, wdh: number, gewichtKg: number | null) =>
+    kraftSatzAusZeile({ uebungName, garminName, saetze: 1, wdh, gewichtKg });
+  /** Pull-Tag mit Trizeps und Dips am Schluss, früher von Hand als „Oberkörper Pull“ markiert */
+  const pullMitTrizeps = [
+    ...[60, 60, 60].map((kg) => zeile("PULL_UP", "LAT_PULLDOWN", 8, kg)),
+    ...[73, 73, 73].map((kg) => zeile("ROW", "SEATED_CABLE_ROW", 8, kg)),
+    ...[53, 53, 53].map((kg) => zeile("ROW", "WIDE_GRIP_SEATED_CABLE_ROW", 12, kg)),
+    zeile("TRICEPS_EXTENSION", "CABLE_OVERHEAD_TRICEPS_EXTENSION", 7, 25),
+    zeile("TRICEPS_EXTENSION", "CABLE_OVERHEAD_TRICEPS_EXTENSION", 7, 25),
+    zeile("TRICEPS_EXTENSION", "TRICEPS_PRESSDOWN", 8, 27),
+    zeile("TRICEPS_EXTENSION", "TRICEPS_PRESSDOWN", 11, 27),
+    zeile("TRICEPS_EXTENSION", "BODY_WEIGHT_DIP", 8, null),
+    zeile("TRICEPS_EXTENSION", "BODY_WEIGHT_DIP", 9, null),
+  ];
+
+  it("gespeicherte Vorlage verschweigt keine trainierten Muskeln mehr", () => {
+    const l = lastenKrafteinheit({ saetze: pullMitTrizeps, template: "oberkoerper_pull", trimp: 60, koerpergewichtKg: 88 });
+    expect(l).not.toEqual(lastenAusTemplate("oberkoerper_pull", 60));
+    expect(l.oberer_ruecken_lat!).toBeGreaterThanOrEqual(80);
+    expect(l.trizeps!).toBeGreaterThanOrEqual(50); // 4 Trizeps-Sätze + 2 Dips
+    expect(l.brust!).toBeGreaterThan(0); // Dips
+    expect(l.bizeps!).toBeGreaterThan(0);
+  });
+
+  it("Garmin-Dips (Kategorie TRICEPS_EXTENSION): Barren-Dips auch Brust, Bank-Dips vor allem Trizeps", () => {
+    expect(mappeGarminUebung("BODY_WEIGHT_DIP", "TRICEPS_EXTENSION").haupt).toEqual(["trizeps", "brust"]);
+    expect(mappeGarminUebung("WEIGHTED_DIP", "TRICEPS_EXTENSION").haupt).toEqual(["trizeps", "brust"]);
+    expect(mappeGarminUebung("BENCH_DIP", "TRICEPS_EXTENSION")).toEqual({ haupt: ["trizeps"], neben: ["brust", "schultern"] });
+    // kein Treffer mitten im Wort
+    expect(mappeGarminUebung("DIPPER_ROW", "ROW")).toEqual(mappeUebung("ROW"));
+  });
+
+  it("Vorlage gilt weiter ohne Sätze oder wenn Garmin keine Übung erkannt hat", () => {
+    const tpl = lastenAusTemplate("oberkoerper_push", 60);
+    expect(lastenKrafteinheit({ saetze: [], template: "oberkoerper_push", trimp: 60, koerpergewichtKg: 88 })).toEqual(tpl);
+    const unbekannt = [zeile("UNKNOWN", "UNKNOWN", 10, 20), zeile("UNKNOWN", "UNKNOWN", 10, 20)];
+    expect(hatErkannteSaetze(unbekannt)).toBe(false);
+    expect(lastenKrafteinheit({ saetze: unbekannt, template: "oberkoerper_push", trimp: 60, koerpergewichtKg: 88 })).toEqual(tpl);
+    // erkannte Übung, aber 0 Wiederholungen (nicht gezählter Satz) → nicht brauchbar
+    expect(hatErkannteSaetze([zeile("ROW", "SEATED_CABLE_ROW", 0, 70)])).toBe(false);
+  });
+
+  it("ohne Sätze und ohne Vorlage: Ersatz bzw. Ganzkörper", () => {
+    expect(lastenKrafteinheit({ saetze: [], template: null, trimp: 50, koerpergewichtKg: 88 })).toEqual(
+      lastenAusTemplate("ganzkoerper", 50)
+    );
+    expect(lastenKrafteinheit({ saetze: [], template: null, trimp: 50, koerpergewichtKg: 88, ersatz: () => ({ bauch: 7 }) })).toEqual({
+      bauch: 7,
+    });
+  });
+});

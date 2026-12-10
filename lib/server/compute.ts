@@ -11,9 +11,8 @@ import { bestEffort, fuenfKmPrognose } from "@/lib/engine/riegel";
 import {
   LastEreignis,
   kraftSatzAusZeile,
-  lastenAusKraft,
+  lastenKrafteinheit,
   lastenAusLauf,
-  lastenAusTemplate,
   MUSKELGRUPPEN,
   restErschoepfung,
 } from "@/lib/engine/muscle";
@@ -300,27 +299,19 @@ async function recomputeKern(rest: () => number): Promise<void> {
     if (istKraft(a.typ)) {
       const list = saetzeProAktivitaet.get(a.id) ?? [];
       const trimp = trimpProAktivitaet.get(a.id) ?? 0;
-      if (a.manualMuscleTemplate) {
-        // Manuell zugewiesenes Template hat Vorrang (überschreibt Ableitung)
-        ereignisse.push({
-          zeitpunktMs,
-          lasten: lastenAusTemplate(a.manualMuscleTemplate, trimp),
-        });
-      } else if (list.length > 0) {
-        ereignisse.push({
-          zeitpunktMs,
-          lasten: lastenAusKraft(list.map(kraftSatzAusZeile), profil.gewichtKg),
-        });
-      } else if (bodyweightProAktivitaet.has(a.id)) {
-        // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen
-        ereignisse.push({ zeitpunktMs, lasten: lastenAusBodyweight(bodyweightProAktivitaet.get(a.id)) });
-      } else {
-        // Kraft ohne Satzdaten und ohne Template: Ganzkörper-Fallback aus TRIMP
-        ereignisse.push({
-          zeitpunktMs,
-          lasten: lastenAusTemplate("ganzkoerper", trimp),
-        });
-      }
+      // Erkannte Sätze > manuelle Vorlage > Bodyweight-Einheit aus dem Plan > Ganzkörper
+      const bodyweight = bodyweightProAktivitaet.get(a.id);
+      ereignisse.push({
+        zeitpunktMs,
+        lasten: lastenKrafteinheit({
+          saetze: list.map(kraftSatzAusZeile),
+          template: a.manualMuscleTemplate,
+          trimp,
+          koerpergewichtKg: profil.gewichtKg,
+          // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen
+          ersatz: bodyweight ? () => lastenAusBodyweight(bodyweight) : undefined,
+        }),
+      });
     } else if (istLauf(a.typ) || (a.distanzM ?? 0) > 500) {
       ereignisse.push({
         zeitpunktMs,

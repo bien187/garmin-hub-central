@@ -166,8 +166,24 @@ export interface KraftSatz {
 export function mappeGarminUebung(name: string | null | undefined, kategorie: string | null | undefined): UebungsMapping {
   const n = (name ?? "").toUpperCase();
   if (n && EXERCISE_MAPPING[n]) return EXERCISE_MAPPING[n];
+  const ausNamen = mappingAusGarminNamen(n);
+  if (ausNamen) return ausNamen;
   if (kategorie && kategorie.toUpperCase() !== "UNKNOWN") return mappeUebung(kategorie);
   return mappeUebung(n);
+}
+
+/**
+ * Genaue Garmin-Namen, deren Kategorie die Muskeln zu eng fasst: Garmin
+ * führt alle Dips unter TRICEPS_EXTENSION — Barren-Dips (BODY_WEIGHT_DIP,
+ * WEIGHTED_DIP, …) belasten aber Trizeps UND Brust; Bank-Dips vor allem
+ * den Trizeps.
+ */
+function mappingAusGarminNamen(n: string): UebungsMapping | null {
+  const teile = n.split("_");
+  if (!teile.includes("DIP")) return null;
+  return teile.includes("BENCH") || teile.includes("TABLETOP")
+    ? { haupt: ["trizeps"], neben: ["brust", "schultern"] }
+    : EXERCISE_MAPPING.DIP;
 }
 
 /** Zeile aus strength_sets → Satz für lastenAusKraft (genauer Name + Kategorie) */
@@ -278,6 +294,42 @@ export function lastenAusKraft(
     lasten[k] = Math.min(110, lasten[k] as number);
   }
   return lasten;
+}
+
+/**
+ * Hat die Einheit Sätze mit erkannten Übungen (Muskel-Zuordnung bekannt,
+ * Wiederholungen nicht 0)? Dann zählen die gemessenen Sätze — eine manuelle
+ * Vorlage gilt nur für Einheiten ohne brauchbare Übungsdetails.
+ */
+export function hatErkannteSaetze(saetze: KraftSatz[]): boolean {
+  return saetze.some((s) => {
+    const m = s.kategorie !== undefined ? mappeGarminUebung(s.uebungKey, s.kategorie) : mappeUebung(s.uebungKey);
+    return m.haupt.length > 0 && wiederholungsFaktor(s.wdh) > 0;
+  });
+}
+
+/**
+ * Muskel-Last einer Kraft-Einheit — EINE Regel für Detailseite,
+ * Muskelstatus und Neuberechnung:
+ *  1. erkannte Sätze von Garmin → Ableitung aus den Sätzen (eine früher
+ *     gespeicherte Vorlage wird dann ignoriert, sie würde z. B. bei einem
+ *     Pull-Tag mit Trizeps-Übungen den Trizeps verschweigen),
+ *  2. sonst manuelle Vorlage,
+ *  3. sonst Sätze ohne erkannte Übung bzw. der Ersatz (Standard: Ganzkörper aus TRIMP).
+ */
+export function lastenKrafteinheit(e: {
+  saetze: KraftSatz[];
+  template: string | null | undefined;
+  /** Intensität für Vorlage und Ganzkörper-Ersatz */
+  trimp: number;
+  koerpergewichtKg: number;
+  /** ohne Sätze und ohne Vorlage */
+  ersatz?: () => Lasten;
+}): Lasten {
+  if (hatErkannteSaetze(e.saetze)) return lastenAusKraft(e.saetze, e.koerpergewichtKg);
+  if (e.template) return lastenAusTemplate(e.template, e.trimp);
+  if (e.saetze.length > 0) return lastenAusKraft(e.saetze, e.koerpergewichtKg);
+  return e.ersatz ? e.ersatz() : lastenAusTemplate("ganzkoerper", e.trimp);
 }
 
 /**

@@ -143,8 +143,9 @@ export async function GET(
 
 /**
  * PATCH /api/activities/[id] — manuelles Muskel-Template setzen/entfernen.
- * Body: { manualMuscleTemplate: string | null }. Überschreibt die abgeleitete
- * Belastung (z.B. für Gym ohne Übungsdetails). Danach Neuberechnung.
+ * Body: { manualMuscleTemplate: string | null }. Gilt nur für Kraft-Einheiten
+ * ohne erkannte Garmin-Übungen; mit erkannten Sätzen zählen immer die Sätze
+ * (lastenKrafteinheit in lib/engine/muscle.ts). Danach Neuberechnung.
  */
 export async function PATCH(
   req: NextRequest,

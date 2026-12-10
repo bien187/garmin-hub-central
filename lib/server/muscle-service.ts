@@ -5,9 +5,8 @@ import { trimpFuerEinheit } from "@/lib/engine/trimp";
 import {
   Lasten,
   kraftSatzAusZeile,
-  lastenAusKraft,
   lastenAusLauf,
-  lastenAusTemplate,
+  lastenKrafteinheit,
 } from "@/lib/engine/muscle";
 import { istKraft, istLauf, istLaufMitZusatzlast } from "./compute";
 
@@ -61,13 +60,12 @@ export async function ladeMuskelBeitraege(tage = 7): Promise<MuskelBeitrag[]> {
         hrMax: profil.hfMax,
       });
       const eigene = saetze.filter((s) => s.activityId === a.id);
-      if (a.manualMuscleTemplate) {
-        lasten = lastenAusTemplate(a.manualMuscleTemplate, trimp);
-      } else if (eigene.length > 0) {
-        lasten = lastenAusKraft(eigene.map(kraftSatzAusZeile), profil.gewichtKg);
-      } else {
-        lasten = lastenAusTemplate("ganzkoerper", trimp);
-      }
+      lasten = lastenKrafteinheit({
+        saetze: eigene.map(kraftSatzAusZeile),
+        template: a.manualMuscleTemplate,
+        trimp,
+        koerpergewichtKg: profil.gewichtKg,
+      });
     } else if (istLauf(a.typ) || (a.distanzM ?? 0) > 500) {
       const trimp = trimpFuerEinheit({
         dauerS: a.dauerS,
