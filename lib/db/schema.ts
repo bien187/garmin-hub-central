@@ -63,7 +63,9 @@ export const activityStreams = pgTable("activity_streams", {
 export const strengthSets = pgTable("strength_sets", {
   id: text("id").primaryKey(), // `${activityId}-${index}`
   activityId: bigint("activity_id", { mode: "number" }).notNull(),
-  uebungName: text("uebung_name").notNull(), // Garmin-Exercise-Key
+  uebungName: text("uebung_name").notNull(), // Garmin-Kategorie (z. B. TRICEPS_EXTENSION)
+  /** genauer Garmin-Übungsname, z. B. OVERHEAD_TRICEPS_EXTENSION (Branch ben, drizzle/ben/0001) */
+  garminName: text("garmin_name"),
   saetze: integer("saetze").notNull().default(1),
   wdh: integer("wdh"),
   gewichtKg: doublePrecision("gewicht_kg"),

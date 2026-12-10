@@ -23,11 +23,13 @@ import type { SkiAnalyse } from "@/lib/engine/ski-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
 import {
+  kraftSatzAusZeile,
   lastenAusKraft,
   lastenAusTemplate,
   MUSKEL_NAME,
   MUSKEL_TEMPLATES,
   MuskelId,
+  uebungAnzeigeName,
 } from "@/lib/engine/muscle";
 import type { ZonenSatz } from "@/lib/hr-zonen";
 import {
@@ -64,6 +66,8 @@ interface DetailDaten {
   saetze: {
     id: string;
     uebungName: string;
+    /** genauer Garmin-Übungsname (fehlt in älteren Daten) */
+    garminName?: string | null;
     saetze: number;
     wdh: number | null;
     gewichtKg: number | null;
@@ -185,15 +189,7 @@ export function ActivityDetail({ id }: { id: string }) {
     : a.manualMuscleTemplate
       ? lastenAusTemplate(a.manualMuscleTemplate, 60)
       : daten.saetze.length > 0
-        ? lastenAusKraft(
-            daten.saetze.map((s) => ({
-              uebungKey: s.uebungName,
-              saetze: s.saetze,
-              wdh: s.wdh,
-              gewichtKg: s.gewichtKg,
-            })),
-            88
-          )
+        ? lastenAusKraft(daten.saetze.map(kraftSatzAusZeile), 88)
         : lastenAusTemplate("ganzkoerper", 55);
 
   return (
@@ -502,7 +498,7 @@ export function ActivityDetail({ id }: { id: string }) {
                   {daten.saetze.map((s) => (
                     <tr key={s.id} className="border-t border-border/60">
                       <td className="py-1.5">
-                        {s.uebungName.replaceAll("_", " ").toLowerCase()}
+                        {uebungAnzeigeName(s.garminName, s.uebungName)}
                       </td>
                       <td className="stat-mono py-1.5 text-right">{s.wdh ?? "–"}</td>
                       <td className="stat-mono py-1.5 text-right">

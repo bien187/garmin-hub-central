@@ -205,40 +205,82 @@ def _lade_streams(con, garmin, activity_id):
             )
 
 
-def _lade_kraft_saetze(con, garmin, activity_id):
+KRAFT_LEER_MAX = 200
+
+
+def _ist_kraft_typ(typ: str) -> bool:
+    return "strength" in typ or "fitness" in typ
+
+
+def _kraft_leer(con) -> list:
+    """Kraft-Aktivitäten, für die Garmin nachweislich keine Sätze hat (nicht bei jedem Sync neu fragen)."""
+    return list((dbmod.get_sync_state(con, "kraft_leer") or {}).get("ids") or [])
+
+
+def _lade_kraft_saetze(con, garmin, activity_id) -> bool:
+    """Sätze einer Kraft-Aktivität holen und die gespeicherten ERSETZEN.
+
+    Gespeichert wird die wahrscheinlichste Erkennung — bei in Garmin Connect
+    angegebenen Übungen ist das deine Angabe (probability 100):
+    uebung_name = Kategorie (Muskel-Zuordnung, Plan-Kennwerte),
+    garmin_name = genauer Übungsname (Anzeige, Intensität je Übung).
+    Löschen + Einfügen in einer Transaktion: in Garmin gelöschte oder
+    umbenannte Sätze verschwinden; scheitert etwas, bleibt der alte Stand.
+    Rückgabe: Abruf und Speichern erfolgreich?
+    """
     try:
         data = garmin.get_activity_exercise_sets(activity_id)
     except Exception:
-        return
+        return False
     _pause()
-    sets = (data or {}).get("exerciseSets") or []
-    i = 0
-    for s in sets:
+    zeilen = []
+    for s in (data or {}).get("exerciseSets") or []:
         if (s.get("setType") or "").upper() != "ACTIVE":
             continue
         exercises = s.get("exercises") or []
         kategorie = None
+        name = None
         if exercises:
             beste = max(exercises, key=lambda e: e.get("probability") or 0)
             kategorie = beste.get("category") or beste.get("name")
+            name = beste.get("name") or None
         gewicht = s.get("weight")
-        con.run(
-            """
-            INSERT INTO strength_sets (id, activity_id, uebung_name, saetze,
-                wdh, gewicht_kg, dauer_s)
-            VALUES (:id, :aid, :uebung, 1, :wdh, :gewicht, :dauer)
-            ON CONFLICT (id) DO UPDATE SET
-                uebung_name = excluded.uebung_name, wdh = excluded.wdh,
-                gewicht_kg = excluded.gewicht_kg, dauer_s = excluded.dauer_s
-            """,
-            id=f"{activity_id}-{i}",
-            aid=activity_id,
-            uebung=kategorie or "UNKNOWN",
-            wdh=s.get("repetitionCount"),
-            gewicht=(gewicht / 1000.0) if gewicht else None,
-            dauer=s.get("duration"),
+        zeilen.append(
+            {
+                "id": f"{activity_id}-{len(zeilen)}",
+                "aid": activity_id,
+                "uebung": kategorie or "UNKNOWN",
+                "name": name,
+                "wdh": s.get("repetitionCount"),
+                "gewicht": (gewicht / 1000.0) if gewicht else None,
+                "dauer": s.get("duration"),
+            }
         )
-        i += 1
+    try:
+        con.run("START TRANSACTION")
+        con.run("DELETE FROM strength_sets WHERE activity_id = :aid", aid=activity_id)
+        for z in zeilen:
+            con.run(
+                """
+                INSERT INTO strength_sets (id, activity_id, uebung_name, garmin_name,
+                    saetze, wdh, gewicht_kg, dauer_s)
+                VALUES (:id, :aid, :uebung, :name, 1, :wdh, :gewicht, :dauer)
+                """,
+                **z,
+            )
+        con.run("COMMIT")
+    except Exception:  # noqa: BLE001
+        try:
+            con.run("ROLLBACK")
+        except Exception:  # noqa: BLE001
+            pass
+        return False
+    # Ohne Sätze merken, damit der Sync nicht jedes Mal erneut fragt
+    leer = [i for i in _kraft_leer(con) if i != activity_id]
+    if not zeilen:
+        leer = (leer + [activity_id])[-KRAFT_LEER_MAX:]
+    dbmod.set_sync_state(con, "kraft_leer", {"ids": leer})
+    return True
 
 
 def _hat_kraft_saetze(con, activity_id) -> bool:
@@ -260,10 +302,20 @@ def _verarbeite_aktivitaet(con, garmin, a):
             pass  # Streams sind optional — Summary ist gesichert
     # Sätze nur bei neuen/geänderten Aktivitäten nachladen: Korrigierte Sätze
     # in Garmin ändern auch die Summary (summarizedExerciseSets, totalSets).
-    if ("strength" in typ or "fitness" in typ) and (
-        geaendert or not _hat_kraft_saetze(con, aid)
-    ):
+    if _ist_kraft_typ(typ) and (geaendert or not _hat_kraft_saetze(con, aid)):
         _lade_kraft_saetze(con, garmin, aid)
+
+
+def _kraft_nachladen_noetig(con, typ, aid, geaendert) -> bool:
+    """Bekannte Kraft-Aktivität: Sätze erneut holen, wenn Garmin die Aktivität
+    geändert hat (z. B. Übungen in Garmin Connect korrigiert) oder noch keine
+    Sätze gespeichert sind (früherer Abruf gescheitert) — nicht aber, wenn
+    Garmin nachweislich keine Sätze hat."""
+    if not _ist_kraft_typ(typ):
+        return False
+    if geaendert:
+        return True
+    return not _hat_kraft_saetze(con, aid) and aid not in _kraft_leer(con)
 
 
 def sync_activities(con, garmin) -> dict:
@@ -311,10 +363,13 @@ def sync_activities(con, garmin) -> dict:
                 "SELECT 1 FROM activities WHERE id = :id", id=a["activityId"]
             )
             if existiert:
-                # Bekannt: nur die Zusammenfassung aktualisieren, ohne erneute
-                # Garmin-Aufrufe — sonst frisst eine wiederholte Seite das
-                # Zeitbudget und der Sync kommt nie über sie hinaus.
-                _aktivitaet_upsert(con, a)
+                # Bekannt: nur die Zusammenfassung aktualisieren — ausser bei
+                # Kraft-Aktivitäten, deren Sätze sich geändert haben oder fehlen
+                # (ein Request, nur dann; danach ist der Stand wieder aktuell)
+                geaendert = _aktivitaet_upsert(con, a)
+                typ = (a.get("activityType") or {}).get("typeKey", "")
+                if _kraft_nachladen_noetig(con, typ, a["activityId"], geaendert):
+                    _lade_kraft_saetze(con, garmin, a["activityId"])
             else:
                 _verarbeite_aktivitaet(con, garmin, a)
             verarbeitet += 1

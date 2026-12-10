@@ -10,6 +10,7 @@ import { effizienzIndex } from "@/lib/engine/efficiency";
 import { bestEffort, fuenfKmPrognose } from "@/lib/engine/riegel";
 import {
   LastEreignis,
+  kraftSatzAusZeile,
   lastenAusKraft,
   lastenAusLauf,
   lastenAusTemplate,
@@ -251,15 +252,7 @@ export async function recomputeAll(): Promise<void> {
       } else if (list.length > 0) {
         ereignisse.push({
           zeitpunktMs,
-          lasten: lastenAusKraft(
-            list.map((s) => ({
-              uebungKey: s.uebungName,
-              saetze: s.saetze || 1,
-              wdh: s.wdh,
-              gewichtKg: s.gewichtKg,
-            })),
-            profil.gewichtKg
-          ),
+          lasten: lastenAusKraft(list.map(kraftSatzAusZeile), profil.gewichtKg),
         });
       } else if (bodyweightProAktivitaet.has(a.id)) {
         // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen

@@ -4,6 +4,7 @@ import { ladeProfil } from "@/lib/profile";
 import { trimpFuerEinheit } from "@/lib/engine/trimp";
 import {
   Lasten,
+  kraftSatzAusZeile,
   lastenAusKraft,
   lastenAusLauf,
   lastenAusTemplate,
@@ -63,15 +64,7 @@ export async function ladeMuskelBeitraege(tage = 7): Promise<MuskelBeitrag[]> {
       if (a.manualMuscleTemplate) {
         lasten = lastenAusTemplate(a.manualMuscleTemplate, trimp);
       } else if (eigene.length > 0) {
-        lasten = lastenAusKraft(
-          eigene.map((s) => ({
-            uebungKey: s.uebungName,
-            saetze: s.saetze || 1,
-            wdh: s.wdh,
-            gewichtKg: s.gewichtKg,
-          })),
-          profil.gewichtKg
-        );
+        lasten = lastenAusKraft(eigene.map(kraftSatzAusZeile), profil.gewichtKg);
       } else {
         lasten = lastenAusTemplate("ganzkoerper", trimp);
       }

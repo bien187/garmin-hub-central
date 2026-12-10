@@ -240,3 +240,49 @@ describe("erschoepfungFarbe", () => {
     expect(erschoepfungsStufe(Number.NaN).id).toBe("frisch");
   });
 });
+
+/* ---- Issue #4: genaue Garmin-Namen statt nur Kategorien ---- */
+import { kraftSatzAusZeile, mappeGarminUebung, uebungAnzeigeName } from "../muscle";
+
+describe("Garmin-Übungen mit genauem Namen (Issue #4)", () => {
+  /** Gym vom 8.12.: drei Trizeps-Übungen, die Garmin alle als TRICEPS_EXTENSION kategorisiert */
+  const zeilen = [
+    ...Array(3).fill({ uebungName: "TRICEPS_EXTENSION", garminName: "TRICEPS_PRESSDOWN", saetze: 1, wdh: 10, gewichtKg: 40 }),
+    ...Array(3).fill({ uebungName: "TRICEPS_EXTENSION", garminName: "BENCH_DIP", saetze: 1, wdh: 10, gewichtKg: null }),
+    ...Array(3).fill({ uebungName: "TRICEPS_EXTENSION", garminName: "OVERHEAD_TRICEPS_EXTENSION", saetze: 1, wdh: 10, gewichtKg: 20 }),
+  ];
+
+  it("Muskel-Zuordnung: bekannter genauer Name vor Kategorie, sonst Kategorie", () => {
+    expect(mappeGarminUebung("OVERHEAD_TRICEPS_EXTENSION", "TRICEPS_EXTENSION").haupt).toContain("trizeps");
+    expect(mappeGarminUebung("BENCH_DIP", "TRICEPS_EXTENSION").haupt).toContain("trizeps");
+    expect(mappeGarminUebung("DIP", "PUSH_UP").haupt).toEqual(["trizeps", "brust"]); // DIP genau bekannt
+    expect(mappeGarminUebung(null, "LAT_PULLDOWN").haupt).toEqual(["oberer_ruecken_lat"]);
+    expect(mappeGarminUebung("CABLE_THING", "UNKNOWN")).toEqual(mappeUebung("CABLE_THING"));
+  });
+
+  it("jede Übung misst sich an ihrem eigenen Topgewicht — leichte Übungen zählen nicht als Aufwärmen", () => {
+    const neu = lastenAusKraft(zeilen.map(kraftSatzAusZeile), 88);
+    // bisher: alles unter der Kategorie → Trizeps über Kopf (20 kg) galt neben Dips (≈53 kg Ersatz) als Aufwärmen
+    const alt = lastenAusKraft(zeilen.map((z) => ({ uebungKey: z.uebungName, saetze: 1, wdh: z.wdh, gewichtKg: z.gewichtKg })), 88);
+    expect(neu.trizeps!).toBeGreaterThan(alt.trizeps! * 1.2);
+    expect(neu.trizeps!).toBeGreaterThanOrEqual(80);
+    const staerkster = Object.entries(neu).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0][0];
+    expect(staerkster).toBe("trizeps");
+  });
+
+  it("ältere Zeilen ohne genauen Namen funktionieren wie bisher", () => {
+    expect(kraftSatzAusZeile({ uebungName: "CURL", saetze: 2, wdh: 8, gewichtKg: 14 })).toEqual({
+      uebungKey: "CURL",
+      kategorie: "CURL",
+      saetze: 2,
+      wdh: 8,
+      gewichtKg: 14,
+    });
+  });
+
+  it("Anzeigename wie in Garmin", () => {
+    expect(uebungAnzeigeName("OVERHEAD_TRICEPS_EXTENSION", "TRICEPS_EXTENSION")).toBe("Overhead Triceps Extension");
+    expect(uebungAnzeigeName(null, "LAT_PULLDOWN")).toBe("Lat Pulldown");
+    expect(uebungAnzeigeName(null, "UNKNOWN")).toBe("Unbekannte Übung");
+  });
+});

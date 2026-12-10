@@ -8,7 +8,7 @@ import {
   effizienzIndex,
   zonenVerteilung,
 } from "@/lib/engine/efficiency";
-import { mappeUebung, MUSKEL_TEMPLATES } from "@/lib/engine/muscle";
+import { mappeGarminUebung, MUSKEL_TEMPLATES } from "@/lib/engine/muscle";
 import { requireSession } from "@/lib/api";
 import { recomputeAll } from "@/lib/server/compute";
 import { analysiereRadfahrt, istRadTyp } from "@/lib/engine/rad-analyse";
@@ -124,7 +124,7 @@ export async function GET(
     streams: streams ?? null,
     saetze: saetze.map((s) => ({
       ...s,
-      muskelgruppen: s.muskelgruppen ?? mappeUebung(s.uebungName).haupt,
+      muskelgruppen: s.muskelgruppen ?? mappeGarminUebung(s.garminName, s.uebungName).haupt,
     })),
     metriken: {
       gapPaceSKm: gap?.gapPaceSKm ?? null,

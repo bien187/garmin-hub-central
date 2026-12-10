@@ -149,10 +149,54 @@ export function mappeUebung(exerciseKey: string): UebungsMapping {
 export type Lasten = Partial<Record<MuskelId, number>>;
 
 export interface KraftSatz {
+  /** Übung (genauer Garmin-Name, sonst Kategorie) — Bezug für die relative Intensität */
   uebungKey: string;
+  /** Garmin-Kategorie für die Muskel-Zuordnung; fehlt sie, zählt uebungKey */
+  kategorie?: string | null;
   saetze: number;
   wdh: number | null;
   gewichtKg: number | null;
+}
+
+/**
+ * Muskel-Zuordnung einer Garmin-Übung: ein bekannter genauer Name hat
+ * Vorrang, sonst die Kategorie (robuster als eine Namens-Heuristik —
+ * z. B. OVERHEAD_TRICEPS_EXTENSION, BENCH_DIP → Kategorie TRICEPS_EXTENSION).
+ */
+export function mappeGarminUebung(name: string | null | undefined, kategorie: string | null | undefined): UebungsMapping {
+  const n = (name ?? "").toUpperCase();
+  if (n && EXERCISE_MAPPING[n]) return EXERCISE_MAPPING[n];
+  if (kategorie && kategorie.toUpperCase() !== "UNKNOWN") return mappeUebung(kategorie);
+  return mappeUebung(n);
+}
+
+/** Zeile aus strength_sets → Satz für lastenAusKraft (genauer Name + Kategorie) */
+export function kraftSatzAusZeile(s: {
+  uebungName: string;
+  garminName?: string | null;
+  saetze: number | null;
+  wdh: number | null;
+  gewichtKg: number | null;
+}): KraftSatz {
+  return {
+    uebungKey: s.garminName || s.uebungName,
+    kategorie: s.uebungName,
+    saetze: s.saetze || 1,
+    wdh: s.wdh,
+    gewichtKg: s.gewichtKg,
+  };
+}
+
+/** Übungsname wie in Garmin: genauer Name vor Kategorie, lesbar („Overhead Triceps Extension") */
+export function uebungAnzeigeName(garminName: string | null | undefined, uebungName: string): string {
+  const roh = (garminName || uebungName || "").trim();
+  if (!roh || roh.toUpperCase() === "UNKNOWN") return "Unbekannte Übung";
+  return roh
+    .toLowerCase()
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
 }
 
 /** Referenz: so viele harte Sätze auf einen Muskel = volle Erschöpfung */
@@ -213,7 +257,7 @@ export function lastenAusKraft(
   const lasten: Lasten = {};
   for (const s of saetze) {
     const key = (s.uebungKey || "").toUpperCase();
-    const mapping = mappeUebung(s.uebungKey);
+    const mapping = s.kategorie !== undefined ? mappeGarminUebung(s.uebungKey, s.kategorie) : mappeUebung(s.uebungKey);
     const g = s.gewichtKg != null && s.gewichtKg > 0 ? s.gewichtKg : ersatzgewicht;
     const spitze = topGewicht.get(key) ?? g;
     const relativ = spitze > 0 ? g / spitze : 1;
