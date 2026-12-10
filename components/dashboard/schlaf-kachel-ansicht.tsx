@@ -2,6 +2,7 @@ import { AppLink as Link } from "@/components/basis-pfad";
 import { Abschnitt } from "@/components/ui/kachel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NachtUeberblick } from "@/components/schlaf/nacht-ueberblick";
+import { NickerchenZeile } from "@/components/schlaf/nickerchen-zeile";
 import { ScoreRing } from "@/components/schlaf/score-ring";
 import { formatDauer } from "@/lib/engine/schlaf";
 import { formatDatumLang } from "@/lib/format";
@@ -65,6 +66,7 @@ export function SchlafKachelAnsicht({ detail, heute }: { detail: SchlafDetail | 
               {z.startUhr && z.endeUhr ? `${z.startUhr} – ${z.endeUhr}` : "Zeitraum nicht verfügbar"}
               {z.effizienzProz != null && ` · Effizienz ${Math.round(z.effizienzProz)} %`}
             </div>
+            <NickerchenZeile nickerchenS={z.nickerchenS} tagesschlafS={z.tagesschlafS} />
             <div className={cn("mt-1 text-xs", abw7 != null && abw7 <= -10 ? "text-status-orange" : "text-dim-foreground")}>
               {abw7 != null
                 ? `${abw7 > 0 ? "+" : abw7 < 0 ? "−" : "±"}${Math.abs(abw7)} % vs. Ø 7 Nächte${dauer7?.mittel7 != null ? ` (${formatDauer(dauer7.mittel7)})` : ""}`

@@ -47,6 +47,8 @@ Rückweg: Branch Tracking wieder auf `athlete/me`, Ignored Build Step auf
 | CSP `upgrade-insecure-requests` nur in Produktion (Safari-Dev-Server) | `middleware.ts` |
 | Skitage: eigene Sportart „Ski“ und Datenseite (Abfahrten, Lift, Pausen, km/h, Höhen) statt Laufmetriken | `lib/engine/ski-analyse.ts`, `components/activities/detail/ski-abschnitt.tsx`, `app/api/activities/[id]/route.ts`, Liste: Hm ↓ statt Pace |
 | Kombinierter Sync (ein Bridge-Aufruf für alle Typen, Historien ohne Blockade), Fehlergrenzen und App-Fehlerprotokoll | `api/_lib/sync_logic.py` (`sync_mehrere`), `components/dashboard/sync-button.tsx`, `app/error.tsx`, `app/global-error.tsx`, `/api/fehler` — Details in `docs/ARCHITEKTUR.md` |
+| Muskelstatus mit genauen Garmin-Übungsnamen; Sätze nach Korrektur in Garmin Connect neu geholt (Issue #4) | `api/_lib/sync_logic.py` (`_lade_kraft_saetze`), `strength_sets.garmin_name` (`drizzle/ben/0001`), `lib/engine/muscle.ts` |
+| Nickerchen im Tagesschlaf und auf der Schlafseite (Issue #3) | `lib/engine/schlaf.ts`, `lib/server/sleep-service.ts`, `components/schlaf/nickerchen-zeile.tsx`, `docs/SCHLAF.md` |
 
 ## Entfernt: Gym-Bereich (09.12.2026)
 

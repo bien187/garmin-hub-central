@@ -51,6 +51,8 @@ export interface SchlafNachtDaten {
   effizienzProz: number | null;
   /** Ruhepuls der Nacht (get_sleep_data.restingHeartRate bzw. daily_health) */
   ruhepuls: number | null;
+  /** Nickerchen des Tages in s (dailySleepDTO.napTimeSeconds): 0 = keins, null/fehlt = unbekannt */
+  nickerchenS?: number | null;
   hrvBaseline: HrvBaseline | null;
   /** Garmins persönliche Zielbereiche der Phasenanteile in % (sleepScores.*Percentage) */
   richtwerte: Partial<Record<"tief" | "leicht" | "rem", Bereich>> | null;
@@ -70,6 +72,27 @@ export interface SchlafKernwerte {
   tiefAnteilProz: number | null;
   tiefS: number | null;
   garminScore: number | null;
+  /** Nickerchen des Tages in s (0 = keins, null/fehlt = unbekannt) */
+  nickerchenS?: number | null;
+}
+
+/**
+ * Nickerchen des Tages aus der Garmin-Antwort (get_sleep_data →
+ * dailySleepDTO.napTimeSeconds, an den Fixtures geprüft). 0 = keins;
+ * fehlt das Feld oder ist es unplausibel → null (nie geraten).
+ */
+export function nickerchenAusRaw(raw: unknown): number | null {
+  if (!raw || typeof raw !== "object") return null;
+  const dto = (raw as { dailySleepDTO?: unknown }).dailySleepDTO;
+  if (!dto || typeof dto !== "object") return null;
+  const v = (dto as { napTimeSeconds?: unknown }).napTimeSeconds;
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 && n < 12 * 3600 ? n : null;
+}
+
+/** Tagesschlaf = Nacht + Nickerchen (ohne Nachtwert → null) */
+export function tagesschlafS(dauerS: number | null | undefined, nickerchenS: number | null | undefined): number | null {
+  return dauerS == null ? null : dauerS + (nickerchenS ?? 0);
 }
 
 export interface SchlafKontext {
@@ -92,7 +115,7 @@ export type Richtung = "hoch" | "runter" | "gleich";
 export type Bewertung = "gut" | "schlecht" | "neutral";
 
 export interface VergleichsWert {
-  metrik: keyof Omit<SchlafKernwerte, "datum" | "tiefS">;
+  metrik: keyof Omit<SchlafKernwerte, "datum" | "tiefS" | "nickerchenS">;
   label: string;
   einheit: string;
   heute: number | null;
@@ -141,6 +164,10 @@ export interface SchlafAnalyse {
     aufwachUhr: string | null;
     anzahlWachphasen: number | null;
     laengsteWachphaseS: number | null;
+    /** Nickerchen des Tages in s (0 = keins, null = unbekannt) */
+    nickerchenS: number | null;
+    /** Nacht + Nickerchen */
+    tagesschlafS: number | null;
   };
   phasen: Record<PhasenName, PhasenAnteil>;
   hr: {
@@ -218,6 +245,12 @@ export function formatDauer(s: number | null): string {
   if (s == null) return "–";
   const min = Math.round(s / 60);
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
+}
+
+/** Kurze Dauern (Nickerchen): unter einer Stunde „25 min", sonst wie formatDauer */
+export function formatKurzDauer(s: number | null): string {
+  if (s == null) return "–";
+  return s < 3600 ? `${Math.round(s / 60)} min` : formatDauer(s);
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -328,6 +361,8 @@ export function analysiereZusammenfassung(n: SchlafNachtDaten): SchlafAnalyse["z
     aufwachUhr: uhrzeit(letzterSchlaf),
     anzahlWachphasen: n.anzahlWachphasen ?? (seg.length ? wachInnen.length : null),
     laengsteWachphaseS: laengste,
+    nickerchenS: n.nickerchenS ?? null,
+    tagesschlafS: tagesschlafS(dauerS, n.nickerchenS),
   };
 }
 
@@ -554,6 +589,7 @@ export function kernwerte(
     tiefAnteilProz: ph.tief.prozent,
     tiefS: n.tiefS ?? (ph.tief.minuten == null ? null : ph.tief.minuten * 60),
     garminScore: n.garminScore,
+    nickerchenS: n.nickerchenS ?? null,
   };
 }
 
@@ -760,11 +796,11 @@ export function empfehlungen(
         : "Taper-Phase: Schlaf ist jetzt der wichtigste Erholungsfaktor. Ziel sind 8 h im Bett und ein fester Rhythmus bis zur EP."
     );
   }
-  // < 7 h in den letzten drei Nächten (heute + zwei Vornächte, alle mit Wert)
+  // < 7 h Tagesschlaf (Nacht + Nickerchen) an den letzten drei Tagen (heute + zwei Vortage, alle mit Wert)
   const vornaechte = historie
     .filter((h) => h.datum < heute.datum && h.datum >= addTage(heute.datum, -2))
-    .map((h) => h.dauerS);
-  const drei = [heute.dauerS, ...vornaechte];
+    .map((h) => tagesschlafS(h.dauerS, h.nickerchenS));
+  const drei = [tagesschlafS(heute.dauerS, heute.nickerchenS), ...vornaechte];
   if (drei.length === 3 && drei.every((d) => d != null && d < 7 * 3600)) {
     out.push(
       hart
@@ -827,7 +863,11 @@ export function auffaelligkeiten(a: SchlafAnalyse): string[] {
 function fazitSatz(a: SchlafAnalyse): string {
   const z = a.zusammenfassung;
   if (z.dauerS == null) return "Für diese Nacht liegen keine verwertbaren Schlafdaten vor.";
-  const teile = [`${formatDauer(z.dauerS)} geschlafen`];
+  const teile = [
+    z.nickerchenS != null && z.nickerchenS >= 60
+      ? `${formatDauer(z.dauerS)} geschlafen + ${formatKurzDauer(z.nickerchenS)} Nickerchen`
+      : `${formatDauer(z.dauerS)} geschlafen`,
+  ];
   if (z.effizienzProz != null) teile.push(`Effizienz ${Math.round(z.effizienzProz)} %`);
   const d7 = a.vergleich.find((v) => v.metrik === "dauerS");
   let vergleich = "";
@@ -981,6 +1021,7 @@ export function nachtAusRaw(
       einschlafzeitS: normalisiert.nacht.einschlafzeitS,
       effizienzProz: normalisiert.nacht.effizienzProz,
       ruhepuls: positiv(r.restingHeartRate),
+      nickerchenS: nickerchenAusRaw(r),
       hrvBaseline: normalisiert.nacht.hrvBaseline,
       richtwerte: richtwerteAusScores(scores),
       epochen: normalisiert.epochen,

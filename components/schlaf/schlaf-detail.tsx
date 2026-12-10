@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/diagramm";
 import { PhasenBalken } from "./phasen-balken";
 import { ScoreRing } from "./score-ring";
+import { NickerchenZeile } from "./nickerchen-zeile";
 import { NachtUeberblick } from "./nacht-ueberblick";
 
 /* ------------------------------------------------------------------ */
@@ -395,6 +396,7 @@ function KopfKarte({ d }: { d: Detail | null }) {
               {z.startUhr && z.endeUhr ? `Im Bett ${z.startUhr}–${z.endeUhr}` : "Bettzeit nicht verfügbar"}
               {z.bettzeitS != null && ` · ${formatDauer(z.bettzeitS)}`}
             </div>
+            <NickerchenZeile nickerchenS={z.nickerchenS} tagesschlafS={z.tagesschlafS} />
             <div className="mt-1 text-xs text-dim-foreground">Garmin Sleep Score</div>
           </div>
         </div>
