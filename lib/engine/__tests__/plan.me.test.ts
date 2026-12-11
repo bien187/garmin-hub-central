@@ -69,29 +69,40 @@ describe("generiereWochenplan — fester Wochenrhythmus", () => {
   });
 });
 
-describe("Intervall-Schwerpunkt wechselt mit der Blockwoche", () => {
-  const quali = (blockWoche: 1 | 2 | 3 | 4) =>
-    generiereWochenplan({ ...basis, blockWoche }).einheiten.find((e) => e.datum === "2026-11-24")!;
+describe("Intervalle: norwegisches 4×4, vereinzelt Abwechslung", () => {
+  const quali = (blockWoche: 1 | 2 | 3 | 4, extra: Partial<PlanInput> = {}) =>
+    generiereWochenplan({ ...basis, ...extra, blockWoche }).einheiten.find((e) => e.datum === "2026-11-24")!;
+  const kern = (e: ReturnType<typeof quali>) => e.struktur!.schritte!.find((s) => s.art === "wiederholung")!;
 
-  it("Woche 1: VO₂max 5×3 Min", () => {
-    const e = quali(1);
+  it.each([1, 2, 3] as const)("Aufbauwoche %i: 4 × 4 Min bei 85–95 %% HFmax, 3 Min aktive Pause", (w) => {
+    const e = quali(w);
     expect(e.typ).toBe("intervalle");
-    expect(e.titel).toContain("5×3 Min");
+    expect(e.titel).toBe("Norwegisches 4×4");
+    const wdh = kern(e);
+    expect(wdh.wiederholungen).toBe(4);
+    // HFmax 197 (Obergrenze Zone 5): 85 % = 167, 95 % = 187
+    expect(wdh.schritte![0]).toMatchObject({ art: "intervall", dauerTyp: "zeit", dauerWert: 240, ziel: { typ: "hr", vonBpm: 167, bisBpm: 187 } });
+    expect(wdh.schritte![1]).toMatchObject({ art: "erholung", dauerTyp: "zeit", dauerWert: 180 });
+    expect(e.beschreibung).toContain("167–187 bpm");
   });
-  it("Woche 2: Hügel-Intervalle", () => {
-    expect(quali(2).typ).toBe("huegel_intervalle");
+
+  it("über den Puls gesteuert — auch wenn Paces bekannt sind, kein Pace-Ziel", () => {
+    const paces = { intervall: 240, rennpace5k: 250 } as unknown as PlanInput["paces"];
+    const ziel = kern(quali(1, { paces })).schritte![0].ziel;
+    expect(ziel).toEqual({ typ: "hr", vonBpm: 167, bisBpm: 187 });
   });
-  it("Woche 3: Tempo 5×1 km mit Distanz-Wiederholungen", () => {
-    const e = quali(3);
-    expect(e.titel).toContain("5×1 km");
-    const wdh = e.struktur!.schritte!.find((s) => s.art === "wiederholung")!;
-    expect(wdh.wiederholungen).toBe(5);
-    expect(wdh.schritte![0]).toMatchObject({ dauerTyp: "distanz", dauerWert: 1000 });
+
+  it("dauert mit Ein- und Auslaufen rund 43 Min", () => {
+    expect(geplanteDauerS(quali(1).struktur, 330)).toBe(600 + 4 * (240 + 180) + 300);
   });
-  it("Woche 4 (Entlastung): nur lockere Spitzen, Umfang −30 %, weniger Gym-Sätze", () => {
+
+  it("Woche 4 (Entlastung): 3 Intervalle bei gleicher Intensität, Umfang −30 %, weniger Gym-Sätze", () => {
+    const e = quali(4);
+    expect(e.titel).toContain("Norwegisches 4×4");
+    expect(kern(e).wiederholungen).toBe(3);
+    expect(kern(e).schritte![0].ziel).toEqual({ typ: "hr", vonBpm: 167, bisBpm: 187 });
     const normal = generiereWochenplan(basis);
     const entlastung = generiereWochenplan({ ...basis, blockWoche: 4 });
-    expect(quali(4).titel).toContain("4×60 s");
     expect(entlastung.hinweise.some((h) => h.includes("Entlastungswoche"))).toBe(true);
     const saetze = (p: typeof normal) =>
       p.einheiten
@@ -99,6 +110,51 @@ describe("Intervall-Schwerpunkt wechselt mit der Blockwoche", () => {
         .flatMap((e) => e.struktur!.uebungen!)
         .reduce((s, u) => s + u.saetze, 0);
     expect(saetze(entlastung)).toBeLessThan(saetze(normal));
+  });
+
+  it("ohne Abwechslung keine andere Intervallform — in keiner Blockwoche und keiner Lage", () => {
+    const lagen: Partial<PlanInput>[] = [{}, { muscleState: { quadrizeps: 80 } }, { readiness: 20 }, { acwr: 1.5 }, { vorwocheLaufMin: 300 }];
+    for (const w of [1, 2, 3, 4] as const)
+      for (const lage of lagen) {
+        const plan = generiereWochenplan({ ...basis, ...lage, blockWoche: w });
+        for (const e of plan.einheiten) {
+          expect(e.typ).not.toBe("huegel_intervalle");
+          expect(e.titel).not.toMatch(/Hügel|Tempo|Spitzen|5×3|5×1/);
+          if (e.typ === "intervalle") expect(e.titel).toMatch(/^Norwegisches 4×4/);
+        }
+      }
+  });
+
+  it("Abwechslung Hügel: 8 × 75 s bergauf, als Hügel-Einheit (Beinbelastung)", () => {
+    const e = quali(3, { intervallForm: "huegel" });
+    expect(e.typ).toBe("huegel_intervalle");
+    expect(e.titel).toBe("Hügel-Intervalle 8×75 s");
+    expect(kern(e)).toMatchObject({ wiederholungen: 8 });
+    expect(e.beschreibung).toContain("einmal pro Block");
+  });
+
+  it("Abwechslung Tempo: 5 × 1 km als Distanz-Wiederholungen", () => {
+    const e = quali(3, { intervallForm: "tempo" });
+    expect(e.titel).toBe("Tempo 5×1 km");
+    expect(kern(e).wiederholungen).toBe(5);
+    expect(kern(e).schritte![0]).toMatchObject({ dauerTyp: "distanz", dauerWert: 1000 });
+  });
+
+  it("Abwechslung Spitzen: nur in der Entlastung, 4 × 60 s, wenig Belastung", () => {
+    const e = quali(4, { intervallForm: "spitzen" });
+    expect(e.titel).toBe("Lockere Spitzen 4×60 s");
+    expect(kern(e)).toMatchObject({ wiederholungen: 4 });
+    expect(e.erwarteterTrimp).toBeLessThan(quali(4).erwarteterTrimp!);
+  });
+
+  it("Bedarfsregeln gelten auch für die Abwechslung (TSB < −20 → Ruhetag statt Hügel)", () => {
+    const plan = generiereWochenplan({ ...basis, blockWoche: 3, intervallForm: "huegel", tsb: -25 });
+    expect(plan.einheiten.some((e) => e.typ === "huegel_intervalle")).toBe(false);
+  });
+
+  it("HFmax kommt aus der Obergrenze von Zone 5 (Garmin-Zonen)", () => {
+    const e = quali(1, { zonen: { ...basis.zonen, z5: { von: 180, bis: 190 } } });
+    expect(kern(e).schritte![0].ziel).toEqual({ typ: "hr", vonBpm: 162, bisBpm: 181 });
   });
 });
 

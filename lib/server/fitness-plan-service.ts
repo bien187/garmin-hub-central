@@ -121,6 +121,7 @@ export async function generiereUndSpeichereWoche(
     let plan = generiereWochenplan({
       wochenstart: montag,
       blockWoche: block.woche,
+      intervallForm: block.intervall,
       vorwocheLaufMin,
       tsb,
       acwr,

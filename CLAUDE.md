@@ -25,6 +25,14 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
   Die Original-Tests (`*.me/joel/jere.test.ts`) nie aufweichen.
 - Ohne `ATHLETE_ID` (bzw. Lock-Datei) startet nichts: `ATHLETE_ID=me pnpm dev`.
 
+### Persönliche Branch `ben`
+
+- Bens Produktion baut `ben` = `athlete/me` + Bens persönliche Anpassungen (4×4-Intervalle,
+  iOS-Icon, CSP-Fix). Gemeinsames kommt nur per `git merge origin/athlete/me` herein; `ben` nie
+  nach `main`/`athlete/*`/`feature/*` mergen. Allgemein Nützliches als `feature/`-PR von `main`.
+- Push nur mit Bens ausdrücklicher Zustimmung. Details: `docs/BEN.md`.
+- Der Gym-Bereich wurde am 09.12.2026 entfernt (Tabellen `gym_*` bleiben ungenutzt in Bens DB).
+
 ### Plan-Familien
 
 - **fitness-block (Ben):** `lib/engine/plan.ts`, `block.ts`, `plan-anpassung.ts`,
@@ -81,7 +89,7 @@ vorschlagen). Neue Migrationen additiv halten (`CREATE TABLE IF NOT EXISTS`,
 - Commit-Messages deutsch: `feat: …`, `fix: …`, `docs: …`, `test: …`.
 - Datum als ISO-String `YYYY-MM-DD`, „heute" in Europe/Zurich (`heuteIso()`, `addTage()`, `tageDiff()` in `lib/format.ts`).
 - Engine (`lib/engine/`) = reine, deterministische Funktionen ohne DB, mit Vitest-Tests in `__tests__/`.
-- Trainingsplan Ben (fitness-block): fester Rhythmus Mo Gym · Di Intervalle · Mi Zone 2 · Do Gym ·
+- Trainingsplan Ben (fitness-block): fester Rhythmus Mo Gym · Di Intervalle (norwegisches 4×4, je Block eine Abwechslung: Hügel/Tempo/Spitzen) · Mi Zone 2 · Do Gym ·
   Fr Ruhe · Sa/So frei (`lib/engine/plan.ts`), 4-Wochen-Block ab `PROGRAMM_START`
   (= `ziel.vorbereitungAb`, `lib/engine/block.ts`). Planwochen davor sind Archiv (neutral,
   schreibgeschützt). In Bens App keine Noten-, Prüfungs- oder EP-Logik; das EP-Modul gehört

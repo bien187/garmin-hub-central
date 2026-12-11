@@ -19,7 +19,8 @@ import {
 import { MuskelId } from "@/lib/engine/muscle";
 import { verlaufSeitTrainingsstart } from '@/lib/engine/fortschritt';
 import type { AerobeLeistung } from '@/lib/engine/aerobe-leistung';
-import { recomputeAll } from './compute';
+import { recomputeAll, recomputeImHintergrundBeanspruchen } from './compute';
+import { after } from 'next/server';
 import { ladeAerobeLeistung } from './aerob-service';
 import { berechneKonsistenz, type Konsistenz } from '@/lib/engine/konsistenz';
 import { gewichtKurzAus, ladeGewicht, type GewichtKurz } from './gewicht-service';
@@ -164,10 +165,21 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
   try {
     const db = getDb();
     const heute = heuteIso();
-    // Auch nach einem Tageswechsel ohne neuen Sync bis heute berechnen.
+    // Nach einem Tageswechsel ohne neuen Sync bis heute nachrechnen — aber NIE
+    // im Seitenaufbau (die Neuberechnung kann die 60-s-Grenze sprengen, dann
+    // scheitert das Neuladen nach dem Sync): jetzt den letzten Stand zeigen,
+    // danach im Hintergrund rechnen (nur eine gleichzeitig, siehe Sperre).
     const [stand] = await db.select({datum:tables.computedDaily.datum}).from(tables.computedDaily)
       .where(lte(tables.computedDaily.datum, heute)).orderBy(desc(tables.computedDaily.datum)).limit(1);
-    if (!stand || stand.datum < heute) await recomputeAll();
+    if (!stand || stand.datum < heute) {
+      if (await recomputeImHintergrundBeanspruchen().catch(() => false)) {
+        try {
+          after(() => recomputeAll().catch(() => {}));
+        } catch {
+          // ausserhalb einer Anfrage (z. B. Demo-Aufnahme): nichts im Hintergrund
+        }
+      }
+    }
     const profil = await ladeProfil();
 
     const montag = montagVon(heute);

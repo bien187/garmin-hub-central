@@ -80,6 +80,8 @@ export default definiereAthlet({
   garmin: { kontoFingerprint: "5eb75f76c8627788" },
   deployment: {
     branch: "athlete/me",
+    // Produktion baut `ben` (= athlete/me + Bens persönliche Anpassungen, docs/BEN.md)
+    persoenlicherBranch: "ben",
     vercelProjekt: "garmin-hub",
     vercelProjektId: "prj_B5oU0uZADSuQeOSIEPiOGX4LjbA8",
     domains: ["garmin-hub.vercel.app"],

@@ -88,6 +88,7 @@ export default definiereAthlet({
   garmin: { kontoFingerprint: "caa480fbe0ab843d" },
   deployment: {
     branch: "athlete/joel",
+    persoenlicherBranch: null,
     vercelProjekt: "garmin-hub-joel",
     vercelProjektId: "prj_MT9dWs26ygVZqLY6iJoBL3EGLbxT",
     domains: ["garmin-hub-joel.vercel.app"],

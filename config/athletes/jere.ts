@@ -116,6 +116,7 @@ export default definiereAthlet({
   garmin: { kontoFingerprint: "354db5bf096954a4" }, // aus dem ersten Produktions-Build (01.12.2026)
   deployment: {
     branch: "athlete/jere",
+    persoenlicherBranch: null,
     vercelProjekt: "garmin-hub-jere",
     vercelProjektId: "prj_SqADh2UsrqMux7Q5aICSppAWR4r4",
     domains: ["garmin-hub-jere.vercel.app"],
