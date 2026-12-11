@@ -161,3 +161,20 @@ Scrollen), mit echten Nächten mit und ohne SpO2 und mit einem Datum ohne Daten.
 Hinweis zum Hellmodus: Die App ist Dark-first; `.light` existiert als
 Token-Override in `app/globals.css`, einen Umschalter gibt es nicht. Geprüft
 wurde der Hellmodus durch Setzen der Klasse `light` auf `<html>`.
+
+## Nickerchen (seit 10.12.2026, Branch ben, Issue #3)
+
+Garmin liefert die Nickerchen eines Tages als `dailySleepDTO.napTimeSeconds` in
+`get_sleep_data` (an den Fixtures geprüft; 0 = keins). Das Feld steckt schon in
+`sleep_nights.raw` und wird beim Lesen per SQL geholt — keine Schemaänderung.
+
+- **Tagesschlaf** = Nacht + Nickerchen (`tagesschlafS`): zählt für die Regel
+  „drei Nächte unter 7 h" (Nickerchen gleichen Schlafmangel teilweise aus) und
+  steht im Fazit („… geschlafen + 25 min Nickerchen").
+- Die Bewertung der **Nacht** (Phasen, Effizienz, Regel-Bewertung, Vergleich
+  mit 7/30 Nächten) bleibt reine Nachtauswertung.
+- Anzeige: Zeile „+ 25 min Nickerchen · Tagesschlaf …" unter der Nachtdauer
+  (Schlafseite und Dashboard-Kachel), nur wenn ein Nickerchen gespeichert ist.
+- Einzelne Nickerchen mit Uhrzeit: in keiner Fixture vorhanden — ihre
+  Feldnamen werden nicht geraten. Nickerchen nach dem letzten Sync des Tages
+  kommen mit dem nächsten Sync (die letzten 2 Tage werden immer neu geholt).

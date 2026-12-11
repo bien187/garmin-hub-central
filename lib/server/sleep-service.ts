@@ -134,6 +134,11 @@ const positiv = (v: unknown) => {
   const n = num(v);
   return n != null && n > 0 ? n : null;
 };
+/** Nickerchen: 0 ist ein echter Wert (keins), fehlend/unplausibel → null */
+const nickerchen = (v: unknown) => {
+  const n = num(v);
+  return n != null && n >= 0 && n < 12 * 3600 ? n : null;
+};
 
 /** Kleine Felder aus raw per SQL (die ~100 KB Rohantwort wird nicht geladen) */
 const rawFelder = () => {
@@ -143,6 +148,8 @@ const rawFelder = () => {
     hrvMittel: sql<string | null>`${n.raw}->>'avgOvernightHrv'`,
     atemMittel: sql<string | null>`${n.raw}->'dailySleepDTO'->>'averageRespirationValue'`,
     spo2Min: sql<string | null>`${n.raw}->'dailySleepDTO'->>'lowestSpO2Value'`,
+    // Nickerchen des Tages (Issue #3): an den Garmin-Fixtures geprüftes Feld
+    nickerchen: sql<string | null>`${n.raw}->'dailySleepDTO'->>'napTimeSeconds'`,
   };
 };
 
@@ -158,6 +165,7 @@ function kernwerteAusZeile(r: {
   hrvMittel: string | null;
   atemMittel: string | null;
   spo2Min: string | null;
+  nickerchen: string | null;
 }): SchlafKernwerte {
   const schlaf = (r.tiefS ?? 0) + (r.leichtS ?? 0) + (r.remS ?? 0);
   return {
@@ -171,6 +179,7 @@ function kernwerteAusZeile(r: {
     tiefAnteilProz: r.tiefS != null && schlaf > 0 ? Math.round((r.tiefS / schlaf) * 1000) / 10 : null,
     tiefS: r.tiefS,
     garminScore: r.garminScore,
+    nickerchenS: nickerchen(r.nickerchen),
   };
 }
 
@@ -277,6 +286,7 @@ export async function ladeSchlafDetail(datum: string): Promise<SchlafDetail | nu
     einschlafzeitS: zeile.einschlafzeitS,
     effizienzProz: zeile.effizienzProz,
     ruhepuls: positiv(zeile.ruhepuls),
+    nickerchenS: nickerchen(zeile.nickerchen),
     hrvBaseline: zeile.hrvBaseline
       ? {
           balancedLow: num(basis.balancedLow),
