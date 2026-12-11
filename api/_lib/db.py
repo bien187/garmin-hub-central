@@ -68,6 +68,14 @@ def set_sync_state(con, key: str, value: dict):
     )
 
 
+def get_app_setting(con, key: str):
+    rows = con.run("SELECT value FROM app_settings WHERE key = :k", k=key)
+    if not rows:
+        return None
+    value = rows[0][0]
+    return json.loads(value) if isinstance(value, str) else value
+
+
 def set_app_setting(con, key: str, value):
     con.run(
         """

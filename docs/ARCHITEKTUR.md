@@ -42,6 +42,17 @@ es 14, und die Builds seit dem 30.09.2026 scheiterten daran. Alle Aktionen
 automatisch. Ergebnis: 7 + 1 = 8 Functions. Neue Bridge-Aktionen gehören in
 `AKTIONEN`, nie in eine neue Datei unter `api/`.
 
+**Kombinierter Sync (seit 09.12.2026):** Sync-Knopf (`/api/sync` mit `typ: "alle"`) und Cron rufen
+die Bridge mit `{"typen": [...]}` auf. EIN Aufruf erledigt alle Typen nacheinander — eine
+Anmeldung, eine DB-Verbindung, ein Kaltstart — mit gemeinsamer Frist (`GESAMT_FRIST_S` = 38 s,
+Cron 26 s; `sync_logic.sync_mehrere`). Reihenfolge: Aktivitäten, Gesundheit, Gewicht, HF-Zonen
+(höchstens einmal pro Tag), Schlaf-Historie. `hasMore` meldet nur fehlende AKTUELLE Daten; Historien
+(Schlaf, Gewicht) laufen als `backfillOffen` beim nächsten Sync bzw. nachts weiter und halten den
+Knopf nicht auf. Der Knopf ruft höchstens 6-mal, bricht im Browser nach 75 s pro Aufruf ab (der
+Server arbeitet weiter) und wiederholt Netzwerkfehler zweimal. Fehlergrenzen (`app/error.tsx`,
+`app/global-error.tsx`) ersetzen den „Application error"; Nachladefehler nach einem Deployment laden
+einmal automatisch neu; abgefangene Fehler stehen unter Einstellungen → Garmin-Verbindung.
+
 **Sync-Strategie:** inkrementell + idempotent. `sync_state` merkt sich
 Fortschritt pro Datentyp; ein Aufruf verarbeitet ≤ 12 Aktivitäten bzw.
 ≤ 7 Gesundheits-Tage (je 300–500 ms Pause zwischen Garmin-Requests,

@@ -12,20 +12,24 @@ import { FlyoverApi, FlyoverMap, FlyoverStreams } from "./flyover-map";
 import { hatKoordinaten } from "@/lib/engine/flyover";
 import { FlyoverGraph } from "./flyover-graph";
 import { RadAbschnitt } from "./rad-abschnitt";
+import { SkiAbschnitt } from "./ski-abschnitt";
 import { AktivitaetTagebuch } from "@/components/rs/aktivitaet-tagebuch";
 import { feature } from "@/config/athlet";
 
 /** RS-Trainingssystem (Joël): Tagebuch und Beschwerden zur Aktivität */
 const RS_SYSTEM = feature("rsTrainingssystem");
 import type { RadAnalyse } from "@/lib/engine/rad-analyse";
+import type { SkiAnalyse } from "@/lib/engine/ski-analyse";
 import { ElevationChart } from "./elevation-chart";
 import { BodyMap } from "@/components/body/body-map";
 import {
-  lastenAusKraft,
-  lastenAusTemplate,
+  hatErkannteSaetze,
+  kraftSatzAusZeile,
+  lastenKrafteinheit,
   MUSKEL_NAME,
   MUSKEL_TEMPLATES,
   MuskelId,
+  uebungAnzeigeName,
 } from "@/lib/engine/muscle";
 import type { ZonenSatz } from "@/lib/hr-zonen";
 import {
@@ -62,6 +66,8 @@ interface DetailDaten {
   saetze: {
     id: string;
     uebungName: string;
+    /** genauer Garmin-Übungsname (fehlt in älteren Daten) */
+    garminName?: string | null;
     saetze: number;
     wdh: number | null;
     gewichtKg: number | null;
@@ -77,6 +83,9 @@ interface DetailDaten {
     splits: { km: number; zeitS: number; paceSKm: number; hmAuf: number }[];
     /** nur bei Radfahrten mit features.radAnalyse (Jere) */
     rad?: RadAnalyse | null;
+    /** Skitag (Piste/Skitour): eigene Auswertung statt Laufmetriken; ski = null ohne Zeitreihen */
+    istSki?: boolean;
+    ski?: SkiAnalyse | null;
   };
 }
 
@@ -173,23 +182,18 @@ export function ActivityDetail({ id }: { id: string }) {
   const zonenGesamt = m.zonenZeit?.reduce((s, z) => s + z.sekunden, 0) ?? 0;
   const hatStrecke = hatKoordinaten(daten.streams);
 
-  /* Muskel-Lasten dieser Kraft-Einheit für die Mini-Body-Map.
-     Manuelles Template hat Vorrang vor der Ableitung aus den Sätzen. */
+  /* Muskel-Lasten dieser Kraft-Einheit für die Mini-Body-Map — gleiche Regel
+     wie Muskelstatus und Neuberechnung: erkannte Sätze vor manueller Vorlage. */
+  const kraftSaetze = istKraftTyp ? daten.saetze.map(kraftSatzAusZeile) : [];
+  const saetzeErkannt = hatErkannteSaetze(kraftSaetze);
   const kraftLasten = !istKraftTyp
     ? {}
-    : a.manualMuscleTemplate
-      ? lastenAusTemplate(a.manualMuscleTemplate, 60)
-      : daten.saetze.length > 0
-        ? lastenAusKraft(
-            daten.saetze.map((s) => ({
-              uebungKey: s.uebungName,
-              saetze: s.saetze,
-              wdh: s.wdh,
-              gewichtKg: s.gewichtKg,
-            })),
-            88
-          )
-        : lastenAusTemplate("ganzkoerper", 55);
+    : lastenKrafteinheit({
+        saetze: kraftSaetze,
+        template: a.manualMuscleTemplate,
+        trimp: a.manualMuscleTemplate ? 60 : 55,
+        koerpergewichtKg: 88,
+      });
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 pt-5 pb-8 md:px-8 md:pt-8">
@@ -252,7 +256,24 @@ export function ActivityDetail({ id }: { id: string }) {
         }}
       />
 
-      {/* Kernmetriken */}
+      {/* Kernmetriken — Skitage mit eigenen Kennzahlen statt Laufmetriken */}
+      {m.istSki ? (
+        <div className="grid grid-cols-3 gap-x-4 gap-y-4 border-y border-border py-4 sm:grid-cols-5">
+          <Stat label="Dauer" wert={formatDauer(a.dauerS)} />
+          {m.ski && <Stat label="Abfahrten" wert={`${m.ski.abfahrten.length}`} />}
+          {(m.ski != null || a.hmAb != null) && (
+            <Stat
+              label="Hm abwärts"
+              wert={`${Math.round(m.ski?.hmAbfahrt ?? a.hmAb ?? 0).toLocaleString("de-CH")} m`}
+            />
+          )}
+          {m.ski?.pistenKm != null && <Stat label="Pisten-km" wert={`${m.ski.pistenKm.toFixed(1)} km`} />}
+          {m.ski?.kmhMax != null && <Stat label="Max" wert={`${m.ski.kmhMax.toFixed(0)} km/h`} hebe />}
+          {m.ski?.kmhSchnitt != null && <Stat label="Ø Abfahrt" wert={`${m.ski.kmhSchnitt.toFixed(0)} km/h`} />}
+          {a.avgHr != null && <Stat label="Ø HR" wert={`${Math.round(a.avgHr)}`} />}
+          {a.kalorien != null && <Stat label="kcal" wert={`${Math.round(a.kalorien)}`} />}
+        </div>
+      ) : (
       <div className="grid grid-cols-3 gap-x-4 gap-y-4 border-y border-border py-4 sm:grid-cols-5">
         <Stat label="Dauer" wert={formatDauer(a.dauerS)} />
         {a.distanzM != null && a.distanzM > 100 && (
@@ -279,6 +300,7 @@ export function ActivityDetail({ id }: { id: string }) {
         )}
         {a.vo2maxWert != null && <Stat label="VO₂max" wert={a.vo2maxWert.toFixed(1)} />}
       </div>
+      )}
 
       {RS_SYSTEM && !demo && <AktivitaetTagebuch activityId={a.id} />}
 
@@ -296,7 +318,7 @@ export function ActivityDetail({ id }: { id: string }) {
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="abschnitt-titel">
-              Verlauf {flyover ? "· Höhe · Herzfrequenz · Pace" : "· Höhenprofil"}
+              Verlauf {flyover ? (m.istSki ? "· Höhe · Herzfrequenz · Tempo" : "· Höhe · Herzfrequenz · Pace") : "· Höhenprofil"}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -308,7 +330,7 @@ export function ActivityDetail({ id }: { id: string }) {
                 videoDauerS={flyover.videoDauerS}
                 onScrub={flyover.seek}
                 heightPx={132}
-                tempoKmh={m.rad != null}
+                tempoKmh={m.rad != null || m.istSki === true}
               />
             ) : (
               <ElevationChart streams={daten.streams!} />
@@ -316,6 +338,9 @@ export function ActivityDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Skitag: Zeitaufteilung, Höhen, Abfahrten */}
+      {m.istSki && <SkiAbschnitt ski={m.ski ?? null} startZeit={a.startZeit} />}
 
       {/* HR-Zonen */}
       {m.zonenZeit && zonenGesamt > 0 && (
@@ -406,8 +431,9 @@ export function ActivityDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      {/* Krafttraining: manuelles Muskel-Template (überschreibt Ableitung) */}
-      {istKraftTyp && (
+      {/* Krafttraining ohne erkannte Übungen: manuelles Muskel-Template.
+          Mit erkannten Sätzen zählen immer die Sätze (lastenKrafteinheit). */}
+      {istKraftTyp && !saetzeErkannt && (
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="abschnitt-titel">
@@ -417,7 +443,7 @@ export function ActivityDetail({ id }: { id: string }) {
           <CardContent>
             <p className="mb-2 text-xs text-muted-foreground">
               {daten.saetze.length > 0
-                ? "Überschreibt die aus den Sätzen abgeleitete Belastung."
+                ? "Garmin hat die Übungen nicht erkannt — weise die Belastung manuell zu."
                 : "Keine Übungsdetails von Garmin — weise die Belastung manuell zu."}
             </p>
             <div className="flex flex-wrap gap-1">
@@ -476,7 +502,7 @@ export function ActivityDetail({ id }: { id: string }) {
                   {daten.saetze.map((s) => (
                     <tr key={s.id} className="border-t border-border/60">
                       <td className="py-1.5">
-                        {s.uebungName.replaceAll("_", " ").toLowerCase()}
+                        {uebungAnzeigeName(s.garminName, s.uebungName)}
                       </td>
                       <td className="stat-mono py-1.5 text-right">{s.wdh ?? "–"}</td>
                       <td className="stat-mono py-1.5 text-right">
