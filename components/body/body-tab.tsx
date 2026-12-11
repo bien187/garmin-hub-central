@@ -68,45 +68,59 @@ export function BodyTab() {
     <header className="space-y-1">
       <h1 className="text-[24px] leading-tight font-medium tracking-tight md:text-[28px]">Körper</h1>
       <nav aria-label="Bereiche" className="flex gap-4 text-[13px] text-muted-foreground">
+        <a href="#muskeln" className="flex min-h-9 items-center hover:text-foreground">
+          Muskeln &amp; Erholung
+        </a>
         {GEWICHT && (
           <a href="#gewicht" className="flex min-h-9 items-center hover:text-foreground">
             Gewicht
           </a>
         )}
-        <a href="#muskeln" className="flex min-h-9 items-center hover:text-foreground">
-          Muskeln &amp; Erholung
-        </a>
       </nav>
     </header>
   );
 
-  if (!daten) {
-    return (
-      <div className="space-y-4">
-        {kopf}
-        {GEWICHT && <GewichtBereich />}
+  /* Reihenfolge: Muskeln & Erholung oben, darunter das Gewicht (zugeklappt).
+     Ein gemeinsamer Aufbau für Laden und fertig, damit die Gewichtskarte an
+     derselben Stelle bleibt und ihren Auf-/Zu-Zustand behält. */
+  return (
+    <div className="space-y-4">
+      {kopf}
+      {daten ? (
+        <MuskelnUndErholung daten={daten} ausgewaehlt={ausgewaehlt} onSelect={setAusgewaehlt} />
+      ) : (
         <div className="h-105 animate-pulse rounded-xl bg-card" />
-      </div>
-    );
-  }
+      )}
+      {GEWICHT && <GewichtBereich />}
+      {daten && (
+        <MuskelSheet daten={daten} ausgewaehlt={ausgewaehlt} beitraege={beitraegeFuer} onClose={() => setAusgewaehlt(null)} />
+      )}
+    </div>
+  );
+}
 
-  const wert = ausgewaehlt ? (daten.heute[ausgewaehlt] ?? 0) : 0;
+function MuskelnUndErholung({
+  daten,
+  ausgewaehlt,
+  onSelect,
+}: {
+  daten: BodyDaten;
+  ausgewaehlt: MuskelId | null;
+  onSelect: (m: MuskelId | null) => void;
+}) {
   const tsbInfo = daten.systemisch.tsb != null ? tsbZone(daten.systemisch.tsb) : null;
   const acwrInfo = acwrZone(daten.systemisch.acwr);
   const hrvWerte = daten.systemisch.hrvTrend.filter((h) => h.hrv != null);
 
   return (
-    <div className="space-y-4">
-      {kopf}
-      {GEWICHT && <GewichtBereich />}
-
+    <>
       {/* Muskelstatus: Body-Map als Hero der Karte */}
       <Card id="muskeln" className="scroll-mt-4">
         <KachelKopf titel="Muskelstatus" untertitel="Rest-Erschöpfung · tippe auf einen Muskel" />
         <div className="px-(--card-spacing)">
         <BodyMap
           werte={daten.heute as Partial<Record<MuskelId, number>>}
-          onSelect={setAusgewaehlt}
+          onSelect={onSelect}
           ausgewaehlt={ausgewaehlt}
         />
         {/* Legende: vier Stufen mit Grenzwerten; Farbe und Text zusammen */}
@@ -192,85 +206,101 @@ export function BodyTab() {
         </div>
       </Card>
 
-      {/* Bottom-Sheet pro Muskel — nicht-modal, damit der Körper sichtbar
-          und klickbar bleibt (Muskel-Wechsel ohne Schliessen) */}
-      <Sheet
-        modal={false}
-        open={ausgewaehlt != null}
-        onOpenChange={(o) => !o && setAusgewaehlt(null)}
+    </>
+  );
+}
+
+/** Bottom-Sheet pro Muskel — nicht-modal, damit der Körper sichtbar
+    und klickbar bleibt (Muskel-Wechsel ohne Schliessen) */
+function MuskelSheet({
+  daten,
+  ausgewaehlt,
+  beitraege: beitraegeFuer,
+  onClose,
+}: {
+  daten: BodyDaten;
+  ausgewaehlt: MuskelId | null;
+  beitraege: BodyDaten["beitraege"];
+  onClose: () => void;
+}) {
+  const wert = ausgewaehlt ? (daten.heute[ausgewaehlt] ?? 0) : 0;
+  return (
+    <Sheet
+      modal={false}
+      open={ausgewaehlt != null}
+      onOpenChange={(o) => !o && onClose()}
+    >
+      <SheetContent
+        side="bottom"
+        overlay={false}
+        className="max-h-[55dvh] overflow-y-auto border-t-2 border-primary/30 pb-safe"
+        onInteractOutside={(e) => {
+          // Klick auf die Body-Map: Muskel wechseln statt schliessen
+          if ((e.target as HTMLElement | null)?.closest("svg")) e.preventDefault();
+        }}
       >
-        <SheetContent
-          side="bottom"
-          overlay={false}
-          className="max-h-[55dvh] overflow-y-auto border-t-2 border-primary/30 pb-safe"
-          onInteractOutside={(e) => {
-            // Klick auf die Body-Map: Muskel wechseln statt schliessen
-            if ((e.target as HTMLElement | null)?.closest("svg")) e.preventDefault();
-          }}
-        >
-          {ausgewaehlt && (
-            <>
-              <SheetHeader>
-                <SheetTitle className="flex items-center gap-2.5">
-                  <span
-                    className="size-3.5 rounded-full"
-                    style={{ background: erschoepfungFarbe(wert) }}
-                  />
-                  {MUSKEL_NAME[ausgewaehlt]}
-                </SheetTitle>
-                <SheetDescription>
-                  Rest-Erschöpfung {Math.round(wert)} % ({erschoepfungsStufe(wert).label}) ·{" "}
-                  {wert <= 20
-                    ? "voll belastbar"
-                    : `voll belastbar in ~${daten.belastbarInH[ausgewaehlt] ?? 0} h`}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="space-y-4 px-4 pb-6">
-                {(daten.sparklines[ausgewaehlt]?.length ?? 0) >= 2 && (
-                  <div>
-                    <div className="mb-1 text-xs text-muted-foreground">Verlauf 14 Tage</div>
-                    <MiniSparkline
-                      daten={
-                        daten.sparklines[ausgewaehlt] as unknown as Record<string, unknown>[]
-                      }
-                      dataKey="wert"
-                      farbe={erschoepfungFarbe(wert)}
-                    />
-                  </div>
-                )}
+        {ausgewaehlt && (
+          <>
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2.5">
+                <span
+                  className="size-3.5 rounded-full"
+                  style={{ background: erschoepfungFarbe(wert) }}
+                />
+                {MUSKEL_NAME[ausgewaehlt]}
+              </SheetTitle>
+              <SheetDescription>
+                Rest-Erschöpfung {Math.round(wert)} % ({erschoepfungsStufe(wert).label}) ·{" "}
+                {wert <= 20
+                  ? "voll belastbar"
+                  : `voll belastbar in ~${daten.belastbarInH[ausgewaehlt] ?? 0} h`}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="space-y-4 px-4 pb-6">
+              {(daten.sparklines[ausgewaehlt]?.length ?? 0) >= 2 && (
                 <div>
-                  <div className="mb-1.5 text-xs text-muted-foreground">
-                    Beiträge der letzten 7 Tage
-                  </div>
-                  {beitraegeFuer.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      Keine nennenswerte Belastung in den letzten 7 Tagen.
-                    </p>
-                  )}
-                  <div className="space-y-1.5">
-                    {beitraegeFuer.map((b) => (
-                      <div
-                        key={b.activityId}
-                        className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate">{b.name ?? b.typ}</div>
-                          <div className="text-[10px] text-muted-foreground">
-                            {formatDatumLang(isoDatum(new Date(b.startZeit)))}
-                          </div>
+                  <div className="mb-1 text-xs text-muted-foreground">Verlauf 14 Tage</div>
+                  <MiniSparkline
+                    daten={
+                      daten.sparklines[ausgewaehlt] as unknown as Record<string, unknown>[]
+                    }
+                    dataKey="wert"
+                    farbe={erschoepfungFarbe(wert)}
+                  />
+                </div>
+              )}
+              <div>
+                <div className="mb-1.5 text-xs text-muted-foreground">
+                  Beiträge der letzten 7 Tage
+                </div>
+                {beitraegeFuer.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Keine nennenswerte Belastung in den letzten 7 Tagen.
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  {beitraegeFuer.map((b) => (
+                    <div
+                      key={b.activityId}
+                      className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate">{b.name ?? b.typ}</div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {formatDatumLang(isoDatum(new Date(b.startZeit)))}
                         </div>
-                        <span className="stat-mono ml-3 shrink-0 text-xs">
-                          +{Math.round(b.lasten[ausgewaehlt] ?? 0)}
-                        </span>
                       </div>
-                    ))}
-                  </div>
+                      <span className="stat-mono ml-3 shrink-0 text-xs">
+                        +{Math.round(b.lasten[ausgewaehlt] ?? 0)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
-    </div>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
