@@ -5,18 +5,25 @@ import { bridgeFetch, BridgeError } from "@/lib/garmin/bridge";
 import { recomputeAll } from "@/lib/server/compute";
 import { bewerteWocheNeu, passePlanAn } from "@/lib/server/plan-service";
 import { bereiteSchlafAuf } from "@/lib/server/sleep-service";
+import { alleSyncTypen } from "@/lib/server/sync-typen";
 import { parseBody, requireSession } from "@/lib/api";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
 const SyncSchema = z.object({
-  typ: z.enum(["activities", "health", "schlaf", "zonen", "gewicht", "finalize"]),
+  typ: z.enum(["alle", "activities", "health", "schlaf", "zonen", "gewicht", "finalize"]),
 });
 
+/** Nach so langer Laufzeit keine Schlaf-Aufbereitung mehr in diesem Aufruf (60-s-Grenze); den Rest macht finalize */
+const AUFBEREITEN_BIS_MS = 45_000;
+
 /**
- * POST /api/sync — führt einen Sync-Chunk aus (Proxy auf die Python-Bridge).
- * Body: { typ: "activities" | "health" | "schlaf" | "zonen" | "gewicht" | "finalize" }
+ * POST /api/sync — Proxy auf die Python-Bridge.
+ * Body: { typ: "alle" | "activities" | "health" | "schlaf" | "zonen" | "gewicht" | "finalize" }
+ * "alle" = kombinierter Sync: alle Typen in EINEM Bridge-Aufruf (eine Anmeldung,
+ * gemeinsame Frist). Antwort: hasMore (aktuelle Daten offen → erneut aufrufen),
+ * backfillOffen (nur Historien offen), ergebnisse je Typ.
  * "schlaf" = ein Chunk Schlaf-Backfill (Antwort mit fortschritt {erledigt, gesamt}).
  * "gewicht" = neue Wägungen (Garmin Index S2) + ein Chunk Gewichts-Backfill.
  * Nach "health"/"schlaf" werden die gemeldeten Nächte direkt aufbereitet
@@ -24,6 +31,7 @@ const SyncSchema = z.object({
  * abgeleiteten Daten an.
  */
 export async function POST(req: Request) {
+  const startMs = Date.now();
   const nichtAuth = await requireSession();
   if (nichtAuth) return nichtAuth;
 
@@ -57,15 +65,16 @@ export async function POST(req: Request) {
   try {
     const result = await bridgeFetch<{ schlafDaten?: unknown }>("/api/bridge/sync", {
       method: "POST",
-      body: { typ },
+      body: typ === "alle" ? { typen: alleSyncTypen() } : { typ },
+      ...(typ === "alle" ? { timeoutMs: 57_000 } : {}),
     });
     let schlafAufbereitet = 0;
     const daten = Array.isArray(result.schlafDaten)
       ? result.schlafDaten.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))
       : [];
-    if (daten.length) {
+    if (daten.length && Date.now() - startMs < AUFBEREITEN_BIS_MS) {
       // Fehler hier dürfen den Sync nicht abbrechen; Reste holt recomputeAll()
-      const r = await bereiteSchlafAuf(daten, daten.length).catch(() => null);
+      const r = await bereiteSchlafAuf(daten, typ === "alle" ? Math.min(daten.length, 10) : daten.length).catch(() => null);
       schlafAufbereitet = r?.aufbereitet ?? 0;
     }
     return NextResponse.json({ ...result, schlafAufbereitet });

@@ -17,4 +17,11 @@ describe("sport", () => {
     expect(sportart("yoga")).toBe("sonstiges");
     expect(sportName("strength_training")).toBe("Kraft");
   });
+  it("Skitage sind eine eigene Sportart (Langlauf nicht)", () => {
+    expect(sportart("resort_skiing_snowboarding_ws")).toBe("ski");
+    expect(sportart("backcountry_skiing")).toBe("ski");
+    expect(sportName("resort_skiing")).toBe("Ski");
+    expect(sportart("cross_country_skiing_ws")).toBe("sonstiges");
+    expect(istLauf("resort_skiing_snowboarding_ws")).toBe(false);
+  });
 });

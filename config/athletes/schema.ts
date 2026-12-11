@@ -174,7 +174,7 @@ const featuresSchema = z.object({
   rsTrainingssystem: z.boolean(),
   /** Rennrad an üblichen Tagen einplanen — Jere */
   rennrad: z.boolean(),
-  /** radspezifische Auswertung vergangener Fahrten (km/h, Anstiege, Watt) */
+  /** radspezifische Auswertung vergangener Fahrten (km/h, Anstiege, Watt) — alle (ursprünglich Jere) */
   radAnalyse: z.boolean(),
   /** Seite „Daten" (Umfang, Summen, Bestwerte, VO2max, Gesundheitstrends) — Jere */
   datenSeite: z.boolean(),
@@ -184,6 +184,12 @@ const featuresSchema = z.object({
   ausruestungEinstellungen: z.boolean(),
   /** Restwoche nach jedem Sync neu verteilen */
   wocheNachSyncNeuBewerten: z.boolean(),
+  /**
+   * Garmin Wrapped: Jahresrückblick als Story auf dem Dashboard (Teaser-Kachel,
+   * Archiv-Kachel, Vollbild-Player) und Vergleich freigegebener Jahreswerte mit
+   * den anderen Instanzen — alle drei (docs/WRAPPED.md)
+   */
+  wrapped: z.boolean(),
 });
 
 const designSchema = z.object({
