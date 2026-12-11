@@ -63,7 +63,9 @@ export const activityStreams = pgTable("activity_streams", {
 export const strengthSets = pgTable("strength_sets", {
   id: text("id").primaryKey(), // `${activityId}-${index}`
   activityId: bigint("activity_id", { mode: "number" }).notNull(),
-  uebungName: text("uebung_name").notNull(), // Garmin-Exercise-Key
+  uebungName: text("uebung_name").notNull(), // Garmin-Kategorie (z. B. TRICEPS_EXTENSION)
+  /** genauer Garmin-Übungsname, z. B. OVERHEAD_TRICEPS_EXTENSION (drizzle/0007) */
+  garminName: text("garmin_name"),
   saetze: integer("saetze").notNull().default(1),
   wdh: integer("wdh"),
   gewichtKg: doublePrecision("gewicht_kg"),
@@ -369,3 +371,66 @@ export const gewichtBedingungen = pgTable("gewicht_bedingungen", {
   badSauna: boolean("bad_sauna"),
   aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------ Garmin Wrapped
+ * Jahresrückblick (features.wrapped). Jede Instanz hat ihre eigene Datenbank;
+ * `athlet_id` steht trotzdem im Schlüssel, damit Status und Cache nie
+ * zwischen Athleten verwechselt werden, falls zwei Instanzen je dieselbe
+ * Datenbank sähen. Berechnete Werte sind jsonb mit Engine-Version und
+ * Datenstand (Signatur der Eingangsdaten) — nachvollziehbar und idempotent.
+ */
+
+/** Öffnungsstatus je Athlet und Kalenderjahr (erster Klick auf „Jetzt starten") */
+export const wrappedStatus = pgTable(
+  "wrapped_status",
+  {
+    athletId: text("athlet_id").notNull(),
+    jahr: integer("jahr").notNull(),
+    geoeffnetAm: timestamp("geoeffnet_am", { withTimezone: true }).notNull().defaultNow(),
+    /** Freigabe der Vergleichswerte dieses Jahres für die anderen Athleten; null = nicht freigegeben */
+    vergleichFreigegebenAm: timestamp("vergleich_freigegeben_am", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.athletId, t.jahr] })]
+);
+
+/** Berechnetes Wrapped je Athlet und Jahr (Cache, jederzeit neu berechenbar) */
+export const wrappedJahre = pgTable(
+  "wrapped_jahre",
+  {
+    athletId: text("athlet_id").notNull(),
+    jahr: integer("jahr").notNull(),
+    engineVersion: integer("engine_version").notNull(),
+    /** Signatur der Eingangsdaten; ändert sie sich, wird neu berechnet */
+    datenstand: text("datenstand").notNull(),
+    vorlaeufig: boolean("vorlaeufig").notNull(),
+    /** WrappedDaten: Sport, Rekorde, Konstanz, Persona, Lifetime — ohne Gesundheit */
+    daten: jsonb("daten").notNull(),
+    /** WrappedGesundheit: privat, verlässt die Instanz nie */
+    gesundheit: jsonb("gesundheit"),
+    /** VergleichExport: nur freigegebene Aggregate (Whitelist) */
+    vergleichExport: jsonb("vergleich_export"),
+    /** Hash des Exports (ETag für die Partner-Instanzen) */
+    exportHash: text("export_hash"),
+    /** letzte Berechnung */
+    berechnetAm: timestamp("berechnet_am", { withTimezone: true }).notNull().defaultNow(),
+    /** letzte inhaltliche Änderung (gleiche Daten → bleibt stehen) */
+    geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.athletId, t.jahr] })]
+);
+
+/** Zuletzt abgerufene Vergleichsexporte der anderen Instanzen (nur freigegebene Aggregate) */
+export const wrappedVergleich = pgTable(
+  "wrapped_vergleich",
+  {
+    partnerId: text("partner_id").notNull(),
+    jahr: integer("jahr").notNull(),
+    /** Herkunft (Basis-URL der Partnerinstanz) */
+    quelle: text("quelle").notNull(),
+    daten: jsonb("daten").notNull(),
+    exportHash: text("export_hash").notNull(),
+    abgerufenAm: timestamp("abgerufen_am", { withTimezone: true }).notNull().defaultNow(),
+    geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.partnerId, t.jahr] })]
+);

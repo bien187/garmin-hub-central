@@ -6,6 +6,7 @@ Next-App belegt bereits 7. Deshalb gibt es nur noch EINE Python-Function
 JSON-Body und liefert ein JSON-serialisierbares dict.
 """
 import datetime as dt
+import time
 
 from . import db as dbmod
 from . import sync_logic
@@ -24,13 +25,48 @@ def _sync_typ(con, garmin, typ: str) -> dict:
     return sync_logic.sync_activities(con, garmin)
 
 
-def sync(body: dict) -> dict:
-    """Ein Sync-Chunk. Body: {"typ": "activities" | "health" | "schlaf" | "zonen" | "gewicht"}
+GUELTIGE_TYPEN = ("activities", "health", "schlaf", "zonen", "gewicht")
 
-    Antwort: {"ok": true, "typ": ..., "verarbeitet": n, "hasMore": bool}
+
+def _sync_mehrere(body: dict, start_ts: float) -> dict:
+    """Kombinierter Sync: Body {"typen": [...]} — alle Typen in einem Aufruf
+    (eine Anmeldung, eine DB-Verbindung), siehe sync_logic.sync_mehrere."""
+    typen = [t for t in (body.get("typen") or []) if t in GUELTIGE_TYPEN]
+    con = dbmod.connect()
+    try:
+        garmin = get_client(con)
+        try:
+            # Zeit für Kaltstart/Anmeldung geht vom Gesamtbudget ab; der Cron
+            # verlangt eine kürzere Frist (fristS), damit die Neuberechnung passt
+            wunsch = float(body.get("fristS") or sync_logic.GESAMT_FRIST_S)
+            frist = min(wunsch, sync_logic.GESAMT_FRIST_S) - (time.monotonic() - start_ts)
+            result = sync_logic.sync_mehrere(con, garmin, typen, frist_s=frist)
+        finally:
+            token_sichern(con, garmin)
+        dbmod.append_sync_log(
+            con,
+            {
+                "zeit": dt.datetime.utcnow().isoformat() + "Z",
+                "typ": "alle",
+                "verarbeitet": result["verarbeitet"],
+                "hasMore": result["hasMore"],
+            },
+        )
+        return {"ok": True, "typ": "alle", **result}
+    finally:
+        con.close()
+
+
+def sync(body: dict) -> dict:
+    """Sync. Body {"typen": [...]} → kombinierter Lauf (bevorzugt), oder ein
+    einzelner Chunk mit {"typ": "activities" | "health" | "schlaf" | "zonen" | "gewicht"}.
+
+    Antwort (Einzel-Chunk): {"ok": true, "typ": ..., "verarbeitet": n, "hasMore": bool}
     health/schlaf zusätzlich "schlafDaten" (Datumsstrings der geschriebenen
     Nächte); schlaf zusätzlich "fortschritt" und "backfillDone".
     """
+    if body.get("typen"):
+        return _sync_mehrere(body, time.monotonic())
     typ = body.get("typ", "activities")
     con = dbmod.connect()
     try:

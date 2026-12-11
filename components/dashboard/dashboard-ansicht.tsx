@@ -52,6 +52,8 @@ export function DashboardAnsicht({
   kopfAktion,
   aktualisierer,
   titelZusatz,
+  wrappedOben,
+  wrappedUnten,
 }: {
   d: DashboardDaten;
   heute: string;
@@ -63,6 +65,10 @@ export function DashboardAnsicht({
   aktualisierer?: React.ReactNode;
   /** kleiner Text neben dem Zieltitel — nur die reguläre Dashboard-Seite setzt ihn */
   titelZusatz?: string;
+  /** Garmin Wrapped: grosse Teaser-Kachel unter der Gesundheitsübersicht (nur vor dem ersten Öffnen) */
+  wrappedOben?: React.ReactNode;
+  /** Garmin Wrapped: schmale Archiv-Kachel ganz unten (nach dem ersten Öffnen) */
+  wrappedUnten?: React.ReactNode;
 }) {
   const verlauf = d.gesundheitVerlauf ?? [];
   const countdown = MIT_ZIEL ? epCountdown(heute) : null;
@@ -122,6 +128,9 @@ export function DashboardAnsicht({
         </div>
       )}
 
+      {/* Garmin Wrapped (features.wrapped): direkt unter Readiness/Gesundheit, vor Schlaf und Aktivitäten */}
+      {wrappedOben}
+
       {/* Schlaf und letzte Aktivitäten */}
       {(zeig("schlaf") || zeig("aktivitaeten")) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
@@ -167,6 +176,9 @@ export function DashboardAnsicht({
       {zeig("gesamtbilanz") && (
         <Gesamtbilanz allTime={d.allTime} seitText={d.allTime.seit ? `seit ${formatDatumLang(d.allTime.seit)}` : null} />
       )}
+
+      {/* Garmin Wrapped: Archiv-Kachel ganz am Ende */}
+      {wrappedUnten}
     </div>
   );
 }

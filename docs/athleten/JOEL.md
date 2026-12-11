@@ -40,6 +40,22 @@ Trainingssystem: [JOEL-TRAININGSSYSTEM.md](JOEL-TRAININGSSYSTEM.md)).
 | Manuelles Gewicht (kein Garmin-Waage) | Teil von `rsTrainingssystem` | Joël hat keine Waage; Bens Smart Weight Tracking (`features.gewicht`) bleibt aus |
 | RS-Countdown („Eingerückt" danach) | `ziel.art = "rs"` | Ziel ist der Einrückungstag |
 
+## Rad-Auswertung (`features.radAnalyse`: an)
+
+Seit Dezember 2026 für alle eingeschaltet (ursprünglich Jere): Fahrten zeigen
+in der Aktivität km/h, Anstiege, Watt und 5-km-Abschnitte statt Laufmetriken.
+Die Rennrad-**Planung** (`features.rennrad`) bleibt an Jeres Bodyweight-Generator
+gebunden.
+
+## Garmin Wrapped (`features.wrapped`: an)
+
+Der Jahresrückblick ist für alle drei Athleten eingeschaltet: Er arbeitet nur
+mit den eigenen Garmin-Daten dieser Instanz, braucht keine eigene Seite und
+keine Konfiguration je Athlet. Der Vergleich mit den anderen beiden ist
+freiwillig — Joël gibt die Jahreswerte im Player selbst frei (keine
+Gesundheitsdaten), und er funktioniert nur, wenn die Partner-Instanzen per
+Umgebungsvariable verbunden sind. Details: [WRAPPED.md](../WRAPPED.md).
+
 ## Code-Orte
 
 | Teil | Ort |

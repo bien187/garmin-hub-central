@@ -611,6 +611,7 @@ CREATE TABLE IF NOT EXISTS "strength_sets" (
 	"gewicht_kg" double precision,
 	"dauer_s" double precision,
 	"muskelgruppen" jsonb,
+	"garmin_name" text,
 	PRIMARY KEY (id)
 );
 --> statement-breakpoint
@@ -629,6 +630,8 @@ ALTER TABLE "strength_sets" ADD COLUMN IF NOT EXISTS "gewicht_kg" double precisi
 ALTER TABLE "strength_sets" ADD COLUMN IF NOT EXISTS "dauer_s" double precision;
 --> statement-breakpoint
 ALTER TABLE "strength_sets" ADD COLUMN IF NOT EXISTS "muskelgruppen" jsonb;
+--> statement-breakpoint
+ALTER TABLE "strength_sets" ADD COLUMN IF NOT EXISTS "garmin_name" text;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "sync_state" (
 	"key" text NOT NULL,
@@ -671,6 +674,84 @@ ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "erstellt_am" timestam
 --> statement-breakpoint
 ALTER TABLE "trainings_tagebuch" ADD COLUMN IF NOT EXISTS "aktualisiert_am" timestamp with time zone DEFAULT now() NOT NULL;
 --> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "wrapped_jahre" (
+	"athlet_id" text NOT NULL,
+	"jahr" integer NOT NULL,
+	"engine_version" integer NOT NULL,
+	"datenstand" text NOT NULL,
+	"vorlaeufig" boolean NOT NULL,
+	"daten" jsonb NOT NULL,
+	"gesundheit" jsonb,
+	"vergleich_export" jsonb,
+	"export_hash" text,
+	"berechnet_am" timestamp with time zone DEFAULT now() NOT NULL,
+	"geaendert_am" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (athlet_id, jahr)
+);
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "athlet_id" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "jahr" integer;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "engine_version" integer;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "datenstand" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "vorlaeufig" boolean;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "daten" jsonb;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "gesundheit" jsonb;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "vergleich_export" jsonb;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "export_hash" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "berechnet_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "wrapped_jahre" ADD COLUMN IF NOT EXISTS "geaendert_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "wrapped_status" (
+	"athlet_id" text NOT NULL,
+	"jahr" integer NOT NULL,
+	"geoeffnet_am" timestamp with time zone DEFAULT now() NOT NULL,
+	"vergleich_freigegeben_am" timestamp with time zone,
+	PRIMARY KEY (athlet_id, jahr)
+);
+--> statement-breakpoint
+ALTER TABLE "wrapped_status" ADD COLUMN IF NOT EXISTS "athlet_id" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_status" ADD COLUMN IF NOT EXISTS "jahr" integer;
+--> statement-breakpoint
+ALTER TABLE "wrapped_status" ADD COLUMN IF NOT EXISTS "geoeffnet_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "wrapped_status" ADD COLUMN IF NOT EXISTS "vergleich_freigegeben_am" timestamp with time zone;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "wrapped_vergleich" (
+	"partner_id" text NOT NULL,
+	"jahr" integer NOT NULL,
+	"quelle" text NOT NULL,
+	"daten" jsonb NOT NULL,
+	"export_hash" text NOT NULL,
+	"abgerufen_am" timestamp with time zone DEFAULT now() NOT NULL,
+	"geaendert_am" timestamp with time zone DEFAULT now() NOT NULL,
+	PRIMARY KEY (partner_id, jahr)
+);
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "partner_id" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "jahr" integer;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "quelle" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "daten" jsonb;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "export_hash" text;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "abgerufen_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "wrapped_vergleich" ADD COLUMN IF NOT EXISTS "geaendert_am" timestamp with time zone DEFAULT now() NOT NULL;
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS gewicht_messungen_datum_idx ON public.gewicht_messungen USING btree (datum);
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS muscle_state_datum_muskel_id_pk ON public.muscle_state USING btree (datum, muskel_id);
@@ -678,5 +759,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS muscle_state_datum_muskel_id_pk ON public.musc
 CREATE UNIQUE INDEX IF NOT EXISTS sleep_epochen_datum_art_start_pk ON public.sleep_epochen USING btree (datum, art, start);
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS sleep_zeitreihen_datum_metrik_pk ON public.sleep_zeitreihen USING btree (datum, metrik);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS wrapped_jahre_athlet_id_jahr_pk ON public.wrapped_jahre USING btree (athlet_id, jahr);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS wrapped_status_athlet_id_jahr_pk ON public.wrapped_status USING btree (athlet_id, jahr);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS wrapped_vergleich_partner_id_jahr_pk ON public.wrapped_vergleich USING btree (partner_id, jahr);
 --> statement-breakpoint
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'gewicht_bedingungen_messung_id_gewicht_messungen_id_fk') THEN ALTER TABLE "gewicht_bedingungen" ADD CONSTRAINT "gewicht_bedingungen_messung_id_gewicht_messungen_id_fk" FOREIGN KEY (messung_id) REFERENCES gewicht_messungen(id) ON DELETE CASCADE; END IF; END $$;

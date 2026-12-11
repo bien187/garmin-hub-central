@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
       dauerS: tables.activities.dauerS,
       distanzM: tables.activities.distanzM,
       hmAuf: tables.activities.hmAuf,
+      hmAb: tables.activities.hmAb,
       avgHr: tables.activities.avgHr,
       avgPace: tables.activities.avgPace,
       polyline: tables.activities.polyline,
