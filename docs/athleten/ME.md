@@ -37,6 +37,22 @@ Rauschen der animierten Karte (≈ 100 Pixel, auch Original gegen Original).
 | Texte mit „FR 265" (`design.uhr`) | Bens Uhr |
 | Hinweis „Krampf-Historie ab ~1000 Hm" (`design.hinweisHmWaden`) | persönlicher Kontext |
 
+## Rad-Auswertung (`features.radAnalyse`: an)
+
+Seit Dezember 2026 für alle eingeschaltet (ursprünglich Jere): Fahrten zeigen
+in der Aktivität km/h, Anstiege, Watt und 5-km-Abschnitte statt Laufmetriken.
+Die Rennrad-**Planung** (`features.rennrad`) bleibt an Jeres Bodyweight-Generator
+gebunden.
+
+## Garmin Wrapped (`features.wrapped`: an)
+
+Der Jahresrückblick ist für alle drei Athleten eingeschaltet: Er arbeitet nur
+mit den eigenen Garmin-Daten dieser Instanz, braucht keine eigene Seite und
+keine Konfiguration je Athlet. Der Vergleich mit den anderen beiden ist
+freiwillig — Ben gibt die Jahreswerte im Player selbst frei (keine
+Gesundheitsdaten), und er funktioniert nur, wenn die Partner-Instanzen per
+Umgebungsvariable verbunden sind. Details: [WRAPPED.md](../WRAPPED.md).
+
 ## Absicherung
 
 Bens Original-Tests laufen unverändert als `*.me.test.ts` bzw. als

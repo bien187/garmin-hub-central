@@ -187,6 +187,15 @@ mit Daten, Easter Egg, Demo aus/an in der Middleware.
 
 Siehe [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Garmin Wrapped (`features.wrapped`: an)
+
+Der Jahresrückblick ist für alle drei Athleten eingeschaltet: Er arbeitet nur
+mit den eigenen Garmin-Daten dieser Instanz, braucht keine eigene Seite und
+keine Konfiguration je Athlet. Der Vergleich mit den anderen beiden ist
+freiwillig — Jere gibt die Jahreswerte im Player selbst frei (keine
+Gesundheitsdaten), und er funktioniert nur, wenn die Partner-Instanzen per
+Umgebungsvariable verbunden sind. Details: [WRAPPED.md](../WRAPPED.md).
+
 ## Quellen der EP-Anforderungen
 
 - „Notentabelle Eignungsprüfung EP_AZ SK“ (vtg.admin.ch, Stand 28.02.2025). Am 07.11.2026 Wert für Wert mit `lib/ep/disziplinen.ts` verglichen: identisch. Bestanden bei einem Schnitt ≥ genügend (3.60).

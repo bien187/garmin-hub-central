@@ -60,11 +60,12 @@ export default definiereAthlet({
     rsMesswerte: false,
     rsTrainingssystem: false,
     rennrad: false,
-    radAnalyse: false,
+    radAnalyse: true,
     datenSeite: false,
     leistungsanalyse: false,
     ausruestungEinstellungen: false,
     wocheNachSyncNeuBewerten: false,
+    wrapped: true,
   },
   dashboard: { ausgeblendet: [] },
   design: {

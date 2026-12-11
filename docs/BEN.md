@@ -43,12 +43,20 @@ Rückweg: Branch Tracking wieder auf `athlete/me`, Ignored Build Step auf
 | Thema | Dateien |
 |---|---|
 | Intervalle: norwegisches 4×4, je 4-Wochen-Block eine Abwechslung (Hügel → Tempo → Spitzen) | `lib/engine/block.ts` (`intervallForm`), `lib/engine/plan.ts` |
-| Homescreen-Icon für iOS (auch im Wurzelverzeichnis, ohne Login) | `public/apple-touch-icon*.png`, `middleware.ts`, `scripts/gen-icons.mjs` |
 | CSP `upgrade-insecure-requests` nur in Produktion (Safari-Dev-Server) | `middleware.ts` |
-| Skitage: eigene Sportart „Ski“ und Datenseite (Abfahrten, Lift, Pausen, km/h, Höhen) statt Laufmetriken | `lib/engine/ski-analyse.ts`, `components/activities/detail/ski-abschnitt.tsx`, `app/api/activities/[id]/route.ts`, Liste: Hm ↓ statt Pace |
-| Kombinierter Sync (ein Bridge-Aufruf für alle Typen, Historien ohne Blockade), Fehlergrenzen und App-Fehlerprotokoll | `api/_lib/sync_logic.py` (`sync_mehrere`), `components/dashboard/sync-button.tsx`, `app/error.tsx`, `app/global-error.tsx`, `/api/fehler` — Details in `docs/ARCHITEKTUR.md` |
-| Muskelstatus mit genauen Garmin-Übungsnamen; Sätze nach Korrektur in Garmin Connect neu geholt (Issue #4) | `api/_lib/sync_logic.py` (`_lade_kraft_saetze`), `strength_sets.garmin_name` (`drizzle/ben/0001`), `lib/engine/muscle.ts` |
-| Nickerchen im Tagesschlaf und auf der Schlafseite (Issue #3) | `lib/engine/schlaf.ts`, `lib/server/sleep-service.ts`, `components/schlaf/nickerchen-zeile.tsx`, `docs/SCHLAF.md` |
+| Körper-Seite: Muskelstatus oben, Gewicht zugeklappt mit aktuellem Wert und Trend | `components/body/` |
+| Dashboard rechnet nie im Seitenaufbau, Neuberechnung mit Frist | `lib/server/compute.ts`, `lib/server/dashboard-service.ts` |
+
+## Seit Dezember 2026 für alle (über `main`)
+
+Diese Funktionen entstanden auf `ben` und sind mit PR #7 in den gemeinsamen
+Code gewandert — `athlete/me` bringt sie mit, sie sind keine persönlichen
+Abweichungen mehr: Homescreen-Icon für iOS, Skitage mit eigener Datenseite,
+kombinierter Sync mit Fehlerseiten und App-Fehlerprotokoll, Muskelstatus mit
+genauen Garmin-Übungsnamen (`strength_sets.garmin_name`, jetzt gemeinsame
+Migration `drizzle/0007_strength_garmin_name.sql` statt `drizzle/ben/0001`),
+Nickerchen im Schlaf. Neu für alle: Garmin Wrapped (`docs/WRAPPED.md`) und
+die Rad-Auswertung (`features.radAnalyse`).
 
 ## Entfernt: Gym-Bereich (09.12.2026)
 

@@ -13,15 +13,10 @@ export const FOLGEMIGRATIONEN = [
   "0003_gewicht.sql",
   "0004_rs_messwerte.sql",
   "0005_rs_trainingssystem.sql",
+  "0006_wrapped.sql",
+  "0007_strength_garmin_name.sql",
 ];
 
-/**
- * Nur Branch `ben` (Bens persönliche Version, docs/BEN.md): eigener Ordner,
- * damit die Nummern nie mit den gemeinsamen kollidieren. Idempotent, läuft
- * nach den gemeinsamen Migrationen.
- */
-export const BEN_MIGRATIONEN = ["ben/0001_strength_garmin_name.sql"];
-
 export function migrationsplan(datenbankHatTabellen) {
-  return [datenbankHatTabellen ? "angleichen.sql" : "0000_init.sql", ...FOLGEMIGRATIONEN, ...BEN_MIGRATIONEN];
+  return [datenbankHatTabellen ? "angleichen.sql" : "0000_init.sql", ...FOLGEMIGRATIONEN];
 }

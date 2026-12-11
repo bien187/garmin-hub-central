@@ -245,7 +245,7 @@ describe("erschoepfungFarbe", () => {
 import { kraftSatzAusZeile, mappeGarminUebung, uebungAnzeigeName } from "../muscle";
 
 describe("Garmin-Übungen mit genauem Namen (Issue #4)", () => {
-  /** Gym vom 8.12.: drei Trizeps-Übungen, die Garmin alle als TRICEPS_EXTENSION kategorisiert */
+  /** Beispiel: drei Trizeps-Übungen, die Garmin alle als TRICEPS_EXTENSION kategorisiert */
   const zeilen = [
     ...Array(3).fill({ uebungName: "TRICEPS_EXTENSION", garminName: "TRICEPS_PRESSDOWN", saetze: 1, wdh: 10, gewichtKg: 40 }),
     ...Array(3).fill({ uebungName: "TRICEPS_EXTENSION", garminName: "BENCH_DIP", saetze: 1, wdh: 10, gewichtKg: null }),

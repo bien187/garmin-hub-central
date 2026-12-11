@@ -1,14 +1,18 @@
+import { feature } from "@/config/athlet";
 import { NextRequest, NextResponse } from "next/server";
 import { bridgeFetch } from "@/lib/garmin/bridge";
 import { alleSyncTypen } from "@/lib/server/sync-typen";
 import { recomputeAll } from "@/lib/server/compute";
 import { bewerteWocheNeu, generiereUndSpeichereWoche, passePlanAn } from "@/lib/server/plan-service";
+import { aktualisiereWrapped } from "@/lib/server/wrapped-service";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 /** Frist des kombinierten Syncs; der Rest der 60 s gehört Neuberechnung und Plan */
 const CRON_FRIST_S = 26;
+/** Wrapped nur vorberechnen, wenn danach noch genug der 60 s übrig sind */
+const WRAPPED_BIS_MS = 42_000;
 
 /**
  * GET /api/cron/daily — täglicher Auto-Sync (Vercel Cron, 05:00 UTC; auf
@@ -33,6 +37,7 @@ export async function GET(req: NextRequest) {
     backfillOffen: false,
     fehler: [] as string[],
     berechnet: false,
+    wrapped: false,
   };
 
   try {
@@ -65,6 +70,16 @@ export async function GET(req: NextRequest) {
   // und danach an die tatsächliche Belastung anpassen (spontane Einheiten etc.)
   await bewerteWocheNeu().catch(() => {});
   await passePlanAn().catch(() => {});
+
+  // Garmin Wrapped der laufenden Saison vorberechnen (nur bei geänderten Daten;
+  // sonst greift der Cache). Fehlt die Zeit, rechnet das erste Öffnen.
+  if (feature("wrapped") && Date.now() - startMs < WRAPPED_BIS_MS) {
+    try {
+      stats.wrapped = (await aktualisiereWrapped({ bestzeitenBudgetMs: 6_000 })) != null;
+    } catch {
+      stats.fehler.push("Wrapped: Vorberechnung fehlgeschlagen");
+    }
+  }
 
   // Sonntagabend (Cron läuft Mo 05:00 UTC → plant die angebrochene Woche);
   // zusätzlich: sonntags generiert der Cron die Folgewoche.

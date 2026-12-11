@@ -12,6 +12,8 @@ export const STANDARD_MIGRATIONEN = [
   "0003_gewicht.sql",
   "0004_rs_messwerte.sql",
   "0005_rs_trainingssystem.sql",
+  "0006_wrapped.sql",
+  "0007_strength_garmin_name.sql",
 ];
 
 export function befehle(datei) {

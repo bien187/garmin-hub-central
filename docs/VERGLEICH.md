@@ -76,7 +76,7 @@ Feature ursprünglich existierte → für wen es heute aktiv ist.
 | Schlaf: Score-Ring, Hypnogramm, Phasen, HF/SpO2/Atmung/HRV/Stress/Body Battery, 7/30-Tage, Analyse, 365-Nächte-Backfill | alle (Joël: Feature-Branch) | alle |
 | Aktivitäten: Liste, Filter, Infinite Scroll, Minikarten, Intensitäts-Ampel | alle | alle |
 | Aktivitätsdetail: 3D-Flyover (Satellit), Höhenprofil, Splits, Zonen, GAP, EF, Entkopplung, Satz-Tabelle | alle | alle |
-| Radspezifische Auswertung (km/h, Anstiege, Watt, 5-km-Abschnitte) | Jere | `features.radAnalyse` (Jere) |
+| Radspezifische Auswertung (km/h, Anstiege, Watt, 5-km-Abschnitte) | Jere | `features.radAnalyse` (alle, seit Dez. 2026) |
 | Löschen (Soft-Delete, Swipe, Undo), Aktualisieren (Resync) | alle | alle |
 | Muskel-Template für Gym-Einheiten | alle | alle |
 | Karte: Routen-Builder (BRouter), Undo/Redo, Rückweg, Rundkurs, 2D/3D, Kartentypen, Heatmap, GPX, Course-Push | alle | alle |
@@ -103,3 +103,9 @@ Feature ursprünglich existierte → für wen es heute aktiv ist.
 | Sicherheit: CSP, HSTS, Login, Rate-Limits, AES-GCM-Token | alle | alle |
 | Sync-Fixes (langsame Garmin-Antwort, Bridge hinter Deployment Protection) | Jere/Joël | alle |
 | Neon-Unterstützung, `db:migrate` | Jere | alle |
+| Skitage: eigene Sportart „Ski" und Datenseite (Abfahrten, Lift, Pausen, km/h, Höhen) | Ben (`ben`) | alle |
+| Nickerchen im Tagesschlaf und auf der Schlafseite | Ben (`ben`) | alle |
+| Kombinierter Sync (ein Bridge-Aufruf), Fehlerseiten, App-Fehlerprotokoll in den Einstellungen | Ben (`ben`) | alle |
+| Muskelstatus mit genauen Garmin-Übungsnamen, Sätze nach Korrektur in Garmin Connect neu | Ben (`ben`) | alle |
+| Homescreen-Icon für iOS (auch im Wurzelverzeichnis) | Ben (`ben`) | alle |
+| Garmin Wrapped: Jahresrückblick als Story auf dem Dashboard, Musik, Teilbild, Vergleich freigegebener Jahreswerte ([WRAPPED.md](WRAPPED.md)) | neu (Dez. 2026) | `features.wrapped` (alle) |
