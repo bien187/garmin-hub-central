@@ -158,9 +158,10 @@ function GewichtTooltip({ active, payload }: { active?: boolean; payload?: { pay
  * Rohmessungen (unverändert, Punkte nach Messqualität gefärbt) und der
  * standardisierte Trend (7-Tage-Median der vergleichbarsten Tageswerte).
  *
- * Standardmässig zugeklappt: nur die Gewichtskurve. Der Pfeil oben rechts
- * blendet Kennzahlen, Zeitraum, Ebenen, Legende, Messungen mit Messprotokoll,
- * Körperzusammensetzung und die Erklärung der Messqualität ein.
+ * Standardmässig zugeklappt: Gewichtskurve, darunter aktuelles Gewicht und
+ * Trend. Der Pfeil oben rechts blendet Kennzahlen, Zeitraum, Ebenen, Legende,
+ * Messungen mit Messprotokoll, Körperzusammensetzung und die Erklärung der
+ * Messqualität ein.
  */
 export function GewichtBereich() {
   const demo = useIstDemo();
@@ -243,6 +244,26 @@ export function GewichtBereich() {
     return alleZeigen ? neueste : neueste.slice(0, 8);
   }, [sicht, alleZeigen]);
 
+  /* Aktuelles Gewicht und Trend: aufgeklappt oben in der Kennzahlen-Leiste,
+     zugeklappt unter der Kurve */
+  const aktuellUndTrend = sicht && (
+    <>
+      <Kennzahl
+        label="Aktuell"
+        wert={sicht.kz.aktuell ? kg1(sicht.kz.aktuell.kg) : <KeinWert />}
+        einheit="kg"
+        fuss={sicht.kz.aktuell ? `${formatDatum(sicht.kz.aktuell.datum)}, ${uhr(sicht.kz.aktuell.zeitpunkt)}` : undefined}
+      />
+      <Kennzahl
+        label="Trend"
+        wert={sicht.kz.trend ? kg1(sicht.kz.trend.kg) : <KeinWert />}
+        einheit="kg"
+        ton="text-primary"
+        fuss={sicht.kz.trend ? "7-Tage-Median" : "zu wenige vergleichbare Tage"}
+      />
+    </>
+  );
+
   return (
     <section id="gewicht" className="scroll-mt-4 space-y-4">
       <Card>
@@ -315,19 +336,7 @@ export function GewichtBereich() {
                 </div>
 
                 <Kennzahlen>
-                  <Kennzahl
-                    label="Aktuell"
-                    wert={sicht.kz.aktuell ? kg1(sicht.kz.aktuell.kg) : <KeinWert />}
-                    einheit="kg"
-                    fuss={sicht.kz.aktuell ? `${formatDatum(sicht.kz.aktuell.datum)}, ${uhr(sicht.kz.aktuell.zeitpunkt)}` : undefined}
-                  />
-                  <Kennzahl
-                    label="Trend"
-                    wert={sicht.kz.trend ? kg1(sicht.kz.trend.kg) : <KeinWert />}
-                    einheit="kg"
-                    ton="text-primary"
-                    fuss={sicht.kz.trend ? "7-Tage-Median" : "zu wenige vergleichbare Tage"}
-                  />
+                  {aktuellUndTrend}
                   <Kennzahl label="7 Tage" wert={delta(sicht.kz.veraenderung7?.kg)} einheit="kg" fuss="Veränderung des Trends" />
                   <Kennzahl label="30 Tage" wert={delta(sicht.kz.veraenderung30?.kg)} einheit="kg" fuss="Veränderung des Trends" />
                 </Kennzahlen>
@@ -408,6 +417,9 @@ export function GewichtBereich() {
                 </ResponsiveContainer>
               )}
             </div>
+
+            {/* Zugeklappt: aktuelles Gewicht und Trend unter der Kurve */}
+            {!details && <Kennzahlen spalten={2}>{aktuellUndTrend}</Kennzahlen>}
 
             {details && (
               <>
