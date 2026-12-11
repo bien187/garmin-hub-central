@@ -6,6 +6,7 @@ import {
   Moon,
   Mountain,
   MountainSnow,
+  Snowflake,
   Waves,
   Zap,
   type LucideIcon,
@@ -27,6 +28,7 @@ const SPORT: Record<Sportart, { icon: LucideIcon; klasse: string }> = {
   velo: { icon: Bike, klasse: "text-blau" },
   wandern: { icon: Mountain, klasse: "text-muted-foreground" },
   schwimmen: { icon: Waves, klasse: "text-blau" },
+  ski: { icon: Snowflake, klasse: "text-muted-foreground" },
   sonstiges: { icon: CircleDot, klasse: "text-muted-foreground" },
 };
 

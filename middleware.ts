@@ -89,6 +89,8 @@ export async function middleware(req: NextRequest) {
 export const config = {
   // Alles schützen ausser statischen Assets und PWA-Dateien
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js).*)",
+    // apple-touch-icon*: iOS fragt das Homescreen-Icon auch im Wurzelverzeichnis ab —
+    // eine Login-Weiterleitung dort ergibt ein Screenshot-Icon statt des Logos
+    "/((?!_next/static|_next/image|favicon.ico|icons/|apple-touch-icon|manifest.webmanifest|sw.js).*)",
   ],
 };

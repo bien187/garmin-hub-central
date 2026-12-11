@@ -14,6 +14,8 @@ interface StatusDaten {
   anzahlAktivitaeten: number;
   anzahlHealthTage: number;
   log: { zeit: string; typ: string; verarbeitet: number; hasMore: boolean }[];
+  /** letzte App-Fehler (Fehlergrenzen, /api/fehler), neueste zuerst */
+  appFehler?: { zeit: string; nachricht: string; pfad: string }[];
 }
 
 export function GarminCard() {
@@ -120,6 +122,27 @@ export function GarminCard() {
                       <span>
                         {l.verarbeitet} Einträge{l.hasMore ? " …" : " ✓"}
                       </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {(status.appFehler?.length ?? 0) > 0 && (
+              <div>
+                <div className="mb-1 text-xs text-muted-foreground">Letzte App-Fehler</div>
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {status.appFehler!.map((f, i) => (
+                    <div key={i} className="rounded bg-muted px-2 py-1 text-[11px]">
+                      <div className="stat-mono text-muted-foreground">
+                        {new Date(f.zeit).toLocaleString("de-CH", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}{" "}
+                        · {f.pfad}
+                      </div>
+                      <div className="break-words">{f.nachricht}</div>
                     </div>
                   ))}
                 </div>

@@ -32,17 +32,23 @@ const ziele = [
   [path.join(ROOT, "public/icons/icon-512.png"), 512, 0.62],
   [path.join(ROOT, "public/icons/icon-192.png"), 192, 0.62],
   [path.join(ROOT, "public/icons/apple-touch-icon.png"), 180, 0.62],
+  // iOS fragt diese Namen zusätzlich im Wurzelverzeichnis ab (ohne Login, siehe middleware.ts)
+  [path.join(ROOT, "public/apple-touch-icon.png"), 180, 0.62],
+  [path.join(ROOT, "public/apple-touch-icon-precomposed.png"), 180, 0.62],
   // maskable: Motiv innerhalb der sicheren Zone (inneres 80-%-Kreis)
   [path.join(ROOT, "public/icons/icon-maskable-512.png"), 512, 0.5],
   [path.join(tmp, "favicon-48.png"), 48, 0.7],
 ];
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const seite = await browser.newPage({ deviceScaleFactor: 1 });
 for (const [datei, groesse, anteil] of ziele) {
-  await seite.setViewportSize({ width: groesse, height: groesse });
-  await seite.setContent(`<html><body style="margin:0">${svg(groesse, anteil)}</body></html>`);
-  await seite.screenshot({ path: datei, clip: { x: 0, y: 0, width: groesse, height: groesse } });
+  // Je Icon eine frische Seite in Zielgrösse und nur das SVG abfotografieren:
+  // Ein Viewport-Wechsel auf derselben Seite lieferte beim 180er-Apple-Icon
+  // ein halb neu gezeichnetes Bild (Motiv abgeschnitten und doppelt).
+  const seite = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: groesse, height: groesse } });
+  await seite.setContent(`<html><body style="margin:0;overflow:hidden">${svg(groesse, anteil)}</body></html>`);
+  await seite.locator("svg").screenshot({ path: datei, omitBackground: false });
+  await seite.close();
   console.log("geschrieben:", path.relative(ROOT, datei));
 }
 await browser.close();

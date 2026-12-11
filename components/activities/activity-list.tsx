@@ -1,6 +1,7 @@
 "use client";
 import { feature } from "@/config/athlet";
 import { istRadTyp } from "@/lib/engine/rad-analyse";
+import { istSkiTyp } from "@/lib/engine/ski-analyse";
 
 /** Radfahrten in km/h statt Pace (features.radAnalyse, Jere) */
 const RAD_ANALYSE = feature("radAnalyse");
@@ -29,6 +30,8 @@ interface ListenAktivitaet {
   dauerS: number;
   distanzM: number | null;
   hmAuf: number | null;
+  /** Höhenmeter abwärts — Skitage (fehlt in älteren/Demo-Daten) */
+  hmAb?: number | null;
   avgHr: number | null;
   avgPace: number | null;
   polyline: string | null;
@@ -352,7 +355,8 @@ export function ActivityList({ kopf = true }: { kopf?: boolean } = {}) {
 
       {/* Gruppen + Zeilen: flache Liste mit Trennlinien */}
       {gruppen.map((g) => {
-        const laeufe = g.items.filter((a) => !istKraft(a.typ));
+        // Wochen-km ohne Kraft und ohne Skitage (Pisten- und Liftmeter sind keine Trainingskilometer)
+        const laeufe = g.items.filter((a) => !istKraft(a.typ) && !istSkiTyp(a.typ));
         const km = laeufe.reduce((s, a) => s + (a.distanzM ?? 0), 0) / 1000;
         return (
           <section key={g.label}>
@@ -367,18 +371,20 @@ export function ActivityList({ kopf = true }: { kopf?: boolean } = {}) {
               {g.items.map((a) => {
                 const d = new Date(a.startZeit);
                 const kraft = istKraft(a.typ);
+                const ski = istSkiTyp(a.typ);
                 const hatKarte = !kraft && a.polyline;
+                const hmAbwaerts = ski && a.hmAb != null && a.hmAb > 0 ? Math.round(a.hmAb).toLocaleString("de-CH") : null;
                 const meta = [
                   kurzDatum(d),
                   sportName(a.typ),
-                  !kraft && a.distanzM ? formatDauer(a.dauerS) : null,
-                  !kraft && a.avgPace != null
+                  !kraft && (ski ? hmAbwaerts != null : a.distanzM) ? formatDauer(a.dauerS) : null,
+                  !kraft && !ski && a.avgPace != null
                     ? RAD_ANALYSE && istRadTyp(a.typ)
                       ? `${(3600 / a.avgPace).toFixed(1)} km/h`
                       : formatPace(a.avgPace)
                     : null,
                   a.avgHr != null ? `${Math.round(a.avgHr)} bpm` : null,
-                  !kraft && a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
+                  !kraft && !ski && a.hmAuf != null && a.hmAuf > 20 ? `${Math.round(a.hmAuf)} Hm` : null,
                 ].filter(Boolean);
                 return (
                   <SwipeRow
@@ -413,7 +419,12 @@ export function ActivityList({ kopf = true }: { kopf?: boolean } = {}) {
                         <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</div>
                       </div>
                       <div className="shrink-0 text-right">
-                        {kraft || !a.distanzM ? (
+                        {ski && hmAbwaerts ? (
+                          <span className="stat-display text-[17px]">
+                            {hmAbwaerts}
+                            <span className="ml-0.5 text-[11px] text-muted-foreground">Hm ↓</span>
+                          </span>
+                        ) : kraft || ski || !a.distanzM ? (
                           <span className="stat-display text-[17px]">{formatDauer(a.dauerS)}</span>
                         ) : (
                           <span className="stat-display text-[17px]">
