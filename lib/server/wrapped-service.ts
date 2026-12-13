@@ -410,6 +410,37 @@ export interface WrappedKachel {
   sportarten: WrappedSport[];
 }
 
+/** Höchstens so lange darf die Wrapped-Kachel das Dashboard aufhalten */
+export const KACHEL_FRIST_MS = 4_000;
+
+/**
+ * Für die Startseite: `ladeKachel` mit Zeitgrenze. Ein Fehler oder eine
+ * Zeitüberschreitung blendet nur die Kachel aus und landet im Log —
+ * ausschliesslich die Fehlermeldung bzw. die Dauer, nie Werte.
+ */
+export async function ladeKachelSicher(
+  o: { db?: WrappedDb; heute?: string; fristMs?: number; laden?: typeof ladeKachel } = {}
+): Promise<WrappedKachel | null> {
+  const frist = o.fristMs ?? KACHEL_FRIST_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const zeitUm = new Promise<"zeit">((r) => {
+    timer = setTimeout(() => r("zeit"), frist);
+  });
+  try {
+    const ergebnis = await Promise.race([(o.laden ?? ladeKachel)({ db: o.db, heute: o.heute }), zeitUm]);
+    if (ergebnis === "zeit") {
+      console.warn(`Wrapped-Kachel: nach ${frist} ms abgebrochen, Dashboard ohne Kachel`);
+      return null;
+    }
+    return ergebnis;
+  } catch (e) {
+    console.error("Wrapped-Kachel nicht geladen:", e instanceof Error ? e.message : "unbekannter Fehler");
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Was die Dashboard-Kacheln brauchen — ohne Berechnung: Status und die
  * Sportarten des Saisonjahres. null = kein Wrapped (zu wenige Aktivitäten).
