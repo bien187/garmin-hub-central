@@ -14,6 +14,7 @@ import { migrationsplan } from "@/scripts/db/migrationsplan.mjs";
 import { fuehreAus } from "@/scripts/db/schema-werkzeug.mjs";
 import {
   ladeKachel,
+  ladeKachelSicher,
   ladeStatus,
   ladeWrapped,
   markiereGeoeffnet,
@@ -202,6 +203,30 @@ describe("Dashboard-Kachel", () => {
     await laeufe(4);
     await db.insert(schema.activities).values(aktivitaet("2026-12-31T22:30:00Z")); // 23:30 in Zürich
     expect((await ladeKachel({ db, heute: "2027-01-02" }))?.jahr).toBe(2026);
+  });
+});
+
+describe("Kachel hält das Dashboard nie auf", () => {
+  const kachel = { jahr: 2026, vorlaeufig: true, geoeffnet: false, sportarten: ["lauf" as const] };
+
+  it("liefert die Kachel, wenn sie rechtzeitig da ist", async () => {
+    expect(await ladeKachelSicher({ laden: async () => kachel })).toEqual(kachel);
+  });
+
+  it("Fehler: keine Kachel, nur die Meldung im Log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await ladeKachelSicher({ laden: async () => { throw new Error("relation fehlt"); } })).toBeNull();
+    expect(log).toHaveBeenCalledWith("Wrapped-Kachel nicht geladen:", "relation fehlt");
+    log.mockRestore();
+  });
+
+  it("hängt das Laden, gibt es nach der Frist keine Kachel statt eines Timeouts", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const start = Date.now();
+    expect(await ladeKachelSicher({ fristMs: 50, laden: () => new Promise(() => {}) })).toBeNull();
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });
 
