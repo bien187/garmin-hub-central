@@ -161,6 +161,39 @@ const LEER: DashboardDaten = {
   gesundheitVerlauf: [],
 };
 
+/**
+ * Diagnose (Timeouts der Startseite seit dem 11.12.2026): Schritte, die
+ * länger als 3 s brauchen, mit Namen und Dauer ins Log — nie Werte. Hängt
+ * ein Schritt, meldet er sich nach 10 s, bevor Vercel bei 60 s abbricht.
+ */
+const LANGSAM_SCHRITT_MS = 3_000;
+async function gemessen<T>(name: string, p: PromiseLike<T>): Promise<T> {
+  const start = Date.now();
+  const haenger = setTimeout(() => console.warn(`Dashboard-Schritt ${name}: nach 10 s noch nicht fertig`), 10_000);
+  try {
+    return await p;
+  } finally {
+    clearTimeout(haenger);
+    const ms = Date.now() - start;
+    if (ms > LANGSAM_SCHRITT_MS) console.warn(`Dashboard-Schritt ${name}: ${ms} ms`);
+  }
+}
+
+/** Zusatzauswertung mit Zeitgrenze: lieber „nicht verfügbar" als eine hängende Startseite */
+const AEROB_FRIST_MS = 8_000;
+function mitFrist<T>(p: Promise<T>, ms: number, name: string): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<null>((r) => {
+      timer = setTimeout(() => {
+        console.warn(`Dashboard-Schritt ${name}: nach ${ms} ms abgebrochen`);
+        r(null);
+      }, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 export async function ladeDashboard(): Promise<DashboardDaten> {
   try {
     const db = getDb();
@@ -169,10 +202,10 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
     // im Seitenaufbau (die Neuberechnung kann die 60-s-Grenze sprengen, dann
     // scheitert das Neuladen nach dem Sync): jetzt den letzten Stand zeigen,
     // danach im Hintergrund rechnen (nur eine gleichzeitig, siehe Sperre).
-    const [stand] = await db.select({datum:tables.computedDaily.datum}).from(tables.computedDaily)
-      .where(lte(tables.computedDaily.datum, heute)).orderBy(desc(tables.computedDaily.datum)).limit(1);
+    const [stand] = await gemessen("stand", db.select({datum:tables.computedDaily.datum}).from(tables.computedDaily)
+      .where(lte(tables.computedDaily.datum, heute)).orderBy(desc(tables.computedDaily.datum)).limit(1));
     if (!stand || stand.datum < heute) {
-      if (await recomputeImHintergrundBeanspruchen().catch(() => false)) {
+      if (await gemessen("sperre", recomputeImHintergrundBeanspruchen().catch(() => false))) {
         try {
           after(() => recomputeAll().catch(() => {}));
         } catch {
@@ -180,7 +213,7 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
         }
       }
     }
-    const profil = await ladeProfil();
+    const profil = await gemessen("profil", ladeProfil());
 
     const montag = montagVon(heute);
     const [
@@ -194,21 +227,21 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
       wochenPlan,
       syncRows,
     ] = await Promise.all([
-        db
+        gemessen("gesundheit", db
           .select()
           .from(tables.dailyHealth)
           .where(and(gte(tables.dailyHealth.datum, addTage(heute, -14)), lte(tables.dailyHealth.datum, heute)))
-          .orderBy(asc(tables.dailyHealth.datum)),
+          .orderBy(asc(tables.dailyHealth.datum))),
         /* Gesamte Historie bis heute: computed_daily beginnt am ersten
            Trainingstag (lückenlose Tagesserie aus compute.ts). Bei ~130–400
            Zeilen ist das unkritisch und wird nicht ausgedünnt. */
-        db
+        gemessen("fitness", db
           .select()
           .from(tables.computedDaily)
           .where(lte(tables.computedDaily.datum, heute))
-          .orderBy(asc(tables.computedDaily.datum)),
-        db.select().from(tables.muscleState).where(eq(tables.muscleState.datum, heute)),
-        db
+          .orderBy(asc(tables.computedDaily.datum))),
+        gemessen("muskeln", db.select().from(tables.muscleState).where(eq(tables.muscleState.datum, heute))),
+        gemessen("letzte", db
           .select({
             id: tables.activities.id,
             name: tables.activities.name,
@@ -223,8 +256,8 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
           .from(tables.activities)
           .where(isNull(tables.activities.deletedAt))
           .orderBy(desc(tables.activities.startZeit))
-          .limit(5),
-        db
+          .limit(5)),
+        gemessen("naechste", db
           .select({
             id: tables.plannedWorkouts.id,
             datum: tables.plannedWorkouts.datum,
@@ -246,10 +279,10 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
             )
           )
           .orderBy(asc(tables.plannedWorkouts.datum))
-          .limit(1),
+          .limit(1)),
         /* All-Time-Summen — eine Aggregation in der DB statt aller Zeilen
            im Speicher. FILTER trennt die Lauf-Anteile ab. */
-        db
+        gemessen("summen", db
           .select({
             anzahl: sql<number>`count(*)::int`,
             dauerS: sql<number>`coalesce(sum(${tables.activities.dauerS}), 0)`,
@@ -261,10 +294,10 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
             seit: sql<string | null>`min(${tables.activities.startZeit})`,
           })
           .from(tables.activities)
-          .where(isNull(tables.activities.deletedAt)),
+          .where(isNull(tables.activities.deletedAt))),
         /* Kennwerte je Aktivität für Konsistenz, Wochenstatistik und Verlauf
            (ganze Historie, damit die Serie über 12 Wochen hinaus zählt) */
-        db
+        gemessen("aktivitaeten", db
           .select({
             startZeit: tables.activities.startZeit,
             typ: tables.activities.typ,
@@ -273,9 +306,9 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
             avgHr: tables.activities.avgHr,
           })
           .from(tables.activities)
-          .where(isNull(tables.activities.deletedAt)),
+          .where(isNull(tables.activities.deletedAt))),
         /* Plan der laufenden Woche (Wochenstreifen + Fortschritt) */
-        montag >= PROGRAMM_START
+        gemessen("wochenplan", montag >= PROGRAMM_START
           ? db
               .select({
                 datum: tables.plannedWorkouts.datum,
@@ -290,18 +323,18 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
                   lte(tables.plannedWorkouts.datum, addTage(montag, 6))
                 )
               )
-          : Promise.resolve([] as { datum: string; typ: string; titel: string; status: string }[]),
+          : Promise.resolve([] as { datum: string; typ: string; titel: string; status: string }[])),
         /* Datenstand: wann zuletzt Aktivitäten/Gesundheit geholt wurden */
-        db
+        gemessen("sync", db
           .select({ aktualisiert: tables.syncState.aktualisiert })
           .from(tables.syncState)
-          .where(inArray(tables.syncState.key, ["activities", "health"])),
+          .where(inArray(tables.syncState.key, ["activities", "health"]))),
       ]);
 
     // Smart Weight Tracking nur mit features.gewicht (Ben)
-    const gewicht = feature("gewicht") ? gewichtKurzAus(await ladeGewicht(), heute) : null;
+    const gewicht = feature("gewicht") ? gewichtKurzAus(await gemessen("gewicht", ladeGewicht()), heute) : null;
     // Zusatzauswertung: ein Fehler darf das übrige Dashboard nicht leeren
-    const aerobeLeistung = await ladeAerobeLeistung(heute).catch(() => null);
+    const aerobeLeistung = await gemessen("aerob", mitFrist(ladeAerobeLeistung(heute).catch(() => null), AEROB_FRIST_MS, "aerob"));
 
     const h = healthRows.find((r) => r.datum === heute);
     const letzterSyncMs = Math.max(0, ...syncRows.map((r) => new Date(r.aktualisiert).getTime() || 0));
