@@ -33,8 +33,8 @@ export const POOL_OPTIONEN = {
   // Nie pipelinen: Sind alle Verbindungen belegt, schickt postgres.js weitere
   // Abfragen sonst hinterher (bis 100 je Verbindung, auch beim Verbindungs-
   // aufbau mehrere auf einmal). Mehr gleichzeitige Abfragen als `max` (z. B.
-  // Dashboard + Wrapped-Kachel) liessen so seit dem 11.12.2026 bei Ben jede
-  // Abfrage der Instanz hängen (60-s-Timeout). Mit 0 läuft je Verbindung genau
+  // Dashboard + Wrapped-Kachel) liessen so jede Abfrage der Instanz hängen
+  // (60-s-Timeout der Startseite). Mit 0 läuft je Verbindung genau
   // eine Abfrage, der Rest wartet im Client, bis eine frei wird.
   max_pipeline: 0,
   // Verbindungen zeitnah zurückgeben, damit Serverless-Instanzen den
