@@ -6,17 +6,17 @@ import { DashboardAktuell } from "@/components/dashboard/dashboard-aktuell";
 import { DashboardAnsicht } from "@/components/dashboard/dashboard-ansicht";
 import { ladeDashboard } from "@/lib/server/dashboard-service";
 import { heuteIso, jetztMs, syncStandText } from "@/lib/format";
-import { ladeKachel } from "@/lib/server/wrapped-service";
+import { ladeKachelSicher } from "@/lib/server/wrapped-service";
 import { WrappedArchiv, WrappedProvider, WrappedTeaser } from "@/components/wrapped/wrapped-bereich";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export default async function DashboardPage() {
-  // Wrapped-Kachel: nur Status und Sportarten (keine Berechnung); Fehler blenden sie aus
+  // Wrapped-Kachel: nur Status und Sportarten, mit Zeitgrenze — sie hält das Dashboard nie auf
   const [d, wrapped] = await Promise.all([
     ladeDashboard(),
-    feature("wrapped") ? ladeKachel().catch(() => null) : Promise.resolve(null),
+    feature("wrapped") ? ladeKachelSicher() : Promise.resolve(null),
   ]);
   const heute = heuteIso();
   // Text auf dem Server, damit Server- und Client-Render übereinstimmen
