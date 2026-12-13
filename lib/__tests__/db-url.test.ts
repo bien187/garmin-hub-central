@@ -13,3 +13,17 @@ describe("bereinigeDbUrl (Neon über Vercel Storage)", () => {
     expect(bereinigeDbUrl(s)).toBe(s);
   });
 });
+
+describe("Verbindungspool", () => {
+  it("pipelinet nie: postgres.js übernimmt max_pipeline 0 (nicht den Standard 100)", async () => {
+    const { POOL_OPTIONEN } = await import("@/lib/db");
+    const postgres = (await import("postgres")).default;
+    expect(POOL_OPTIONEN.max_pipeline).toBe(0);
+    expect(POOL_OPTIONEN.max).toBeGreaterThanOrEqual(2);
+    // Client anlegen verbindet noch nicht — geprüft wird nur die übernommene Einstellung
+    const sql = postgres("postgres://x@localhost:5432/x", { ...POOL_OPTIONEN });
+    expect((sql.options as unknown as { max_pipeline: number }).max_pipeline).toBe(0);
+    expect(sql.options.prepare).toBe(false);
+    await sql.end({ timeout: 0 });
+  });
+});
