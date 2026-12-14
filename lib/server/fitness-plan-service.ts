@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { muskelStatusHeute } from "./muscle-service";
 import { randomUUID } from "node:crypto";
 import { getDb, tables } from "@/lib/db";
 import { planeVerfuegbarkeit, istSperrbar } from '@/lib/engine/verfuegbarkeit';
@@ -75,14 +76,8 @@ export async function generiereUndSpeichereWoche(
     const acwr = fitnessRows[0]?.acwr ?? null;
 
     /* Muskelzustand heute */
-    const muskelRows = await db
-      .select()
-      .from(tables.muscleState)
-      .where(eq(tables.muscleState.datum, heute));
-    const muscleState: Partial<Record<MuskelId, number>> = {};
-    for (const r of muskelRows) {
-      muscleState[r.muskelId as MuskelId] = r.restbelastungProzent;
-    }
+    // live: muscle_state fehlt „heute" bis zur ersten Neuberechnung des Tages
+    const muscleState: Partial<Record<MuskelId, number>> = await muskelStatusHeute();
 
     /* Klimmzug-Kennwert aus den Garmin-Kraftsätzen der letzten 8 Wochen */
     const kraftActs = await db
@@ -302,12 +297,7 @@ export async function passePlanAn(): Promise<ProtokollEintrag[]> {
     .orderBy(desc(tables.computedDaily.datum))
     .limit(1);
 
-  const muskelRows = await db
-    .select()
-    .from(tables.muscleState)
-    .where(eq(tables.muscleState.datum, heute));
-  const muskeln: Partial<Record<MuskelId, number>> = {};
-  for (const r of muskelRows) muskeln[r.muskelId as MuskelId] = r.restbelastungProzent;
+  const muskeln: Partial<Record<MuskelId, number>> = await muskelStatusHeute();
 
   const protokoll = await ladeAnpassungen(montag);
 

@@ -5,8 +5,11 @@ import { erschoepfungFarbe, MuskelId } from "@/lib/engine/muscle";
 import { cn } from "@/lib/utils";
 
 /**
- * Selbst gezeichnete Flat-Silhouette (vorne + hinten), jede Muskelgruppe ein
- * eigener Pfad. Färbung nach Rest-Erschöpfung 0–100 %.
+ * Selbst gezeichnete Flat-Silhouette (vorne + hinten). Jede Muskelgruppe hat
+ * einen oder mehrere eigene Pfade (z. B. drei Köpfe des Quadrizeps); alle
+ * Pfade einer Gruppe tragen dieselbe Farbe. Färbung nach Rest-Erschöpfung 0–100 %.
+ * Rücken getrennt: Nacken/Trapez, Mitte oberer Rücken, hintere Schulter, Lat,
+ * unterer Rücken.
  */
 
 interface MuskelPfad {
@@ -20,34 +23,56 @@ interface MuskelPfad {
 // Koordinatensystem: 220 × 460 pro Figur, Körperachse x = 110
 const PFADE: MuskelPfad[] = [
   /* ---- vorne ---- */
-  { id: "nacken_trapez", seite: "vorne", d: "M93,64 L110,66 L110,80 L96,80 Q92,72 93,64 Z" },
-  { id: "schultern", seite: "vorne", d: "M64,84 Q80,76 93,82 L91,108 Q72,110 61,100 Q60,90 64,84 Z" },
-  { id: "brust", seite: "vorne", zentral: false, d: "M92,84 L110,87 L110,130 Q96,127 89,111 Q88,94 92,84 Z" },
-  { id: "bizeps", seite: "vorne", d: "M60,104 Q70,112 76,110 L73,150 Q63,152 56,143 Q55,120 60,104 Z" },
-  { id: "unterarme", seite: "vorne", d: "M55,147 Q64,155 73,152 L66,202 Q59,204 52,195 Q50,168 55,147 Z" },
-  { id: "bauch", seite: "vorne", zentral: true, d: "M97,133 L123,133 L121,196 Q110,204 99,196 Z" },
-  { id: "seitlicher_rumpf", seite: "vorne", d: "M88,130 L94,133 L96,194 L86,178 Q84,150 88,130 Z" },
-  { id: "adduktoren", seite: "vorne", d: "M102,208 L109,212 L107,266 L99,258 Q99,228 102,208 Z" },
-  { id: "quadrizeps", seite: "vorne", d: "M77,204 Q90,198 98,205 L96,290 Q87,299 78,291 Q73,240 77,204 Z" },
-  { id: "schienbeine", seite: "vorne", d: "M83,312 L95,309 L93,384 L85,382 Q80,344 83,312 Z" },
+  { id: "nacken_trapez", seite: "vorne", d: "M100,64 Q93,76 75,81 L97,81 Q100,72 100,64 Z" },
+  { id: "schultern", seite: "vorne", d: "M77,82 Q60,85 57,100 Q57,112 62,122 L70,117 Q76,104 83,90 Z" },
+  { id: "brust", seite: "vorne", d: "M86,84 L108,86 L108,121 Q96,128 85,119 Q78,111 80,98 Z" },
+  { id: "bizeps", seite: "vorne", d: "M63,124 Q70,121 76,118 Q78,141 73,160 Q64,162 57,156 Q56,138 63,124 Z" },
+  { id: "unterarme", seite: "vorne", d: "M57,162 Q65,166 73,165 Q71,192 63,220 L55,220 Q50,190 57,162 Z" },
+  { id: "bauch", seite: "vorne", d: "M98,130 L108,130 L108,146 L97,146 Q96,138 98,130 Z" },
+  { id: "bauch", seite: "vorne", d: "M97,149 L108,149 L108,166 L97,166 Z" },
+  { id: "bauch", seite: "vorne", d: "M97,169 L108,169 L108,187 L98,187 Z" },
+  { id: "bauch", seite: "vorne", d: "M98,190 L108,190 L108,212 Q101,208 99,200 Z" },
+  { id: "seitlicher_rumpf", seite: "vorne", d: "M85,123 Q90,129 94,131 L94,188 Q89,194 85,190 Q81,168 80,148 Q80,134 85,123 Z" },
+  { id: "adduktoren", seite: "vorne", d: "M100,224 L108,228 Q106,246 106,262 Q102,268 99,262 Q97,242 100,224 Z" },
+  { id: "quadrizeps", seite: "vorne", d: "M88,223 Q94,219 98,225 Q99,262 96,298 Q92,302 89,298 Q85,262 88,223 Z" },
+  { id: "quadrizeps", seite: "vorne", d: "M80,227 Q84,223 87,227 Q84,264 87,303 Q81,301 79,290 Q74,258 80,227 Z" },
+  { id: "quadrizeps", seite: "vorne", d: "M99,272 Q104,280 104,298 Q101,309 94,305 Q97,290 99,272 Z" },
+  { id: "schienbeine", seite: "vorne", d: "M86,334 Q92,329 95,335 Q94,370 92,398 L88,398 Q84,366 86,334 Z" },
+  { id: "waden", seite: "vorne", d: "M97,338 Q102,336 103,346 Q102,366 98,380 L96,378 Q98,358 97,338 Z" },
   /* ---- hinten ---- */
-  { id: "nacken_trapez", seite: "hinten", zentral: true, d: "M110,58 L138,82 Q126,104 110,112 Q94,104 82,82 Z" },
-  { id: "schultern", seite: "hinten", d: "M64,84 Q80,76 92,82 L90,106 Q72,108 61,100 Q60,90 64,84 Z" },
-  { id: "oberer_ruecken_lat", seite: "hinten", d: "M84,98 L110,116 L110,180 Q92,172 82,148 Q80,118 84,98 Z" },
-  { id: "trizeps", seite: "hinten", d: "M60,104 Q70,112 76,110 L73,150 Q63,152 56,143 Q55,120 60,104 Z" },
-  { id: "unterarme", seite: "hinten", d: "M55,147 Q64,155 73,152 L66,202 Q59,204 52,195 Q50,168 55,147 Z" },
-  { id: "unterer_ruecken", seite: "hinten", zentral: true, d: "M98,184 L122,184 L120,214 L100,214 Z" },
-  { id: "gesaess", seite: "hinten", d: "M85,216 Q108,209 109,218 L108,248 Q90,254 83,242 Q81,226 85,216 Z" },
-  { id: "hamstrings", seite: "hinten", d: "M80,256 Q92,252 99,258 L96,322 Q87,329 79,320 Q75,282 80,256 Z" },
-  { id: "waden", seite: "hinten", d: "M81,332 Q91,325 97,332 L93,390 Q86,395 80,388 Q77,356 81,332 Z" },
+  { id: "nacken_trapez", seite: "hinten", d: "M100,62 L110,60 L110,92 Q100,91 91,87 Q84,84 75,81 Q92,75 100,62 Z" },
+  { id: "hintere_schulter", seite: "hinten", d: "M75,83 Q60,86 57,100 Q57,112 62,121 L71,115 Q79,103 87,92 Q82,86 75,83 Z" },
+  { id: "ruecken_mitte", seite: "hinten", d: "M90,90 Q100,94 110,95 L110,150 Q101,140 95,128 Q85,120 81,107 Q83,96 90,90 Z" },
+  { id: "oberer_ruecken_lat", seite: "hinten", d: "M79,112 Q86,126 95,133 Q100,142 101,156 L99,188 Q90,184 86,173 Q79,151 78,130 Q77,120 79,112 Z" },
+  { id: "unterer_ruecken", seite: "hinten", d: "M103,156 L108,162 L108,212 L99,212 Q100,190 103,156 Z" },
+  { id: "seitlicher_rumpf", seite: "hinten", d: "M86,180 Q91,187 97,191 L97,210 Q90,212 85,206 Q83,193 86,180 Z" },
+  { id: "trizeps", seite: "hinten", d: "M60,124 Q66,121 76,118 Q78,141 74,158 Q66,162 57,156 Q55,138 60,124 Z" },
+  { id: "unterarme", seite: "hinten", d: "M57,162 Q65,166 73,165 Q71,192 63,220 L55,220 Q50,190 57,162 Z" },
+  { id: "gesaess", seite: "hinten", d: "M84,216 Q96,210 108,216 L108,252 Q96,260 86,254 Q79,240 84,216 Z" },
+  { id: "hamstrings", seite: "hinten", d: "M82,262 Q88,258 94,262 Q94,296 92,318 Q86,320 83,314 Q78,290 82,262 Z" },
+  { id: "hamstrings", seite: "hinten", d: "M96,262 Q102,260 106,264 Q105,296 101,318 Q97,320 95,316 Q97,290 96,262 Z" },
+  { id: "waden", seite: "hinten", d: "M84,334 Q89,328 94,332 Q94,356 92,372 Q87,376 84,368 Q81,350 84,334 Z" },
+  { id: "waden", seite: "hinten", d: "M96,332 Q102,330 104,338 Q104,360 99,376 Q95,374 94,368 Q96,350 96,332 Z" },
 ];
 
-/** Basis-Silhouette (Kopf, Rumpf-Umriss, Arme, Beine) */
+/** Basis-Silhouette: Kopf, Hals, Rumpf, Arme und Beine (linke Hälfte, gespiegelt) */
+const SILHOUETTE: { d: string; zentral?: boolean }[] = [
+  { d: "M110,13 Q128,13 128,36 Q128,58 110,60 Q92,58 92,36 Q92,13 110,13 Z", zentral: true },
+  { d: "M101,54 L119,54 L121,70 L99,70 Z", zentral: true },
+  { d: "M110,64 L99,64 Q94,76 74,80 Q58,84 55,100 Q54,112 59,124 L77,120 Q79,152 85,190 Q81,204 78,220 L110,222 Z" },
+  { d: "M59,124 Q53,142 55,160 Q49,192 52,222 L50,238 Q54,248 61,246 L63,224 Q73,192 74,164 Q78,142 77,120 Z" },
+  { d: "M78,220 L110,222 L110,232 Q107,236 106,262 Q106,300 104,318 Q106,334 104,352 Q102,382 100,404 L105,422 L82,422 L87,404 Q81,372 81,348 Q80,330 84,318 Q75,290 75,252 Q75,232 78,220 Z" },
+];
+
 function Silhouette() {
   return (
     <g className="fill-muted/60">
-      <circle cx="110" cy="36" r="21" />
-      <path d="M92,60 L128,60 L131,82 Q148,78 158,88 Q166,104 162,130 Q158,158 150,200 L143,198 Q140,230 136,252 L140,300 Q141,360 136,392 L142,418 L118,418 L120,392 Q116,340 113,300 L107,300 Q104,340 100,392 L102,418 L78,418 L84,392 Q79,360 80,300 L84,252 Q80,230 77,198 L70,200 Q62,158 58,130 Q54,104 62,88 Q72,78 89,82 Z" />
+      {SILHOUETTE.map((s, i) => (
+        <g key={i}>
+          <path d={s.d} />
+          {!s.zentral && <path d={s.d} transform="translate(220,0) scale(-1,1)" />}
+        </g>
+      ))}
     </g>
   );
 }
@@ -77,7 +102,7 @@ export const BodyMap = memo(function BodyMap({
       aria-label={`Muskelstatus ${seite}`}
     >
       <Silhouette />
-      {PFADE.filter((p) => p.seite === seite).map((p) => {
+      {PFADE.filter((p) => p.seite === seite).map((p, i) => {
         const wert = werte[p.id] ?? 0;
         const farbe = erschoepfungFarbe(wert);
         const istAktiv = ausgewaehlt === p.id;
@@ -92,7 +117,7 @@ export const BodyMap = memo(function BodyMap({
           onClick: onSelect ? () => onSelect(p.id) : undefined,
         };
         return (
-          <g key={`${p.seite}-${p.id}`}>
+          <g key={`${p.seite}-${p.id}-${i}`}>
             <path d={p.d} {...gemeinsam} />
             {!p.zentral && (
               <path d={p.d} transform="translate(220,0) scale(-1,1)" {...gemeinsam} />

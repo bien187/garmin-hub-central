@@ -8,22 +8,16 @@ import { trimpFuerEinheit } from "@/lib/engine/trimp";
 import { berechneFitnessSerie } from "@/lib/engine/fitness";
 import { effizienzIndex } from "@/lib/engine/efficiency";
 import { bestEffort, fuenfKmPrognose } from "@/lib/engine/riegel";
-import {
-  LastEreignis,
-  kraftSatzAusZeile,
-  lastenKrafteinheit,
-  lastenAusLauf,
-  MUSKELGRUPPEN,
-  restErschoepfung,
-} from "@/lib/engine/muscle";
+import { MUSKELGRUPPEN, restErschoepfung } from "@/lib/engine/muscle";
+import { MUSKEL_KALIBRIERUNG } from "@/lib/engine/muskel-athlet";
+import { istMitZusatzlast } from "@/lib/engine/muskel-aktivitaet";
+import { alsEreignisse, ladeMuskelBeitraege } from "./muscle-service";
 import { addTage, heuteIso, isoDatum, lokalDatum, tageDiff } from "@/lib/format";
 import { istLaufTyp } from "@/lib/engine/plan-typen";
 import { geplanteDauerS, type StrukturLose } from "@/lib/engine/einheit";
 import { bereiteSchlafAuf } from "./sleep-service";
 import { ZIELPLAN } from "@/lib/engine/variante";
-import { lastenAusBodyweight } from "@/lib/engine/bodyweight";
 import { istRennrad } from "@/lib/engine/rennrad";
-import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 import { zielplanMatchRegel, type MatchRegel } from "./zielplan-matching";
 
 import { istAusdauerGeraet, istGehen, istKraft, istLauf, istMobility } from "@/lib/engine/sport";
@@ -31,10 +25,7 @@ import { istAusdauerGeraet, istGehen, istKraft, istLauf, istMobility } from "@/l
 export { istKraft, istLauf } from "@/lib/engine/sport";
 
 /** Lauf mit Zusatzlast (Rucksack/Weste) — erkennbar am Aktivitätsnamen */
-export function istLaufMitZusatzlast(name: string | null): boolean {
-  const n = (name ?? "").toLowerCase();
-  return n.includes("lastlauf") || n.includes("ruck") || n.includes("weste");
-}
+export const istLaufMitZusatzlast = istMitZusatzlast;
 
 /**
  * Materialisiert alle abgeleiteten Daten nach einem Sync:
@@ -219,55 +210,12 @@ export async function recomputeAll(): Promise<void> {
   }
 
   /* ---- Zielplan: geplante Einheiten zuerst zuordnen — zugeordnete
-         Bodyweight-Einheiten liefern die Übungen für die Body-Map ---- */
-  const bodyweightProAktivitaet = new Map<number, WorkoutStruktur>();
-  if (ZIELPLAN) {
-    await matcheGeplanteEinheiten();
-    const zugeordnet = await db
-      .select({ aktivitaet: tables.plannedWorkouts.matchedActivityId, struktur: tables.plannedWorkouts.struktur })
-      .from(tables.plannedWorkouts)
-      .where(gte(tables.plannedWorkouts.datum, addTage(heute, -60)));
-    for (const z of zugeordnet) {
-      const st = z.struktur as WorkoutStruktur | null;
-      if (z.aktivitaet != null && st?.sport === "kraft" && st.uebungen?.some((u) => u.uebungId)) {
-        bodyweightProAktivitaet.set(z.aktivitaet, st);
-      }
-    }
-  }
+         Einheiten liefern die Übungen für die Body-Map ---- */
+  if (ZIELPLAN) await matcheGeplanteEinheiten();
 
-  /* ---- Muskel-Erschöpfung: Ereignisse + Materialisierung 60 Tage ---- */
-  const ereignisse: LastEreignis[] = [];
-  for (const a of alleAktivitaeten) {
-    const zeitpunktMs = new Date(a.startZeit).getTime() + a.dauerS * 1000;
-    if (istKraft(a.typ)) {
-      const list = saetzeProAktivitaet.get(a.id) ?? [];
-      const trimp = trimpProAktivitaet.get(a.id) ?? 0;
-      // Erkannte Sätze > manuelle Vorlage > Bodyweight-Einheit aus dem Plan > Ganzkörper
-      const bodyweight = bodyweightProAktivitaet.get(a.id);
-      ereignisse.push({
-        zeitpunktMs,
-        lasten: lastenKrafteinheit({
-          saetze: list.map(kraftSatzAusZeile),
-          template: a.manualMuscleTemplate,
-          trimp,
-          koerpergewichtKg: profil.gewichtKg,
-          // Zielplan (Jere): Bodyweight-Einheit aus dem Plan liefert die Übungen
-          ersatz: bodyweight ? () => lastenAusBodyweight(bodyweight) : undefined,
-        }),
-      });
-    } else if (istLauf(a.typ) || (a.distanzM ?? 0) > 500) {
-      ereignisse.push({
-        zeitpunktMs,
-        lasten: lastenAusLauf({
-          trimp: trimpProAktivitaet.get(a.id) ?? 0,
-          hmAuf: a.hmAuf ?? 0,
-          hmAb: a.hmAb ?? 0,
-          distanzM: a.distanzM ?? 0,
-          mitZusatzlast: istLaufMitZusatzlast(a.name),
-        }),
-      });
-    }
-  }
+  /* ---- Muskel-Erschöpfung: Ereignisse (muscle-service, eine Quelle für
+         Karte, Pläne und Neuberechnung) + Materialisierung 60 Tage ---- */
+  const ereignisse = alsEreignisse(await ladeMuskelBeitraege(60 + 15));
 
   const muskelRows: { datum: string; muskelId: string; restbelastungProzent: number }[] = [];
   const vor60 = addTage(heute, -60);
@@ -277,7 +225,7 @@ export async function recomputeAll(): Promise<void> {
     const relevant = ereignisse.filter(
       (e) => e.zeitpunktMs <= zeitpunkt && zeitpunkt - e.zeitpunktMs < 14 * 86_400_000
     );
-    const rest = restErschoepfung(relevant, zeitpunkt);
+    const rest = restErschoepfung(relevant, zeitpunkt, MUSKEL_KALIBRIERUNG);
     for (const m of MUSKELGRUPPEN) {
       muskelRows.push({
         datum: d,
