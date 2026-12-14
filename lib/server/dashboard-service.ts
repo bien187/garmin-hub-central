@@ -19,7 +19,8 @@ import {
 import { MuskelId } from "@/lib/engine/muscle";
 import { verlaufSeitTrainingsstart } from '@/lib/engine/fortschritt';
 import type { AerobeLeistung } from '@/lib/engine/aerobe-leistung';
-import { recomputeAll } from './compute';
+import { recomputeAll, recomputeImHintergrundBeanspruchen } from './compute';
+import { after } from 'next/server';
 import { ladeAerobeLeistung } from './aerob-service';
 import { berechneKonsistenz, type Konsistenz } from '@/lib/engine/konsistenz';
 import { gewichtKurzAus, ladeGewicht, type GewichtKurz } from './gewicht-service';
@@ -160,14 +161,40 @@ const LEER: DashboardDaten = {
   gesundheitVerlauf: [],
 };
 
+/** Zusatzauswertung mit Zeitgrenze: lieber „nicht verfügbar" als eine hängende Startseite */
+const AEROB_FRIST_MS = 8_000;
+function mitFrist<T>(p: Promise<T>, ms: number, name: string): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<null>((r) => {
+      timer = setTimeout(() => {
+        console.warn(`Dashboard-Schritt ${name}: nach ${ms} ms abgebrochen`);
+        r(null);
+      }, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 export async function ladeDashboard(): Promise<DashboardDaten> {
   try {
     const db = getDb();
     const heute = heuteIso();
-    // Auch nach einem Tageswechsel ohne neuen Sync bis heute berechnen.
+    // Nach einem Tageswechsel ohne neuen Sync bis heute nachrechnen — aber NIE
+    // im Seitenaufbau (die Neuberechnung kann die 60-s-Grenze sprengen, dann
+    // scheitert das Neuladen nach dem Sync): jetzt den letzten Stand zeigen,
+    // danach im Hintergrund rechnen (nur eine gleichzeitig, siehe Sperre).
     const [stand] = await db.select({datum:tables.computedDaily.datum}).from(tables.computedDaily)
       .where(lte(tables.computedDaily.datum, heute)).orderBy(desc(tables.computedDaily.datum)).limit(1);
-    if (!stand || stand.datum < heute) await recomputeAll();
+    if (!stand || stand.datum < heute) {
+      if (await recomputeImHintergrundBeanspruchen().catch(() => false)) {
+        try {
+          after(() => recomputeAll().catch(() => {}));
+        } catch {
+          // ausserhalb einer Anfrage (z. B. Demo-Aufnahme): nichts im Hintergrund
+        }
+      }
+    }
     const profil = await ladeProfil();
 
     const montag = montagVon(heute);
@@ -289,7 +316,7 @@ export async function ladeDashboard(): Promise<DashboardDaten> {
     // Smart Weight Tracking nur mit features.gewicht (Ben)
     const gewicht = feature("gewicht") ? gewichtKurzAus(await ladeGewicht(), heute) : null;
     // Zusatzauswertung: ein Fehler darf das übrige Dashboard nicht leeren
-    const aerobeLeistung = await ladeAerobeLeistung(heute).catch(() => null);
+    const aerobeLeistung = await mitFrist(ladeAerobeLeistung(heute).catch(() => null), AEROB_FRIST_MS, "aerob");
 
     const h = healthRows.find((r) => r.datum === heute);
     const letzterSyncMs = Math.max(0, ...syncRows.map((r) => new Date(r.aktualisiert).getTime() || 0));
