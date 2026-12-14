@@ -49,7 +49,8 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
 - Next.js 15 (App Router, TypeScript, Turbopack), React 19, Tailwind v4 + shadcn/ui + lucide, Recharts, MapLibre.
 - Drizzle ORM auf Supabase Postgres (`lib/db/schema.ts`, Migrationen in `drizzle/`). Pool-Einstellungen
   in `lib/db/index.ts` (`POOL_OPTIONEN`): `max_pipeline: 0` nie ändern — der Transaction Pooler hängt bei
-  gepipelineten Abfragen (Startseite im 60-s-Timeout).
+  gepipelineten Abfragen (Startseite im 60-s-Timeout). postgres.js `begin` scheitert damit; Transaktionen
+  laufen über `beginUeberReserve` (reservierte Verbindung) — `client.begin` nicht zurücksetzen.
 - EINE Python-Serverless-Function `api/bridge/index.py` (Aktion per `?aktion=`, Logik in `api/_lib/bridge_aktionen.py`; Garmin über `garminconnect==0.3.21` (eigene Anmeldung mit `curl_cffi`, ohne `garth`; Python ≥ 3.12), DB über `pg8000`). Gemeinsamer Code in `api/_lib/` (Unterstrich = wird nicht deployt).
 - Vercel Hobby, alles Free Tier. Keine bezahlten Dienste, keine API-Keys, keine LLM-Aufrufe.
 

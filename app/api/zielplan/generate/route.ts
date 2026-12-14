@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, plan });
   } catch (e) {
     const bekannt = e instanceof Error && e.message.startsWith("Bitte die Einheiten");
+    if (!bekannt) console.error("Woche planen fehlgeschlagen:", e instanceof Error ? e.message : e);
     return NextResponse.json(
       { error: bekannt ? (e as Error).message : "Plan konnte nicht gespeichert werden. Bitte erneut versuchen." },
       { status: bekannt ? 409 : 500 }
