@@ -34,7 +34,7 @@ describe('Training nach Terminplan', () => {
   it('Di gesperrt → Intervalle wandern auf Mi, der lockere Lauf entfällt', () => {
     const neu = planeVerfuegbarkeit(plan(), [DI], basis.wochenstart);
     expect(neu.einheiten.filter(e => e.datum === DI).every(e => e.typ === 'ruhe')).toBe(true);
-    expect(neu.einheiten.some(e => e.typ === 'huegel_intervalle' && e.datum === MI)).toBe(true);
+    expect(neu.einheiten.some(e => e.typ === 'intervalle' && e.titel.startsWith('Norwegisches 4×4') && e.datum === MI)).toBe(true);
     expect(neu.einheiten.some(e => e.typ === 'lauf_z2')).toBe(false);
     expect(neu.hinweise.some(h => h.includes('entfällt'))).toBe(true);
   });
