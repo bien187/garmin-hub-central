@@ -53,6 +53,23 @@ freiwillig — Ben gibt die Jahreswerte im Player selbst frei (keine
 Gesundheitsdaten), und er funktioniert nur, wenn die Partner-Instanzen per
 Umgebungsvariable verbunden sind. Details: [WRAPPED.md](../WRAPPED.md).
 
+## Muskelkarte (`koerper`)
+
+Kalibrierung aus Bens Fragebogen (14.12.2026), Details:
+[MUSKELKARTE.md](../MUSKELKARTE.md).
+
+- `referenzSaetze: 6`: alle Arbeitssätze bis zum Versagen, Aufwärmsätze in
+  Garmin Connect gelöscht. Ein Rückentag (3 Sätze Latzug, 4 Sätze Rudern)
+  muss Lat und Mitte oberer Rücken als erschöpft zeigen; mit dem Standard 10
+  blieb die Mitte grün und der Lat orange.
+- `erholungTage`: Oberkörper 2 Tage, Unterarme 1, Beine 3, Waden 2 (Bauch
+  ohne Angabe → Standard). Vorher zeigte die Karte erst nach 3–4 Tagen
+  „belastbar“.
+- Bewusste Änderung an Bens Seiten (auf seinen Wunsch): Körper-Seite mit
+  neuer, detaillierterer Karte (Rücken in fünf Regionen) und Liste „Noch
+  nicht voll belastbar“, Aktivitäts-Detail mit der Last vom Server. Die
+  übrigen Seiten bleiben unverändert.
+
 ## Absicherung
 
 Bens Original-Tests laufen unverändert als `*.me.test.ts` bzw. als

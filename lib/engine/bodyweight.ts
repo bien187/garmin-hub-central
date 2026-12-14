@@ -13,7 +13,7 @@
  *    wird über `kuerzeKraft` hart auf die erlaubte Dauer gekappt.
  */
 import type { KraftUebung, WorkoutStruktur } from "@/lib/garmin/workout-types";
-import { REFERENZ_HARTE_SAETZE, type Lasten, type MuskelId } from "./muscle";
+import { REFERENZ_HARTE_SAETZE, lastenAusPlan, type Lasten, type MuskelId, type PlanUebung } from "./muscle";
 import { kuerzeKraft, MAX_EINHEIT_MIN } from "./dauer";
 import type { Ausruestung } from "@/lib/profil-typen";
 
@@ -419,20 +419,19 @@ export function muskelnDerEinheit(struktur: Pick<WorkoutStruktur, "uebungen"> | 
  * geplanten Bodyweight-Einheit zugeordnet ist.
  */
 export function lastenAusBodyweight(struktur: Pick<WorkoutStruktur, "uebungen"> | null | undefined): Lasten {
-  const saetze: Partial<Record<MuskelId, number>> = {};
+  return lastenAusPlan(planUebungenBodyweight(struktur), REFERENZ_HARTE_SAETZE);
+}
+
+/** Übungen einer Bodyweight-Einheit für die Body-Map (ohne Warm-up/Cool-down) */
+export function planUebungenBodyweight(struktur: Pick<WorkoutStruktur, "uebungen"> | null | undefined): PlanUebung[] {
+  const ergebnis: PlanUebung[] = [];
   for (const u of struktur?.uebungen ?? []) {
     if (u.teil === "warmup" || u.teil === "cooldown") continue;
     const def = u.uebungId ? BW_UEBUNGEN[u.uebungId] : undefined;
     if (!def) continue;
-    const n = Math.max(1, u.saetze || 1);
-    for (const m of def.haupt) saetze[m] = (saetze[m] ?? 0) + n;
-    for (const m of def.neben) saetze[m] = (saetze[m] ?? 0) + 0.4 * n;
+    ergebnis.push({ saetze: Math.max(1, u.saetze || 1), haupt: def.haupt, neben: def.neben });
   }
-  const lasten: Lasten = {};
-  for (const [m, x] of Object.entries(saetze) as [MuskelId, number][]) {
-    lasten[m] = Math.min(110, (x / REFERENZ_HARTE_SAETZE) * 100);
-  }
-  return lasten;
+  return ergebnis;
 }
 
 /* ------------------------------------------------------------------ */

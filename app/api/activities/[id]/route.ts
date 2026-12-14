@@ -11,6 +11,7 @@ import {
 import { mappeGarminUebung, MUSKEL_TEMPLATES } from "@/lib/engine/muscle";
 import { requireSession } from "@/lib/api";
 import { recomputeAll } from "@/lib/server/compute";
+import { muskelLastenDerAktivitaet } from "@/lib/server/muscle-service";
 import { analysiereRadfahrt, istRadTyp } from "@/lib/engine/rad-analyse";
 import { analysiereSkitag, istSkiTyp } from "@/lib/engine/ski-analyse";
 import { feature } from "@/config/athlet";
@@ -119,9 +120,14 @@ export async function GET(
     }
   }
 
+  // Belastete Muskeln — gleiche Regel wie Karte und Neuberechnung (inkl. Plan-Ersatz, Kalibrierung)
+  const muskel = await muskelLastenDerAktivitaet(aktivitaet.id).catch(() => null);
+
   return NextResponse.json({
     aktivitaet,
     streams: streams ?? null,
+    muskelLasten: muskel?.lasten ?? null,
+    muskelQuelle: muskel?.quelle ?? null,
     saetze: saetze.map((s) => ({
       ...s,
       muskelgruppen: s.muskelgruppen ?? mappeGarminUebung(s.garminName, s.uebungName).haupt,

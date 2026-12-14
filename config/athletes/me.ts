@@ -77,6 +77,27 @@ export default definiereAthlet({
     uhr: "FR 265",
     hinweisHmWaden: "Höhenmeter schlagen direkt auf die Waden durch — relevant für deine Krampf-Historie ab ~1000 Hm.",
   },
+  // Body-Map: Fragebogen 14.12.2026 — Arbeitssätze bis zum Versagen, 7–12 je Muskel und Einheit
+  // (rot = „gar nicht trainieren" schon nach 7 Rückensätzen); Erholung 2 Tage, Beine 3, Unterarme 1
+  koerper: {
+    referenzSaetze: 6,
+    erholungTage: {
+      brust: 2,
+      oberer_ruecken_lat: 2,
+      ruecken_mitte: 2,
+      nacken_trapez: 2,
+      unterer_ruecken: 2,
+      schultern: 2,
+      hintere_schulter: 2,
+      bizeps: 2,
+      trizeps: 2,
+      unterarme: 1,
+      quadrizeps: 3,
+      hamstrings: 3,
+      gesaess: 3,
+      waden: 2,
+    },
+  },
   garmin: { kontoFingerprint: "5eb75f76c8627788" },
   deployment: {
     branch: "athlete/me",

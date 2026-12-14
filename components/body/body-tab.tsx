@@ -15,10 +15,12 @@ import { BodyMap } from "./body-map";
 import { GewichtBereich } from "./gewicht-bereich";
 import { MiniSparkline } from "@/components/dashboard/fitness-chart";
 import {
+  BELASTBAR_PROZENT,
   erschoepfungFarbe,
   erschoepfungsStufe,
   ERSCHOEPFUNGS_STUFEN,
   MUSKEL_NAME,
+  MUSKELGRUPPEN,
   MuskelId,
 } from "@/lib/engine/muscle";
 import { acwrZone, tsbZone } from "@/lib/engine/fitness";
@@ -45,6 +47,14 @@ interface BodyDaten {
 
 /** Smart Weight Tracking (Waage) nur mit features.gewicht (Ben) */
 const GEWICHT = feature("gewicht");
+
+/** „in ~14 h" bzw. ab anderthalb Tagen „in ~2 Tagen" */
+function belastbarText(stunden: number | undefined): string {
+  if (stunden == null) return "Erholung nicht verfügbar";
+  if (stunden <= 0) return "voll belastbar";
+  if (stunden < 36) return `voll belastbar in ~${stunden} h`;
+  return `voll belastbar in ~${Math.round((stunden / 24) * 2) / 2} Tagen`;
+}
 
 export function BodyTab() {
   const [daten, setDaten] = useState<BodyDaten | null>(null);
@@ -108,6 +118,10 @@ function MuskelnUndErholung({
   ausgewaehlt: MuskelId | null;
   onSelect: (m: MuskelId | null) => void;
 }) {
+  /* Detailansicht: alle noch nicht voll belastbaren Muskeln, stärkste zuerst */
+  const belastet = MUSKELGRUPPEN.map((g) => ({ id: g.id, wert: daten.heute[g.id] ?? 0 }))
+    .filter((m) => m.wert > BELASTBAR_PROZENT)
+    .sort((a, b) => b.wert - a.wert);
   const tsbInfo = daten.systemisch.tsb != null ? tsbZone(daten.systemisch.tsb) : null;
   const acwrInfo = acwrZone(daten.systemisch.acwr);
   const hrvWerte = daten.systemisch.hrvTrend.filter((h) => h.hrv != null);
@@ -135,8 +149,33 @@ function MuskelnUndErholung({
             </span>
           ))}
         </div>
+        <div className="mt-4 border-t border-border/60 pt-3">
+          <div className="mb-1 text-xs text-muted-foreground">Noch nicht voll belastbar</div>
+          {belastet.length === 0 ? (
+            <p className="py-2 text-sm text-muted-foreground">Alle Muskeln sind voll belastbar.</p>
+          ) : (
+            <ul>
+              {belastet.map((m) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(m.id)}
+                    className="flex min-h-11 w-full items-center gap-2.5 text-left text-sm"
+                  >
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: erschoepfungFarbe(m.wert) }} />
+                    <span className="min-w-0 flex-1 truncate">{MUSKEL_NAME[m.id]}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {belastbarText(daten.belastbarInH[m.id]).replace("voll belastbar ", "")}
+                    </span>
+                    <span className="stat-mono w-10 shrink-0 text-right text-xs">{Math.round(m.wert)} %</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <p className="mt-2 text-center text-[10px] text-dim-foreground">
-          Modellbasierte Schätzung aus Kraft- und Laufeinheiten — kein Messwert.
+          Modellbasierte Schätzung aus Kraft- und Ausdauereinheiten — kein Messwert.
         </p>
         </div>
       </Card>
@@ -251,9 +290,7 @@ function MuskelSheet({
               </SheetTitle>
               <SheetDescription>
                 Rest-Erschöpfung {Math.round(wert)} % ({erschoepfungsStufe(wert).label}) ·{" "}
-                {wert <= 20
-                  ? "voll belastbar"
-                  : `voll belastbar in ~${daten.belastbarInH[ausgewaehlt] ?? 0} h`}
+                {wert <= BELASTBAR_PROZENT ? "voll belastbar" : belastbarText(daten.belastbarInH[ausgewaehlt])}
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-4 px-4 pb-6">

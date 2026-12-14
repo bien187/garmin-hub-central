@@ -168,11 +168,13 @@ describe("Übungsbibliothek", () => {
       "Preacher Curls",
       "Hammercurls",
       "Einarmige Bizepscurls am Kabelturm",
-      "Lower Back Extension (Eigengewicht)",
     ]);
+    // Routine laut Joëls Fragebogen (14.12.2026): Latzug statt Klimmzüge,
+    // Rudern eng/breit statt Reverse Fly, Lower Back Extension nur noch donnerstags
     expect(BESTEHEND_DONNERSTAG.map((id) => uebung(id)!.name)).toEqual([
-      "Reverse Fly an der Maschine",
-      "Unterstützte Klimmzüge mit Gummiband",
+      "Latzug am Kabelturm",
+      "Rudern, enger Griff",
+      "Rudern, breiter Griff",
       "Trizeps Overhead am Kabelturm",
       "Trizeps Pushdown am Kabelturm",
       "Lower Back Extension (Eigengewicht)",

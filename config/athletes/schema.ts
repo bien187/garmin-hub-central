@@ -233,6 +233,41 @@ const deploymentSchema = z.object({
   migrationBeimBuild: z.boolean(),
 });
 
+/** Muskelgruppen der Body-Map (lib/engine/muscle.ts MUSKELGRUPPEN — Test hält beide gleich) */
+export const MUSKEL_IDS = [
+  "nacken_trapez",
+  "schultern",
+  "hintere_schulter",
+  "brust",
+  "bizeps",
+  "trizeps",
+  "unterarme",
+  "bauch",
+  "seitlicher_rumpf",
+  "unterer_ruecken",
+  "ruecken_mitte",
+  "oberer_ruecken_lat",
+  "gesaess",
+  "quadrizeps",
+  "hamstrings",
+  "adduktoren",
+  "waden",
+  "schienbeine",
+] as const;
+
+/**
+ * Body-Map: Kalibrierung aus der Selbstauskunft des Athleten (Fragebogen).
+ * Fehlende Werte = Standard des Modells (lib/engine/muscle.ts).
+ */
+const koerperSchema = z
+  .object({
+    /** Harte Arbeitssätze (nahe am Versagen), die einen Muskel in EINER Einheit voll erschöpfen; null = Standard 10 */
+    referenzSaetze: z.number().int().min(3).max(20).nullable(),
+    /** Tage bis „voll belastbar" nach einer harten Einheit, je Muskelgruppe */
+    erholungTage: z.partialRecord(z.enum(MUSKEL_IDS), z.number().min(0.5).max(7)),
+  })
+  .strict();
+
 const garminSchema = z.object({
   /** sha256-Präfix der Garmin-E-Mail (klein geschrieben); null = noch nicht erfasst */
   kontoFingerprint: fingerprint.nullable(),
@@ -251,6 +286,7 @@ export const athletenSchema = z
       ausgeblendet: z.array(z.enum(DASHBOARD_KACHELN)),
     }),
     design: designSchema,
+    koerper: koerperSchema,
     garmin: garminSchema,
     deployment: deploymentSchema,
   })
