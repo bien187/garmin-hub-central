@@ -66,17 +66,20 @@ Kalibrierung und Routine aus Joëls Fragebogen (14.12.2026), Details:
 - `erholungTage`: Brust, Bizeps, Trizeps, Oberschenkel vorne 3 Tage
   (deutlicher Muskelkater am zweiten Tag), Rücken, Schultern, Bauch,
   hintere Oberschenkel, Gesäss 2, unterer Rücken und Waden 1.
+- **Nur was Garmin aufzeichnet zählt** (Vorgabe Ben, 14.12.2026): Kraft nach
+  den Übungen, wie Joël sie in Garmin Connect einträgt (Latzug zählt als
+  Latzug, egal was der Plan vorsah), Lauf und Cardio nach der Sportart
+  (Indoor-Velo → Velo-Profil). Die geplante Einheit springt nie ein
+  (`MUSKELN_AUS_PLAN` nur im Bodyweight-Plan); eine „andere Aktivität“
+  ohne Übungen trägt nichts bei.
 - Nach dem Gym war die Karte leer: Maschinen-Sätze ohne gezählte
   Wiederholungen fielen weg, und der Plan-Ersatz kannte nur Jeres
-  Bodyweight-Übungen. Jetzt zählen Sätze mit Dauer, und ohne brauchbare
-  Sätze gilt die zugeordnete Einheit (bestehende Übungen mit den gewohnten
-  Arbeitssätzen, Montag Oberkörper + Beinmodul zusammen).
-- Routine aktualisiert (`lib/engine/rs/uebungen.ts`): Donnerstag Latzug am
-  Kabelturm, Rudern eng und breit, Trizeps Overhead, Pushdown, Lower Back
-  Extension; Reverse Fly und Klimmzüge mit Band abgesetzt (ältere Pläne
-  zählen deren Nachfolger), Lower Back Extension nicht mehr am Montag.
-- Rumpf-Tag als „andere Aktivität“ und Indoor-Velo werden erkannt (Plan bzw.
-  Velo-Profil).
+  Bodyweight-Übungen. Jetzt zählen Sätze mit mindestens 15 s Dauer.
+- Routine aktualisiert (`lib/engine/rs/uebungen.ts`, nur für den Plan):
+  Donnerstag Latzug am Kabelturm, Rudern eng und breit, Trizeps Overhead,
+  Pushdown, Lower Back Extension; Reverse Fly und Klimmzüge mit Band nicht
+  mehr (bleiben für ältere Pläne in der Bibliothek), Lower Back Extension
+  nicht mehr am Montag.
 
 ## Code-Orte
 

@@ -255,9 +255,18 @@ export function mappeGarminUebung(name: string | null | undefined, kategorie: st
  *  - Rudern (ROW): Face Pulls → hintere Schulter; weiter Griff → mehr Mitte
  *    oberer Rücken und hintere Schulter, weniger Lat; vorgebeugt → unterer
  *    Rücken hält.
+ *  - Varianten mit eigenem Namen in einer breiteren Kategorie: Latzug mit
+ *    jedem Griff (PULL_UP), Schrägbank/Multipresse schräg (BENCH_PRESS),
+ *    Hammer-Curls (CURL), Beinstrecker und Beinpresse.
  */
 function mappingAusGarminNamen(n: string, kategorie: string): UebungsMapping | null {
   const teile = n.split("_");
+  if (n.includes("LEG_EXTENSION")) return EXERCISE_MAPPING.LEG_EXTENSION;
+  if (n.includes("LEG_PRESS")) return EXERCISE_MAPPING.LEG_PRESS;
+  if (teile.includes("PULLDOWN")) return EXERCISE_MAPPING.LAT_PULLDOWN;
+  if (teile.includes("PULLOVER")) return EXERCISE_MAPPING.PULLOVER;
+  if (kategorie === "BENCH_PRESS" && teile.includes("INCLINE")) return EXERCISE_MAPPING.INCLINE_BENCH_PRESS;
+  if (kategorie === "CURL" && teile.includes("HAMMER")) return { haupt: ["bizeps", "unterarme"], neben: [] };
   if (teile.includes("DIP")) {
     return teile.includes("BENCH") || teile.includes("TABLETOP")
       ? { haupt: ["trizeps"], neben: ["brust", "schultern"] }

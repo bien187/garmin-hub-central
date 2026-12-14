@@ -84,6 +84,15 @@ describe("Rücken: getrennte Regionen", () => {
     expect(mappeGarminUebung("DUMBBELL_FLYE", "FLYE").haupt).toEqual(["brust"]);
   });
 
+  it("Garmin-Varianten mit eigenem Namen in einer breiteren Kategorie", () => {
+    expect(mappeGarminUebung("CLOSE_GRIP_LAT_PULLDOWN", "PULL_UP")).toEqual(mappeGarminUebung("LAT_PULLDOWN", "PULL_UP"));
+    expect(mappeGarminUebung("WEIGHTED_PULL_UP", "PULL_UP").haupt).toContain("bizeps");
+    expect(mappeGarminUebung("SMITH_MACHINE_INCLINE_BENCH_PRESS", "BENCH_PRESS").haupt).toEqual(["brust", "schultern"]);
+    expect(mappeGarminUebung("DUMBBELL_HAMMER_CURL", "CURL").haupt).toEqual(["bizeps", "unterarme"]);
+    expect(mappeGarminUebung("LEG_EXTENSIONS", "SQUAT")).toEqual({ haupt: ["quadrizeps"], neben: [] });
+    expect(mappeGarminUebung("SINGLE_LEG_PRESS", "SQUAT").haupt).toEqual(["quadrizeps", "gesaess"]);
+  });
+
   it("Latzug belastet die Mitte oberer Rücken und die hintere Schulter mit", () => {
     const m = mappeGarminUebung("LAT_PULLDOWN", "PULL_UP");
     expect(m.haupt).toEqual(["oberer_ruecken_lat"]);

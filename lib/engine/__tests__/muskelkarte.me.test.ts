@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { belastbarInStunden, erschoepfungsStufe, kraftSatzAusZeile, lastenKrafteinheit, restErschoepfung } from "../muscle";
-import { MUSKEL_KALIBRIERUNG } from "../muskel-athlet";
+import { MUSKEL_KALIBRIERUNG, MUSKELN_AUS_PLAN } from "../muskel-athlet";
 
 /**
  * Ben: Rückentag (Garmin-Namen wie aufgezeichnet, Aufwärmsätze in Connect
@@ -23,6 +23,10 @@ const RUECKENTAG = [
 ];
 
 describe("Ben: Rückentag auf der Körperkarte", () => {
+  it("nur Garmin zählt, kein Plan-Ersatz", () => {
+    expect(MUSKELN_AUS_PLAN).toBe(false);
+  });
+
   const lasten = lastenKrafteinheit({
     saetze: RUECKENTAG,
     template: null,

@@ -13,11 +13,9 @@ import {
   type PlanUebung,
 } from "@/lib/engine/muscle";
 import { muskelLastenAktivitaet } from "@/lib/engine/muskel-aktivitaet";
-import { MUSKEL_KALIBRIERUNG } from "@/lib/engine/muskel-athlet";
+import { MUSKEL_KALIBRIERUNG, MUSKELN_AUS_PLAN } from "@/lib/engine/muskel-athlet";
 import { istKraft } from "@/lib/engine/sport";
-import { BODYWEIGHT, RS_PLAN, ZIELPLAN } from "@/lib/engine/variante";
 import { planUebungenBodyweight } from "@/lib/engine/bodyweight";
-import { planUebungenRs } from "@/lib/engine/rs/muskelkarte";
 import type { WorkoutStruktur } from "@/lib/garmin/workout-types";
 
 export interface MuskelBeitrag {
@@ -94,7 +92,8 @@ async function beitraegeFuer(acts: AktivitaetZeile[], einzeln = false): Promise<
     saetzeProAktivitaet.set(s.activityId, liste);
   }
 
-  const planProAktivitaet = ZIELPLAN ? await ladePlanUebungen(acts.map((a) => a.id)) : new Map<number, PlanUebung[]>();
+  // Plan als Ersatz nur im Bodyweight-Plan; sonst zählt allein, was Garmin aufzeichnet
+  const planProAktivitaet = MUSKELN_AUS_PLAN ? await ladePlanUebungen(acts.map((a) => a.id)) : new Map<number, PlanUebung[]>();
 
   const beitraege: MuskelBeitrag[] = [];
   for (const a of acts) {
@@ -141,9 +140,9 @@ async function beitraegeFuer(acts: AktivitaetZeile[], einzeln = false): Promise<
 }
 
 /**
- * Zielplan: Übungen der geplanten Einheiten, denen die Aktivitäten
- * zugeordnet sind. Mehrere Einheiten an einer Aktivität (Montag:
- * Oberkörper + Beinmodul) zählen zusammen.
+ * Bodyweight-Plan: Übungen der geplanten Kraft-Einheiten, denen die
+ * Aktivitäten zugeordnet sind. Mehrere Einheiten an einer Aktivität zählen
+ * zusammen.
  */
 async function ladePlanUebungen(aktivitaetIds: number[]): Promise<Map<number, PlanUebung[]>> {
   const ergebnis = new Map<number, PlanUebung[]>();
@@ -157,10 +156,8 @@ async function ladePlanUebungen(aktivitaetIds: number[]): Promise<Map<number, Pl
   for (const z of zugeordnet) {
     const st = z.struktur as WorkoutStruktur | null;
     if (z.aktivitaet == null || !st?.uebungen?.length) continue;
-    let uebungen: PlanUebung[] = [];
-    if (RS_PLAN) uebungen = planUebungenRs(st);
-    // Bodyweight (Jere): nur Kraft-Einheiten aus der eigenen Übungsbibliothek
-    else if (BODYWEIGHT && st.sport === "kraft") uebungen = planUebungenBodyweight(st);
+    if (st.sport !== "kraft") continue;
+    const uebungen = planUebungenBodyweight(st);
     if (uebungen.length === 0) continue;
     ergebnis.set(z.aktivitaet, [...(ergebnis.get(z.aktivitaet) ?? []), ...uebungen]);
   }

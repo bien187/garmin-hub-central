@@ -7,16 +7,18 @@ die die Pläne nutzen, rechnen nach **einer** Regel. Überarbeitet im Dezember
 ## Ablauf
 
 1. **Last je Aktivität** (`lib/engine/muskel-aktivitaet.ts`, rein):
-   - Krafttraining: erkannte Sätze → manuelle Vorlage → geplante Einheit
-     (Zielplan: Übungen der zugeordneten Einheit) → Ganzkörper-Schätzung
-     (nur bei echtem Krafttraining, nicht bei Cardio-Geräten).
-   - Andere Aktivität mit zugeordneter geplanter Einheit (z. B. Rumpf-Tag als
-     „andere Aktivität“): Übungen der Einheit.
+   - Krafttraining: Übungen und Sätze, wie sie in Garmin stehen (in Garmin
+     Connect korrigierte Übungen zählen so, wie sie eingetragen sind) →
+     manuelle Vorlage → Ganzkörper-Schätzung (nur bei echtem Krafttraining,
+     nicht bei Cardio-Geräten).
+   - Geplante Einheit als Ersatz nur im Bodyweight-Plan (`MUSKELN_AUS_PLAN`,
+     Jere): zugeordnete Plan-Übungen, wenn Garmin keine Sätze liefert, auch
+     bei „anderer Aktivität“. Ben und Joël: Planvorgaben zählen nie.
    - Ausdauer: Profil je Sportart (`ausdauerArt`: Laufen, Gehen/Wandern, Velo,
      Ski alpin, Skitour, Langlauf, Schwimmen, Rudern, Crosstrainer, Treppe).
      Unbekannte Typen (Yoga, Atemübungen …) tragen nichts bei.
-2. **Sammeln** (`lib/server/muscle-service.ts`): Sätze, TRIMP und geplante
-   Einheiten laden, Last je Aktivität berechnen. Eine Quelle für
+2. **Sammeln** (`lib/server/muscle-service.ts`): Sätze, TRIMP (und im
+   Bodyweight-Plan die zugeordneten Einheiten) laden, Last je Aktivität berechnen. Eine Quelle für
    Neuberechnung (`muscle_state`), Körper-Seite (`/api/body`, live),
    Pläne (`muskelStatusHeute()`) und Aktivitäts-Detail
    (`muskelLastenDerAktivitaet()`).
@@ -34,9 +36,12 @@ die die Pläne nutzen, rechnen nach **einer** Regel. Überarbeitet im Dezember
 - Wiederholungen: 4–25 voll, ≤ 3 × 0.8, 26–40 × 0.85, darüber × 0.7.
 - Sätze **ohne gezählte Wiederholungen** (Maschinen, Runde pro Satz) zählen,
   wenn sie mindestens 15 s dauern; sonst sind es Phantomsätze.
-- Sätze ohne erkannte Übung (UNKNOWN) zählen wie ein typischer Satz der
-  geplanten Einheit bzw. der erkannten Sätze, nicht mehr als Bauch und
-  unterer Rücken.
+- Sätze ohne erkannte Übung (UNKNOWN) zählen wie ein typischer erkannter
+  Satz der Einheit (Bodyweight-Plan: wie ein Satz der geplanten Einheit),
+  nicht mehr als Bauch und unterer Rücken.
+- Garmin-Namen vor Kategorie: Latzug mit jedem Griff (Kategorie PULL_UP) →
+  Lat, Schrägbank → Brust + Schultern, Hammer-Curls → Bizeps + Unterarme,
+  Beinstrecker → nur Quadrizeps.
 
 ## Rücken in fünf Regionen
 
