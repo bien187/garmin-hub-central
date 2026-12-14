@@ -157,6 +157,11 @@ function GewichtTooltip({ active, payload }: { active?: boolean; payload?: { pay
  * Smart Weight Tracking (Körper-Seite, Anker #gewicht). Zwei Ebenen:
  * Rohmessungen (unverändert, Punkte nach Messqualität gefärbt) und der
  * standardisierte Trend (7-Tage-Median der vergleichbarsten Tageswerte).
+ *
+ * Standardmässig zugeklappt: Gewichtskurve, darunter aktuelles Gewicht und
+ * Trend. Der Pfeil oben rechts blendet Kennzahlen, Zeitraum, Ebenen, Legende,
+ * Messungen mit Messprotokoll, Körperzusammensetzung und die Erklärung der
+ * Messqualität ein.
  */
 export function GewichtBereich() {
   const demo = useIstDemo();
@@ -170,6 +175,7 @@ export function GewichtBereich() {
   const [protokollOffen, setProtokollOffen] = useState(false);
   const [alleZeigen, setAlleZeigen] = useState(false);
   const [erklaerung, setErklaerung] = useState(false);
+  const [details, setDetails] = useState(false);
 
   const lade = useCallback(async () => {
     try {
@@ -238,10 +244,46 @@ export function GewichtBereich() {
     return alleZeigen ? neueste : neueste.slice(0, 8);
   }, [sicht, alleZeigen]);
 
+  /* Aktuelles Gewicht und Trend: aufgeklappt oben in der Kennzahlen-Leiste,
+     zugeklappt unter der Kurve */
+  const aktuellUndTrend = sicht && (
+    <>
+      <Kennzahl
+        label="Aktuell"
+        wert={sicht.kz.aktuell ? kg1(sicht.kz.aktuell.kg) : <KeinWert />}
+        einheit="kg"
+        fuss={sicht.kz.aktuell ? `${formatDatum(sicht.kz.aktuell.datum)}, ${uhr(sicht.kz.aktuell.zeitpunkt)}` : undefined}
+      />
+      <Kennzahl
+        label="Trend"
+        wert={sicht.kz.trend ? kg1(sicht.kz.trend.kg) : <KeinWert />}
+        einheit="kg"
+        ton="text-primary"
+        fuss={sicht.kz.trend ? "7-Tage-Median" : "zu wenige vergleichbare Tage"}
+      />
+    </>
+  );
+
   return (
     <section id="gewicht" className="scroll-mt-4 space-y-4">
       <Card>
-        <KachelKopf titel="Smart Weight Tracking" untertitel="Garmin Index S2 · standardisierter Trend" />
+        <KachelKopf
+          titel="Smart Weight Tracking"
+          untertitel="Garmin Index S2 · standardisierter Trend"
+          aktion={
+            daten?.verfuegbar && (
+              <button
+                type="button"
+                aria-expanded={details}
+                aria-label={details ? "Gewichtsdetails ausblenden" : "Gewichtsdetails einblenden"}
+                onClick={() => setDetails((v) => !v)}
+                className="-my-2.5 -mr-2.5 flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ChevronDown className={cn("size-4 transition-transform", details && "rotate-180")} />
+              </button>
+            )
+          }
+        />
 
         {!daten && !fehler && (
           <div className="space-y-3 px-(--card-spacing)">
@@ -275,63 +317,54 @@ export function GewichtBereich() {
 
         {sicht && daten && daten.messungen.length > 0 && (
           <div className="space-y-4 px-(--card-spacing)">
-            {/* Kennzahlen */}
-            {/* Beschreibung und Ebenen */}
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-              <p className="max-w-md text-[13px] text-muted-foreground">Rohmessungen nach Messqualität und standardisierter Trend.</p>
-              <div role="group" aria-label="Ebenen" className="flex flex-wrap gap-1">
-                <Schalter aktiv={zeigeRoh} onClick={() => setZeigeRoh((v) => !v)} farbe="var(--muted-foreground)">
-                  Messungen
-                </Schalter>
-                <Schalter aktiv={zeigeTrend} onClick={() => setZeigeTrend((v) => !v)} farbe={TREND_FARBE}>
-                  Trend 7 Tage
-                </Schalter>
-                <Schalter aktiv={zeige30} onClick={() => setZeige30((v) => !v)} farbe={TREND_FARBE}>
-                  Trend 30 Tage
-                </Schalter>
-              </div>
-            </div>
+            {details && (
+              <>
+                {/* Beschreibung und Ebenen */}
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <p className="max-w-md text-[13px] text-muted-foreground">Rohmessungen nach Messqualität und standardisierter Trend.</p>
+                  <div role="group" aria-label="Ebenen" className="flex flex-wrap gap-1">
+                    <Schalter aktiv={zeigeRoh} onClick={() => setZeigeRoh((v) => !v)} farbe="var(--muted-foreground)">
+                      Messungen
+                    </Schalter>
+                    <Schalter aktiv={zeigeTrend} onClick={() => setZeigeTrend((v) => !v)} farbe={TREND_FARBE}>
+                      Trend 7 Tage
+                    </Schalter>
+                    <Schalter aktiv={zeige30} onClick={() => setZeige30((v) => !v)} farbe={TREND_FARBE}>
+                      Trend 30 Tage
+                    </Schalter>
+                  </div>
+                </div>
 
-            <Kennzahlen>
-              <Kennzahl
-                label="Aktuell"
-                wert={sicht.kz.aktuell ? kg1(sicht.kz.aktuell.kg) : <KeinWert />}
-                einheit="kg"
-                fuss={sicht.kz.aktuell ? `${formatDatum(sicht.kz.aktuell.datum)}, ${uhr(sicht.kz.aktuell.zeitpunkt)}` : undefined}
-              />
-              <Kennzahl
-                label="Trend"
-                wert={sicht.kz.trend ? kg1(sicht.kz.trend.kg) : <KeinWert />}
-                einheit="kg"
-                ton="text-primary"
-                fuss={sicht.kz.trend ? "7-Tage-Median" : "zu wenige vergleichbare Tage"}
-              />
-              <Kennzahl label="7 Tage" wert={delta(sicht.kz.veraenderung7?.kg)} einheit="kg" fuss="Veränderung des Trends" />
-              <Kennzahl label="30 Tage" wert={delta(sicht.kz.veraenderung30?.kg)} einheit="kg" fuss="Veränderung des Trends" />
-            </Kennzahlen>
+                <Kennzahlen>
+                  {aktuellUndTrend}
+                  <Kennzahl label="7 Tage" wert={delta(sicht.kz.veraenderung7?.kg)} einheit="kg" fuss="Veränderung des Trends" />
+                  <Kennzahl label="30 Tage" wert={delta(sicht.kz.veraenderung30?.kg)} einheit="kg" fuss="Veränderung des Trends" />
+                </Kennzahlen>
 
-            {/* Zeitraum rechts über dem Diagramm (wie alle Verlaufsdiagramme) */}
-            <div className="flex justify-end">
-              <div role="group" aria-label="Zeitraum" className="flex w-fit flex-wrap justify-end gap-0.5">
-                {ZEITRAEUME.map((z) => (
-                  <button
-                    key={z.id}
-                    type="button"
-                    aria-pressed={zeitraum === z.id}
-                    onClick={() => setZeitraum(z.id)}
-                    className={cn(
-                      "min-h-10 min-w-10 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors",
-                      zeitraum === z.id ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {z.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+                {/* Zeitraum rechts über dem Diagramm (wie alle Verlaufsdiagramme) */}
+                <div className="flex justify-end">
+                  <div role="group" aria-label="Zeitraum" className="flex w-fit flex-wrap justify-end gap-0.5">
+                    {ZEITRAEUME.map((z) => (
+                      <button
+                        key={z.id}
+                        type="button"
+                        aria-pressed={zeitraum === z.id}
+                        onClick={() => setZeitraum(z.id)}
+                        className={cn(
+                          "min-h-10 min-w-10 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors",
+                          zeitraum === z.id ? "bg-surface text-foreground" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {z.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
-            {/* Diagramm */}
-            <div className={`${DIAGRAMM_HOEHE} -mt-2 w-full`}>
+            {/* Diagramm — auch zugeklappt sichtbar */}
+            <div className={cn(DIAGRAMM_HOEHE, "w-full", details && "-mt-2")}>
               {sicht.roh.length === 0 ? (
                 <DiagrammLeer hoehe="h-full">Keine Messung in diesem Zeitraum.</DiagrammLeer>
               ) : (
@@ -385,30 +418,37 @@ export function GewichtBereich() {
               )}
             </div>
 
-            {/* Legende: Messqualität und Trendlinien */}
-            <Legende
-              eintraege={[
-                ...(Object.keys(KLASSEN) as Klasse[]).map((k) => ({ art: "punkt" as const, farbe: KLASSEN_FARBE[k], label: KLASSEN[k].label })),
-                { art: "linie" as const, farbe: TREND_FARBE, label: "Trend 7 Tage" },
-                { art: "strich" as const, farbe: TREND_FARBE, label: "Trend 30 Tage" },
-              ]}
-            />
+            {/* Zugeklappt: aktuelles Gewicht und Trend unter der Kurve */}
+            {!details && <Kennzahlen spalten={2}>{aktuellUndTrend}</Kennzahlen>}
 
-            {/* Zeitraum-Auswertung */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-3 lg:grid-cols-6">
-              <Kennzahl label="Tiefst" wert={sicht.kz.zeitraum.tiefst ? kg1(sicht.kz.zeitraum.tiefst.kg) : <KeinWert />} einheit="kg" fuss={sicht.kz.zeitraum.tiefst ? formatDatum(sicht.kz.zeitraum.tiefst.datum) : undefined} />
-              <Kennzahl label="Höchst" wert={sicht.kz.zeitraum.hoechst ? kg1(sicht.kz.zeitraum.hoechst.kg) : <KeinWert />} einheit="kg" fuss={sicht.kz.zeitraum.hoechst ? formatDatum(sicht.kz.zeitraum.hoechst.datum) : undefined} />
-              <Kennzahl label="Im Zeitraum" wert={delta(sicht.kz.zeitraum.trendDelta)} einheit="kg" fuss="Trend Anfang → Ende" />
-              <Kennzahl label="Vorperiode" wert={delta(sicht.kz.zeitraum.vorperiodeDelta)} einheit="kg" fuss="Median ggü. davor" />
-              <Kennzahl label="Ø Qualität" wert={sicht.kz.zeitraum.qualitaet != null ? String(sicht.kz.zeitraum.qualitaet) : <KeinWert />} einheit="/100" />
-              <Kennzahl label="Messungen" wert={String(sicht.kz.zeitraum.anzahl)} />
-            </div>
+            {details && (
+              <>
+                {/* Legende: Messqualität und Trendlinien */}
+                <Legende
+                  eintraege={[
+                    ...(Object.keys(KLASSEN) as Klasse[]).map((k) => ({ art: "punkt" as const, farbe: KLASSEN_FARBE[k], label: KLASSEN[k].label })),
+                    { art: "linie" as const, farbe: TREND_FARBE, label: "Trend 7 Tage" },
+                    { art: "strich" as const, farbe: TREND_FARBE, label: "Trend 30 Tage" },
+                  ]}
+                />
+
+                {/* Zeitraum-Auswertung */}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-3 lg:grid-cols-6">
+                  <Kennzahl label="Tiefst" wert={sicht.kz.zeitraum.tiefst ? kg1(sicht.kz.zeitraum.tiefst.kg) : <KeinWert />} einheit="kg" fuss={sicht.kz.zeitraum.tiefst ? formatDatum(sicht.kz.zeitraum.tiefst.datum) : undefined} />
+                  <Kennzahl label="Höchst" wert={sicht.kz.zeitraum.hoechst ? kg1(sicht.kz.zeitraum.hoechst.kg) : <KeinWert />} einheit="kg" fuss={sicht.kz.zeitraum.hoechst ? formatDatum(sicht.kz.zeitraum.hoechst.datum) : undefined} />
+                  <Kennzahl label="Im Zeitraum" wert={delta(sicht.kz.zeitraum.trendDelta)} einheit="kg" fuss="Trend Anfang → Ende" />
+                  <Kennzahl label="Vorperiode" wert={delta(sicht.kz.zeitraum.vorperiodeDelta)} einheit="kg" fuss="Median ggü. davor" />
+                  <Kennzahl label="Ø Qualität" wert={sicht.kz.zeitraum.qualitaet != null ? String(sicht.kz.zeitraum.qualitaet) : <KeinWert />} einheit="/100" />
+                  <Kennzahl label="Messungen" wert={String(sicht.kz.zeitraum.anzahl)} />
+                </div>
+              </>
+            )}
           </div>
         )}
       </Card>
 
-      {/* Messungen mit Messbedingungen */}
-      {sicht && daten && daten.messungen.length > 0 && (
+      {/* Messungen mit Messbedingungen — ausgeklappt */}
+      {details && sicht && daten && daten.messungen.length > 0 && (
         <Card>
           <KachelKopf titel="Messungen" untertitel="Tippe auf eine Messung, um die Bedingungen zu ergänzen" />
           <ul className="divide-y divide-border px-(--card-spacing)">
@@ -462,8 +502,8 @@ export function GewichtBereich() {
         </Card>
       )}
 
-      {/* Körperzusammensetzung — getrennt vom Gewichtstrend */}
-      {daten && daten.komposition.some((r) => r.punkte.length > 0) && (
+      {/* Körperzusammensetzung — getrennt vom Gewichtstrend, ausgeklappt */}
+      {details && daten && daten.komposition.some((r) => r.punkte.length > 0) && (
         <Card>
           <KachelKopf titel="Körperzusammensetzung" untertitel="Bioimpedanz · Tageswerte und 7-Tage-Median" />
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-(--card-spacing) sm:grid-cols-2">
@@ -481,8 +521,8 @@ export function GewichtBereich() {
         </Card>
       )}
 
-      {/* Wie der Score funktioniert */}
-      {daten?.verfuegbar && (
+      {/* Wie der Score funktioniert — ausgeklappt */}
+      {details && daten?.verfuegbar && (
         <Card size="sm">
           <button
             type="button"
