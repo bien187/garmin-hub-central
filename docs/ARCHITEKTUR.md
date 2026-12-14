@@ -66,6 +66,18 @@ Schlaf-Backfill `schlaf` (siehe „Schlaf: Datenmodell, Sync und Backfill"). Nac
 Werte (`computed_daily`, Aerobic-Performance-Analyse neuer Läufe,
 `muscle_state`, Lauf-Modell, Workout-Matching).
 
+**Neuberechnung mit Frist (nie im Seitenaufbau):** `recomputeAll({ fristMs })`
+hält eine Gesamtfrist ein (Standard 40 s, der Cron gibt seine Restzeit mit).
+Die schrittweisen, schweren Teile — Schlaf-Aufbereitung (Nacht für Nacht,
+`bereiteSchlafAuf(…, budgetMs)`) und Aerobic-Analyse — bekommen nur die freie
+Zeit und machen beim nächsten Aufruf weiter; die Kernschritte laufen immer.
+Das Dashboard rechnet bei veraltetem `computed_daily` (Tageswechsel ohne Sync)
+**nicht** im Seitenaufbau, sondern zeigt den letzten Stand und stösst per
+`after()` höchstens eine Neuberechnung im Hintergrund an (atomare Sperre in
+`sync_state["recompute"]`, verfällt nach 90 s). Vorher konnte eine lange
+Neuberechnung das Neuladen nach dem Sync über die 60-s-Grenze treiben
+(„Task timed out" → Fehlerseite „Da ist etwas schiefgelaufen").
+
 **Aerobic Performance** (Nachfolger von „Pace bei Puls"): Jeder Lauf wird
 einmal aus seinen Zeitreihen in stabile 5-Minuten-Abschnitte zerlegt; das
 kompakte Ergebnis liegt im Cache `app_settings["aerobe_analyse"]`
