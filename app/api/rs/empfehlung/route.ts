@@ -9,6 +9,7 @@ import { addTage, heuteIso, montagVon } from "@/lib/format";
 import { empfehle, Empfehlung, GARMIN_HINWEIS, GesundheitHeute, median } from "@/lib/engine/rs/empfehlung";
 import { WorkoutStruktur } from "@/lib/garmin/workout-types";
 import { ladeVertraeglichkeit } from "@/lib/server/rs-plan-service";
+import { muskelStatusHeute } from "@/lib/server/muscle-service";
 
 const BEIN_MUSKELN = ["quadrizeps", "hamstrings", "gesaess", "waden", "schienbeine", "adduktoren"];
 
@@ -97,7 +98,14 @@ export async function GET(req: NextRequest) {
       }
     : null;
   const last = { acwr: lastRows[0]?.acwr ?? null, tsb: lastRows[0]?.tsb ?? null };
-  const beinRestbelastung = muskelRows.length ? Math.max(...muskelRows.map((m) => m.restbelastungProzent)) : null;
+  // Heute live (muscle_state fehlt „heute" bis zur ersten Neuberechnung des Tages)
+  const beinWerte =
+    datum === heute
+      ? Object.entries(await muskelStatusHeute())
+          .filter(([m]) => BEIN_MUSKELN.includes(m))
+          .map(([, w]) => w ?? 0)
+      : muskelRows.map((m) => m.restbelastungProzent);
+  const beinRestbelastung = beinWerte.length ? Math.max(...beinWerte) : null;
   const z = hrZonen(profil);
   const zonen = { z1: z.z1, z2: z.z2, z3: z.z3 };
 

@@ -14,8 +14,9 @@ Alle Funktionen sind rein und deterministisch (ohne DB) und mit Vitest getestet.
   Extrapolation, rollierender 28-Tage-Trend — siehe [AEROBE-LEISTUNG.md](AEROBE-LEISTUNG.md)
 - Riegel `T2 = T1 × (D2/D1)^1.06` + Best-Effort-Erkennung (rollende Fenster)
 - Trainings-Paces (Zone 2, Steady, Schwelle, Intervall) aus der 5-km-Prognose
-- Muskel-Erholung `Rest(t) = Σ Lᵢ·e^(−Δt/τ)` (Waden 30 h, kleine
-  Oberkörpermuskeln 36 h, grosse Gruppen 48 h; τ×1.3 nach sehr hoher Last)
+- Muskel-Erholung `Rest(t) = Σ Lᵢ·e^(−Δt/τ)` (Standard: Waden 30 h, kleine
+  Oberkörpermuskeln 36 h, grosse Gruppen 48 h; τ×1.3 nach sehr hoher Last;
+  je Athlet kalibrierbar über `koerper`) — siehe [MUSKELKARTE.md](MUSKELKARTE.md)
 - Pearson-Korrelationen für Insights (|r| ≥ 0.3, n ≥ 15)
 - Wochenstatistik (`wochenstatistik.ts`): Einheiten, Trainingszeit, Laufdistanz,
   Ø Pace (Zeit/Distanz der Läufe), Ø Puls (zeitgewichtet) — fehlende Grössen sind
