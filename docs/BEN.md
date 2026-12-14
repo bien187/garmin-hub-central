@@ -1,7 +1,7 @@
 # Branch `ben` — Bens persönliche Version
 
 Bens Produktion (Vercel `garmin-hub`) baut die Branch `ben`. Sie enthält alles
-aus `athlete/me` plus Bens persönliche Anpassungen. Die gemeinsame Version
+aus `athlete/me` plus die Infrastruktur dieser Branch. Die gemeinsame Version
 (`main`, `athlete/joel`, `athlete/jere`) bekommt davon nichts automatisch.
 
 ## Branch-Modell
@@ -10,7 +10,7 @@ aus `athlete/me` plus Bens persönliche Anpassungen. Die gemeinsame Version
 main ──(Athleten-Sync, automatisch)──> athlete/me ──(manuell: git merge)──> ben ──> Vercel garmin-hub (Produktion)
 ```
 
-- `ben` = `athlete/me` + persönliche Anpassungen. Lock-Datei `me`.
+- `ben` = `athlete/me` + Branch-Infrastruktur. Lock-Datei `me`.
 - Gemeinsame Änderungen kommen **nur** über `athlete/me` herein:
   ```bash
   git fetch origin && git switch ben && git merge origin/athlete/me
@@ -38,14 +38,23 @@ Produktion erst nach dem Merge `origin/athlete/me → ben`.
 Rückweg: Branch Tracking wieder auf `athlete/me`, Ignored Build Step auf
 `[ "$VERCEL_GIT_COMMIT_REF" != "athlete/me" ]`.
 
-## Persönliche Anpassungen (Stand)
+## Persönliche Anpassungen (Stand 14.12.2026)
 
-| Thema | Dateien |
-|---|---|
-| Intervalle: norwegisches 4×4, je 4-Wochen-Block eine Abwechslung (Hügel → Tempo → Spitzen) | `lib/engine/block.ts` (`intervallForm`), `lib/engine/plan.ts` |
-| CSP `upgrade-insecure-requests` nur in Produktion (Safari-Dev-Server) | `middleware.ts` |
-| Körper-Seite: Muskelstatus oben, Gewicht zugeklappt mit aktuellem Wert und Trend | `components/body/` |
-| Dashboard rechnet nie im Seitenaufbau, Neuberechnung mit Frist | `lib/server/compute.ts`, `lib/server/dashboard-service.ts` |
+Keine funktionalen mehr: `ben` unterscheidet sich von `athlete/me` nur durch
+die Branch-Infrastruktur (Leckschutz in `.github/workflows/ci.yml`,
+`deployment.persoenlicherBranch` samt Prüfung in `scripts/athlet/pruefe.ts`,
+dieses Dokument, Abschnitt „Persönliche Branch `ben`" in `CLAUDE.md`).
+Neue Funktionen entstehen als `feature/`-PR von `main` und kommen per
+`git merge origin/athlete/me` herein.
+
+Mit PR #11 (14.12.2026) für alle über `main`:
+
+| Thema | Dateien | Wirkung bei Joël/Jere |
+|---|---|---|
+| Körper-Seite: Muskelstatus oben, Gewicht zugeklappt mit aktuellem Wert und Trend | `components/body/` | Muskelstatus gleich; Gewicht nur mit `features.gewicht` |
+| Dashboard rechnet nie im Seitenaufbau, Neuberechnung mit Frist (auch im Cron) | `lib/server/compute.ts`, `lib/server/dashboard-service.ts`, `lib/server/sleep-service.ts` | gleich |
+| CSP `upgrade-insecure-requests` nur in Produktion (Safari-Dev-Server) | `middleware.ts` | gleich |
+| Intervalle: norwegisches 4×4, je 4-Wochen-Block eine Abwechslung (Hügel → Tempo → Spitzen) | `lib/engine/block.ts` (`intervallForm`), `lib/engine/plan.ts` | keine — nur Plan-Familie fitness-block |
 
 ## Seit Dezember 2026 für alle (über `main`)
 

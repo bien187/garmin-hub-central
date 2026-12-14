@@ -27,9 +27,10 @@ Athlet über `config/athletes/<id>.ts`. Überblick: `README.md`,
 
 ### Persönliche Branch `ben`
 
-- Bens Produktion baut `ben` = `athlete/me` + Bens persönliche Anpassungen (4×4-Intervalle,
-  iOS-Icon, CSP-Fix). Gemeinsames kommt nur per `git merge origin/athlete/me` herein; `ben` nie
-  nach `main`/`athlete/*`/`feature/*` mergen. Allgemein Nützliches als `feature/`-PR von `main`.
+- Bens Produktion baut `ben` = `athlete/me` + nur noch Branch-Infrastruktur (Leckschutz in der CI,
+  Deploy-Guard `persoenlicherBranch`, `docs/BEN.md`); alle Funktionen sind seit PR #11 gemeinsam.
+  Gemeinsames kommt nur per `git merge origin/athlete/me` herein; `ben` nie
+  nach `main`/`athlete/*`/`feature/*` mergen. Neues immer als `feature/`-PR von `main`.
 - Push nur mit Bens ausdrücklicher Zustimmung. Details: `docs/BEN.md`.
 - Der Gym-Bereich wurde am 09.12.2026 entfernt (Tabellen `gym_*` bleiben ungenutzt in Bens DB).
 
