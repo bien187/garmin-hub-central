@@ -85,6 +85,29 @@ export default definiereAthlet({
     uhr: null,
     hinweisHmWaden: "Höhenmeter schlagen direkt auf die Waden durch — bei viel Hm die nächste Laufeinheit lockerer halten.",
   },
+  // Body-Map: Fragebogen 14.12.2026 — 2–3 Arbeitssätze je Übung bis zum Versagen, 4–6 je Muskel
+  // und Einheit (rot = „deutlicher Muskelkater", Muskelkater am 2. Tag)
+  koerper: {
+    referenzSaetze: 5,
+    erholungTage: {
+      brust: 3,
+      oberer_ruecken_lat: 2,
+      ruecken_mitte: 2,
+      nacken_trapez: 2,
+      unterer_ruecken: 1,
+      schultern: 2,
+      hintere_schulter: 2,
+      bizeps: 3,
+      trizeps: 3,
+      unterarme: 2,
+      bauch: 2,
+      seitlicher_rumpf: 2,
+      quadrizeps: 3,
+      hamstrings: 2,
+      gesaess: 2,
+      waden: 1,
+    },
+  },
   garmin: { kontoFingerprint: "caa480fbe0ab843d" },
   deployment: {
     branch: "athlete/joel",
