@@ -8,7 +8,7 @@ import {
   mappeUebung,
   MUSKEL_TEMPLATES,
   restErschoepfung,
-  stundenBisBelastbar,
+  belastbarInStunden,
 } from "../muscle";
 
 const H = 3_600_000;
@@ -25,10 +25,8 @@ describe("mappeUebung", () => {
     expect(mappeUebung("SEATED_CABLE_ROW").haupt).toContain("oberer_ruecken_lat");
   });
 
-  it("unbekannt → kleine Restlast", () => {
-    const m = mappeUebung("VOELLIG_UNBEKANNT_XYZ");
-    expect(m.haupt).toHaveLength(0);
-    expect(m.neben.length).toBeGreaterThan(0);
+  it("unbekannt → keine erfundene Last (früher Bauch/unterer Rücken)", () => {
+    expect(mappeUebung("VOELLIG_UNBEKANNT_XYZ")).toEqual({ haupt: [], neben: [] });
   });
 });
 
@@ -176,13 +174,24 @@ describe("restErschoepfung", () => {
   });
 });
 
-describe("stundenBisBelastbar", () => {
+describe("belastbarInStunden", () => {
+  const jetzt = Date.UTC(2026, 11, 14, 18);
   it("0 wenn bereits unter Ziel", () => {
-    expect(stundenBisBelastbar(15, "waden")).toBe(0);
+    expect(belastbarInStunden([{ zeitpunktMs: jetzt - H, lasten: { waden: 15 } }], jetzt).waden).toBe(0);
+    expect(belastbarInStunden([], jetzt).brust).toBe(0);
   });
 
-  it("τ·ln(aktuell/ziel)", () => {
-    expect(stundenBisBelastbar(40, "waden")).toBeCloseTo(30 * Math.log(2), 3);
+  it("τ·ln(aktuell/ziel) auf die Stunde genau, mit denselben Ereignissen wie die Karte", () => {
+    // Waden τ 30 h, Last 40 < 70 → 30·ln 2 ≈ 20.8 h
+    expect(belastbarInStunden([{ zeitpunktMs: jetzt, lasten: { waden: 40 } }], jetzt).waden).toBe(21);
+  });
+
+  it("sehr hohe Last erholt sich langsamer (τ × 1.3), und die Karte zeigt danach ≤ 20 %", () => {
+    const ereignisse = [{ zeitpunktMs: jetzt, lasten: { waden: 90 } }];
+    const h = belastbarInStunden(ereignisse, jetzt).waden;
+    expect(h).toBe(Math.ceil(30 * 1.3 * Math.log(90 / 20)));
+    expect(restErschoepfung(ereignisse, jetzt + h * H).waden).toBeLessThanOrEqual(20);
+    expect(restErschoepfung(ereignisse, jetzt + (h - 1) * H).waden).toBeGreaterThan(20);
   });
 });
 
@@ -309,7 +318,10 @@ describe("Kraft-Einheit: erkannte Sätze vor manueller Vorlage", () => {
   it("gespeicherte Vorlage verschweigt keine trainierten Muskeln mehr", () => {
     const l = lastenKrafteinheit({ saetze: pullMitTrizeps, template: "oberkoerper_pull", trimp: 60, koerpergewichtKg: 88 });
     expect(l).not.toEqual(lastenAusTemplate("oberkoerper_pull", 60));
-    expect(l.oberer_ruecken_lat!).toBeGreaterThanOrEqual(80);
+    // Rücken getrennt: Latzug + Rudern → Lat, Rudern (v. a. breit) → Mitte oberer Rücken
+    expect(l.oberer_ruecken_lat!).toBeGreaterThanOrEqual(70);
+    expect(l.ruecken_mitte!).toBeGreaterThanOrEqual(70);
+    expect(l.hintere_schulter!).toBeGreaterThan(0);
     expect(l.trizeps!).toBeGreaterThanOrEqual(50); // 4 Trizeps-Sätze + 2 Dips
     expect(l.brust!).toBeGreaterThan(0); // Dips
     expect(l.bizeps!).toBeGreaterThan(0);

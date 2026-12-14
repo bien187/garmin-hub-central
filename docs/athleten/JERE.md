@@ -187,6 +187,13 @@ mit Daten, Easter Egg, Demo aus/an in der Middleware.
 
 Siehe [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Muskelkarte (`koerper`: Standard)
+
+Jere hat keinen Fragebogen ausgefüllt: `referenzSaetze: null` und
+`erholungTage: {}` behalten die Standardwerte. Die Karte zeigt den Rücken wie
+bei allen in fünf Regionen ([MUSKELKARTE.md](../MUSKELKARTE.md)); die
+Bodyweight-Zuordnung (`BW_UEBUNGEN`) ist unverändert.
+
 ## Garmin Wrapped (`features.wrapped`: an)
 
 Der Jahresrückblick ist für alle drei Athleten eingeschaltet: Er arbeitet nur
