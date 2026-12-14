@@ -56,6 +56,28 @@ freiwillig — Joël gibt die Jahreswerte im Player selbst frei (keine
 Gesundheitsdaten), und er funktioniert nur, wenn die Partner-Instanzen per
 Umgebungsvariable verbunden sind. Details: [WRAPPED.md](../WRAPPED.md).
 
+## Muskelkarte (`koerper`)
+
+Kalibrierung und Routine aus Joëls Fragebogen (14.12.2026), Details:
+[MUSKELKARTE.md](../MUSKELKARTE.md).
+
+- `referenzSaetze: 5`: meist 2 Arbeitssätze je Übung bis zum Versagen —
+  zwei Übungen für denselben Muskel (4 Sätze) sollen „erschöpft“ zeigen.
+- `erholungTage`: Brust, Bizeps, Trizeps, Oberschenkel vorne 3 Tage
+  (deutlicher Muskelkater am zweiten Tag), Rücken, Schultern, Bauch,
+  hintere Oberschenkel, Gesäss 2, unterer Rücken und Waden 1.
+- Nach dem Gym war die Karte leer: Maschinen-Sätze ohne gezählte
+  Wiederholungen fielen weg, und der Plan-Ersatz kannte nur Jeres
+  Bodyweight-Übungen. Jetzt zählen Sätze mit Dauer, und ohne brauchbare
+  Sätze gilt die zugeordnete Einheit (bestehende Übungen mit den gewohnten
+  Arbeitssätzen, Montag Oberkörper + Beinmodul zusammen).
+- Routine aktualisiert (`lib/engine/rs/uebungen.ts`): Donnerstag Latzug am
+  Kabelturm, Rudern eng und breit, Trizeps Overhead, Pushdown, Lower Back
+  Extension; Reverse Fly und Klimmzüge mit Band abgesetzt (ältere Pläne
+  zählen deren Nachfolger), Lower Back Extension nicht mehr am Montag.
+- Rumpf-Tag als „andere Aktivität“ und Indoor-Velo werden erkannt (Plan bzw.
+  Velo-Profil).
+
 ## Code-Orte
 
 | Teil | Ort |

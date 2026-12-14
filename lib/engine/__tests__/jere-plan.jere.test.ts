@@ -63,9 +63,9 @@ describe("Bodyweight-Bibliothek: keine Geräte", () => {
     expect(mitGeraet).toEqual(["bulgarian_split_squat", "klimmzug", "negativ_klimmzug"]);
   });
 
-  it("alle Muskel-IDs gehören zur Body-Map (16 Gruppen)", () => {
+  it("alle Muskel-IDs gehören zur Body-Map (18 Gruppen)", () => {
     const ids = new Set(MUSKELGRUPPEN.map((m) => m.id));
-    expect(ids.size).toBe(16);
+    expect(ids.size).toBe(18); // seit 12/2026 mit hinterer Schulter und Mitte oberer Rücken
     for (const u of Object.values(BW_UEBUNGEN)) for (const m of [...u.haupt, ...u.neben]) expect(ids.has(m), `${u.id}:${m}`).toBe(true);
   });
 

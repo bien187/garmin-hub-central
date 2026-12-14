@@ -10,6 +10,7 @@
  *  - Phase (1–5) wird in planned_workouts.phase mitgespeichert
  * Einstieg über ./plan-service.ts bzw. die Routen unter /api/rs/.
  */
+import { muskelStatusHeute } from "./muscle-service";
 import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb, tables } from "@/lib/db";
@@ -164,9 +165,8 @@ export async function generiereUndSpeichereWoche(wochenstart?: string): Promise<
   const acwr = fitnessRows[0]?.acwr ?? null;
 
   /* Muskelzustand heute */
-  const muskelRows = await db.select().from(tables.muscleState).where(eq(tables.muscleState.datum, heute));
-  const muscleState: Partial<Record<MuskelId, number>> = {};
-  for (const r of muskelRows) muscleState[r.muskelId as MuskelId] = r.restbelastungProzent;
+  // live: muscle_state fehlt „heute" bis zur ersten Neuberechnung des Tages
+  const muscleState: Partial<Record<MuskelId, number>> = await muskelStatusHeute();
 
   /* Readiness heute */
   const healthRows = await db

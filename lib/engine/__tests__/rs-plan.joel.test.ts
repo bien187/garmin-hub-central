@@ -97,7 +97,8 @@ describe("generiereWochenplan — bestehende Oberkörpereinheiten", () => {
   it("nennt die Übungen beim Namen aus der Vorgabe", () => {
     const namen = fest.flatMap((e) => e.struktur?.uebungen?.map((u) => u.name) ?? []);
     expect(namen).toContain("Preacher Curls");
-    expect(namen).toContain("Unterstützte Klimmzüge mit Gummiband");
+    expect(namen).toContain("Latzug am Kabelturm"); // statt Klimmzüge (Fragebogen 14.12.2026)
+    expect(namen).not.toContain("Unterstützte Klimmzüge mit Gummiband");
     expect(namen).toContain("Trizeps Pushdown am Kabelturm");
   });
 

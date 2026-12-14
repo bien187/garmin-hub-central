@@ -43,6 +43,16 @@ export interface Uebung {
   haeufigeFehler: string[];
   sicherheit: string;
   muskelgruppen: MuskelId[];
+  /**
+   * Muskel-Last für die Body-Map (Haupt 1.0 / Neben 0.4). Ohne Angabe zählt
+   * die Übung dort nicht (Mobility, Dehnen); Rumpf- und Stabilitätsübungen
+   * zählen mit halber Last (Halten, nicht bis zum Versagen).
+   */
+  muskeln?: { haupt: MuskelId[]; neben: MuskelId[] };
+  /** Bestehende Übungen: gewohnte Arbeitssätze (Selbstauskunft) — nur für die Body-Map */
+  gewohnteSaetze?: number;
+  /** Bestehende Übung, die Joël nicht mehr macht (ältere Pläne enthalten sie noch) */
+  abgesetzt?: boolean;
   equipment?: string;
   animation?: Animation;
 }
@@ -564,6 +574,7 @@ const BEINE: Uebung[] = [
     haeufigeFehler: ["Knie durchdrücken", "Becken rollt vom Polster", "Zu tief für die Hüfte"],
     sicherheit: "Konservativ starten; Gewicht erst erhöhen, wenn 3×12 sauber möglich.",
     muskelgruppen: ["quadrizeps", "gesaess", "hamstrings"],
+    muskeln: { haupt: ["quadrizeps", "gesaess"], neben: ["hamstrings"] },
     equipment: "Beinpresse",
   },
   {
@@ -579,6 +590,7 @@ const BEINE: Uebung[] = [
     haeufigeFehler: ["Mit Schwung ziehen", "Gewicht fallen lassen", "Hüfte hebt ab"],
     sicherheit: "Bei Ziehen in der Kniekehle leichter.",
     muskelgruppen: ["hamstrings"],
+    muskeln: { haupt: ["hamstrings"], neben: [] },
     equipment: "Leg-Curl-Maschine",
   },
   {
@@ -594,6 +606,7 @@ const BEINE: Uebung[] = [
     haeufigeFehler: ["Zu schwer, Schwung aus der Hüfte", "Knie überstrecken mit Schwung"],
     sicherheit: "Bei Schmerz hinter der Kniescheibe Bewegungsumfang oben begrenzen.",
     muskelgruppen: ["quadrizeps"],
+    muskeln: { haupt: ["quadrizeps"], neben: [] },
     equipment: "Leg-Extension-Maschine",
   },
   {
@@ -609,26 +622,37 @@ const BEINE: Uebung[] = [
     haeufigeFehler: ["Knöchel knickt ein", "Wippen mit Schwung", "Knie gebeugt"],
     sicherheit: "Achillessehne: Dehnung angenehm, nie stechend.",
     muskelgruppen: ["waden"],
+    muskeln: { haupt: ["waden"], neben: [] },
     equipment: "Wadenmaschine oder Stufe",
   },
 ];
 
-/** Bestehende Übungen von Joël — ohne Dosis, nie vom Generator verändert. */
-const BESTEHEND: Uebung[] = [
-  ["brustpresse", "Brustpresse", ["brust"], ["trizeps", "schultern"], "Brustpresse-Maschine"],
-  ["obere_brust_multipresse", "Obere Brust an der Multipresse", ["brust", "schultern"], ["trizeps"], "Multipresse"],
-  ["schulterpresse_maschine", "Schulterpresse an der Maschine", ["schultern"], ["trizeps"], "Schulterpresse"],
-  ["preacher_curls", "Preacher Curls", ["bizeps"], ["unterarme"], "Preacher-Bank"],
-  ["hammercurls", "Hammercurls", ["bizeps", "unterarme"], [], "Kurzhanteln"],
-  ["bizepscurl_einarmig_kabel", "Einarmige Bizepscurls am Kabelturm", ["bizeps"], ["unterarme"], "Kabelturm"],
-  ["lower_back_extension", "Lower Back Extension (Eigengewicht)", ["unterer_ruecken"], ["gesaess", "hamstrings"], "Rückenstrecker-Bank"],
-  ["reverse_fly_maschine", "Reverse Fly an der Maschine", ["schultern", "oberer_ruecken_lat"], ["nacken_trapez"], "Reverse-Fly-Maschine"],
-  ["klimmzuege_band", "Unterstützte Klimmzüge mit Gummiband", ["oberer_ruecken_lat", "bizeps"], ["unterarme", "bauch"], "Klimmzugstange, Gummiband"],
-  ["trizeps_overhead_kabel", "Trizeps Overhead am Kabelturm", ["trizeps"], [], "Kabelturm"],
-  ["trizeps_pushdown_kabel", "Trizeps Pushdown am Kabelturm", ["trizeps"], [], "Kabelturm"],
-].map(([id, name, haupt, neben, equipment]) => ({
-  id: id as string,
-  name: name as string,
+/**
+ * Bestehende Übungen von Joël — ohne Dosis, nie vom Generator verändert.
+ * Gewohnte Arbeitssätze und aktuelle Routine aus Joëls Fragebogen
+ * (14.12.2026); sie dienen nur der Body-Map, im Plan steht weiter „wie gewohnt".
+ */
+const BESTEHEND: Uebung[] = (
+  [
+    // id, Name, Haupt, Neben, Gerät, gewohnte Arbeitssätze, abgesetzt
+    ["brustpresse", "Brustpresse", ["brust"], ["trizeps", "schultern"], "Brustpresse-Maschine", 2],
+    ["obere_brust_multipresse", "Obere Brust an der Multipresse", ["brust", "schultern"], ["trizeps"], "Multipresse", 2],
+    ["schulterpresse_maschine", "Schulterpresse an der Maschine", ["schultern"], ["trizeps"], "Schulterpresse", 3],
+    ["preacher_curls", "Preacher Curls", ["bizeps"], ["unterarme"], "Preacher-Bank", 2],
+    ["hammercurls", "Hammercurls", ["bizeps", "unterarme"], [], "Kurzhanteln", 2],
+    ["bizepscurl_einarmig_kabel", "Einarmige Bizepscurls am Kabelturm", ["bizeps"], ["unterarme"], "Kabelturm", 2],
+    ["lower_back_extension", "Lower Back Extension (Eigengewicht)", ["unterer_ruecken"], ["gesaess", "hamstrings"], "Rückenstrecker-Bank", 2],
+    ["reverse_fly_maschine", "Reverse Fly an der Maschine", ["hintere_schulter", "ruecken_mitte"], ["nacken_trapez"], "Reverse-Fly-Maschine", 2, true],
+    ["klimmzuege_band", "Unterstützte Klimmzüge mit Gummiband", ["oberer_ruecken_lat", "bizeps"], ["unterarme", "ruecken_mitte"], "Klimmzugstange, Gummiband", 2, true],
+    ["latzug_kabel", "Latzug am Kabelturm", ["oberer_ruecken_lat"], ["bizeps", "ruecken_mitte", "hintere_schulter"], "Kabelturm", 2],
+    ["rudern_eng", "Rudern, enger Griff", ["oberer_ruecken_lat", "ruecken_mitte"], ["bizeps", "hintere_schulter", "nacken_trapez"], "Rudermaschine oder Kabel", 2],
+    ["rudern_breit", "Rudern, breiter Griff", ["ruecken_mitte", "hintere_schulter"], ["oberer_ruecken_lat", "bizeps", "nacken_trapez"], "Rudermaschine oder Kabel", 2],
+    ["trizeps_overhead_kabel", "Trizeps Overhead am Kabelturm", ["trizeps"], [], "Kabelturm", 2],
+    ["trizeps_pushdown_kabel", "Trizeps Pushdown am Kabelturm", ["trizeps"], [], "Kabelturm", 3],
+  ] as [string, string, MuskelId[], MuskelId[], string, number, boolean?][]
+).map(([id, name, haupt, neben, equipment, gewohnteSaetze, abgesetzt]) => ({
+  id,
+  name,
   kategorie: "bestehend" as const,
   dauerMinCa: 6,
   startposition: "Wie gewohnt.",
@@ -637,8 +661,11 @@ const BESTEHEND: Uebung[] = [
   technik: ["Gewohnte Ausführung beibehalten.", "Letzte Wiederholung sauber, nicht bis zum Versagen."],
   haeufigeFehler: [],
   sicherheit: "Bei neuen Gelenkschmerzen Gewicht reduzieren und im Tagebuch notieren.",
-  muskelgruppen: [...(haupt as MuskelId[]), ...(neben as MuskelId[])],
-  equipment: equipment as string,
+  muskelgruppen: [...haupt, ...neben],
+  muskeln: { haupt, neben },
+  gewohnteSaetze,
+  ...(abgesetzt ? { abgesetzt: true } : {}),
+  equipment,
 }));
 
 export const UEBUNGEN: Uebung[] = [...MOBILITY, ...BEINE, ...BESTEHEND];
@@ -688,13 +715,13 @@ export const BESTEHEND_MONTAG: string[] = [
   "preacher_curls",
   "hammercurls",
   "bizepscurl_einarmig_kabel",
-  "lower_back_extension",
 ];
 
 /** Bestehendes Donnerstagstraining — unverändert übernehmen */
 export const BESTEHEND_DONNERSTAG: string[] = [
-  "reverse_fly_maschine",
-  "klimmzuege_band",
+  "latzug_kabel",
+  "rudern_eng",
+  "rudern_breit",
   "trizeps_overhead_kabel",
   "trizeps_pushdown_kabel",
   "lower_back_extension",

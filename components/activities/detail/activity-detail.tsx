@@ -14,7 +14,7 @@ import { FlyoverGraph } from "./flyover-graph";
 import { RadAbschnitt } from "./rad-abschnitt";
 import { SkiAbschnitt } from "./ski-abschnitt";
 import { AktivitaetTagebuch } from "@/components/rs/aktivitaet-tagebuch";
-import { feature } from "@/config/athlet";
+import { athlet, feature } from "@/config/athlet";
 
 /** RS-Trainingssystem (Joël): Tagebuch und Beschwerden zur Aktivität */
 const RS_SYSTEM = feature("rsTrainingssystem");
@@ -29,8 +29,11 @@ import {
   MUSKEL_NAME,
   MUSKEL_TEMPLATES,
   MuskelId,
+  type Lasten,
+  type MuskelQuelle,
   uebungAnzeigeName,
 } from "@/lib/engine/muscle";
+import { MUSKEL_KALIBRIERUNG } from "@/lib/engine/muskel-athlet";
 import type { ZonenSatz } from "@/lib/hr-zonen";
 import {
   formatDauer,
@@ -73,6 +76,9 @@ interface DetailDaten {
     gewichtKg: number | null;
     muskelgruppen: string[];
   }[];
+  /** Muskel-Last nach derselben Regel wie die Körperkarte (fehlt in der Demo) */
+  muskelLasten?: Lasten | null;
+  muskelQuelle?: MuskelQuelle | null;
   metriken: {
     gapPaceSKm: number | null;
     istPaceSKm: number | null;
@@ -182,18 +188,55 @@ export function ActivityDetail({ id }: { id: string }) {
   const zonenGesamt = m.zonenZeit?.reduce((s, z) => s + z.sekunden, 0) ?? 0;
   const hatStrecke = hatKoordinaten(daten.streams);
 
-  /* Muskel-Lasten dieser Kraft-Einheit für die Mini-Body-Map — gleiche Regel
-     wie Muskelstatus und Neuberechnung: erkannte Sätze vor manueller Vorlage. */
+  /* Muskel-Lasten dieser Einheit für die Mini-Body-Map — vom Server nach
+     derselben Regel wie die Körperkarte (Sätze > Vorlage > geplante Einheit).
+     Ohne Serverwert (Demo) dieselbe Regel im Browser, ohne Plan. */
   const kraftSaetze = istKraftTyp ? daten.saetze.map(kraftSatzAusZeile) : [];
   const saetzeErkannt = hatErkannteSaetze(kraftSaetze);
-  const kraftLasten = !istKraftTyp
-    ? {}
-    : lastenKrafteinheit({
-        saetze: kraftSaetze,
-        template: a.manualMuscleTemplate,
-        trimp: a.manualMuscleTemplate ? 60 : 55,
-        koerpergewichtKg: 88,
-      });
+  const ausPlan = daten.muskelQuelle === "plan";
+  const kraftLasten: Lasten =
+    daten.muskelLasten && (istKraftTyp || ausPlan)
+      ? daten.muskelLasten
+      : !istKraftTyp
+        ? {}
+        : lastenKrafteinheit({
+            saetze: kraftSaetze,
+            template: a.manualMuscleTemplate,
+            trimp: a.manualMuscleTemplate ? 60 : 55,
+            koerpergewichtKg: athlet.profil.gewichtKg,
+            referenzSaetze: MUSKEL_KALIBRIERUNG.referenzSaetze,
+          });
+  const hatMuskelLast = Object.keys(kraftLasten).length > 0;
+  const muskelKarte = (
+    <Card>
+      <CardHeader className="pb-1">
+        <CardTitle className="abschnitt-titel">
+          Belastete Muskeln
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <BodyMap werte={kraftLasten} mini className="h-44" />
+        <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+          {Object.entries(kraftLasten)
+            .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+            .slice(0, 8)
+            .map(([id, last]) => (
+              <span
+                key={id}
+                className="text-[11px] text-muted-foreground"
+              >
+                {MUSKEL_NAME[id as MuskelId]} {Math.round(last ?? 0)}
+              </span>
+            ))}
+        </div>
+        {ausPlan && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Ohne erkannte Sätze geschätzt aus der geplanten Einheit.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 pt-5 pb-8 md:px-8 md:pt-8">
@@ -514,30 +557,13 @@ export function ActivityDetail({ id }: { id: string }) {
               </table>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-1">
-              <CardTitle className="abschnitt-titel">
-                Belastete Muskeln
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <BodyMap werte={kraftLasten} mini className="h-44" />
-              <div className="mt-2 flex flex-wrap gap-1">
-                {Object.entries(kraftLasten)
-                  .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
-                  .slice(0, 6)
-                  .map(([id, last]) => (
-                    <span
-                      key={id}
-                      className="text-[11px] text-muted-foreground"
-                    >
-                      {MUSKEL_NAME[id as MuskelId]} {Math.round(last ?? 0)}
-                    </span>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
+          {hatMuskelLast && muskelKarte}
         </div>
+      )}
+
+      {/* Ohne Sätze, aber mit Schätzung aus der geplanten Einheit (z. B. Rumpf-Tag als „andere Aktivität") */}
+      {daten.saetze.length === 0 && ausPlan && hatMuskelLast && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{muskelKarte}</div>
       )}
     </div>
   );
